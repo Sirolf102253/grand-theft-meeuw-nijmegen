@@ -72,6 +72,77 @@ function animatePerson(m, phase, amount) {
   const s = Math.sin(phase) * amount;
   l.rotation.x = s; r.rotation.x = -s; a.rotation.x = -s * 0.8; b.rotation.x = s * 0.8;
 }
+// ------------------------------------------------------------------ passers-by
+function cylinderPart(rt, rb, h, y, color, segs = 10) {
+  const geo = new THREE.CylinderGeometry(rt, rb, h, segs).toNonIndexed();
+  geo.translate(0, y, 0);
+  const c = new THREE.Color(color), n = geo.attributes.position.count, col = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.deleteAttribute('uv');
+  return geo;
+}
+function addTo(group, geos) { const m = new THREE.Mesh(merge(geos), vcMat); group.add(m); return m; }
+
+function ordinaryPerson() {
+  const woman = Math.random() < 0.45, kid = Math.random() < 0.12;
+  const skin = pick(SKINS), hair = pick(['#2a1d14', '#a0742c', '#111', '#6b4a2a', '#ccc', '#d8b26a', '#7a2a12']);
+  const m = personMesh(pick(SHIRTS), pick(['#2d3440', '#3b3b3b', '#5a4a3a', '#1e2a44', '#6d6d6d', '#3d5a80']), skin, hair);
+  if (woman) {
+    if (Math.random() < 0.5) addTo(m, [cylinderPart(0.2, 0.32, 0.55, 0.62, pick(['#7a2a4a', '#2a2a2a', '#3d5a80', '#a0522d', '#556b2f']))]);
+    addTo(m, [coloredBox(0.3, 0.42, 0.1, 0, 1.6, -0.15, hair)]);
+  }
+  if (Math.random() < 0.25) addTo(m, [coloredBox(0.08, 0.3, 0.32, 0.36, 0.92, 0, pick(['#5a3a1a', '#222', '#c0392b', '#e0d0b0']))]);
+  if (Math.random() < 0.15) addTo(m, [coloredBox(0.3, 0.4, 0.16, 0, 1.25, -0.22, pick(['#1e2a44', '#c0392b', '#27ae60']))]);
+  if (kid) m.scale.setScalar(0.62);
+  return m;
+}
+
+// a rare street musician: long skirt, headscarf and a tambourine
+function tambourineWoman() {
+  const m = personMesh('#e8b23a', '#7a1f5c', '#c68e6a', '#1a1210');
+  addTo(m, [cylinderPart(0.2, 0.42, 0.95, 0.5, '#b0306a', 14), cylinderPart(0.43, 0.43, 0.08, 0.1, '#f0c040', 14),
+    coloredBox(0.3, 0.12, 0.3, 0, 1.86, 0, '#c8102e'), coloredBox(0.28, 0.5, 0.1, 0, 1.6, -0.16, '#1a1210')]);
+  const t = new THREE.Group(); t.position.set(0, -0.62, 0.05); m.userData.arms[1].add(t);
+  t.add(new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.03, 6, 16), new THREE.MeshLambertMaterial({ color: 0x8a5a2b })));
+  t.add(new THREE.Mesh(new THREE.CircleGeometry(0.14, 16), new THREE.MeshLambertMaterial({ color: 0xf1e2c0, side: THREE.DoubleSide })));
+  const jm = new THREE.MeshPhongMaterial({ color: 0xd4b04a, shininess: 90 });
+  for (let k = 0; k < 5; k++) { const j = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.02, 8), jm); const a = k / 5 * Math.PI * 2; j.position.set(Math.cos(a) * 0.15, Math.sin(a) * 0.15, 0); j.rotation.x = Math.PI / 2; t.add(j); }
+  m.userData.tambourine = t;
+  return m;
+}
+
+// an even rarer Roman legionary, a reminder of Noviomagus
+function romanSoldier() {
+  const m = personMesh('#a3161a', '#c68e6a', '#c68e6a', '#2a1d14');
+  addTo(m, [
+    coloredBox(0.5, 0.08, 0.3, 0, 1.38, 0, '#9ea4a8'), coloredBox(0.5, 0.08, 0.3, 0, 1.26, 0, '#8d9397'), coloredBox(0.5, 0.08, 0.3, 0, 1.14, 0, '#9ea4a8'),
+    coloredBox(0.56, 0.1, 0.32, 0, 1.47, 0, '#b0b6ba'), cylinderPart(0.25, 0.3, 0.3, 0.74, '#a3161a', 10),
+    coloredBox(0.31, 0.16, 0.31, 0, 1.82, 0, '#a9b0b4'), coloredBox(0.06, 0.16, 0.36, 0, 1.96, 0, '#c8102e'), coloredBox(0.33, 0.05, 0.12, 0, 1.74, 0.11, '#a9b0b4'),
+    coloredBox(0.2, 0.08, 0.26, -0.11, 0.04, 0.03, '#5a3a1a'), coloredBox(0.2, 0.08, 0.26, 0.11, 0.04, 0.03, '#5a3a1a'),
+  ]);
+  const shield = new THREE.Mesh(merge([coloredBox(0.06, 1.0, 0.62, 0, 0, 0, '#a3161a'), coloredBox(0.07, 1.04, 0.05, 0, 0, 0.31, '#e0b030'), coloredBox(0.07, 1.04, 0.05, 0, 0, -0.31, '#e0b030'), coloredBox(0.09, 0.16, 0.16, -0.01, 0, 0, '#e0b030')]), vcMat);
+  shield.position.set(-0.12, -0.45, 0.18); m.userData.arms[0].add(shield);
+  const spear = new THREE.Mesh(merge([coloredBox(0.04, 2.0, 0.04, 0, 0.3, 0, '#6b4a2a'), coloredBox(0.05, 0.3, 0.05, 0, 1.4, 0, '#b0b6ba')]), vcMat);
+  spear.position.set(0, -0.55, 0.05); m.userData.arms[1].add(spear);
+  return m;
+}
+
+function cyclist() {
+  const g = new THREE.Group();
+  const rider = personMesh(pick(SHIRTS), pick(['#2d3440', '#1e2a44', '#3b3b3b']), pick(SKINS), pick(['#2a1d14', '#a0742c', '#111', '#d8b26a']));
+  rider.position.set(0, 0.25, -0.05);
+  rider.userData.legs.forEach(l => { l.rotation.x = -1.1; });
+  rider.userData.arms.forEach(a => { a.rotation.x = -1.0; });
+  g.add(rider);
+  const frame = pick(['#1c1c1c', '#7a1c1c', '#1d3f6b', '#2f5d3a', '#bbbbbb']);
+  const wheel = new THREE.TorusGeometry(0.34, 0.035, 6, 18), wm = new THREE.MeshLambertMaterial({ color: 0x151515 });
+  for (const z of [-0.52, 0.52]) { const w = new THREE.Mesh(wheel, wm); w.rotation.y = Math.PI / 2; w.position.set(0, 0.36, z); g.add(w); }
+  addTo(g, [coloredBox(0.05, 0.05, 1.0, 0, 0.66, 0, frame), coloredBox(0.05, 0.5, 0.05, 0, 0.6, -0.2, frame), coloredBox(0.05, 0.55, 0.05, 0, 0.62, 0.42, frame),
+    coloredBox(0.5, 0.04, 0.04, 0, 0.9, 0.42, '#222'), coloredBox(0.18, 0.05, 0.26, 0, 0.88, -0.22, '#222'), coloredBox(0.3, 0.04, 0.36, 0, 0.75, -0.62, '#333')]);
+  g.userData.legs = rider.userData.legs; g.userData.arms = rider.userData.arms;
+  return g;
+}
+
 const SHIRTS = ['#c0392b', '#2e86c1', '#27ae60', '#f1c40f', '#8e44ad', '#ecf0f1', '#34495e', '#e67e22', '#16a085', '#d35400', '#7f8c8d'];
 const SKINS = ['#f1c7a6', '#e0b08f', '#c68e6a', '#8d5b3c', '#5c3a24'];
 
@@ -154,7 +225,8 @@ export class Game {
     this.money = 0;
     this.mission = null;
     this.maxCars = api.touch ? 9 : 16;
-    this.maxPeds = api.touch ? 12 : 22;
+    this.maxPeds = api.touch ? 16 : 30;
+    this.maxBikes = api.touch ? 5 : 10;
     this.sirenT = 0;
     try { this.money = +(localStorage.getItem('nijmegen3d.money') || 0); } catch {}
     // mission beacon
@@ -314,19 +386,30 @@ export class Game {
   }
 
   // ---------------------------------------------------------- pedestrians
-  spawnPed(px, pz) {
-    const at = this.randomRoadPoint(px, pz, 30, 230, [2, 3, 5]);
+  spawnPed(px, pz, bike = false) {
+    const at = this.randomRoadPoint(px, pz, 30, 230, bike ? [4] : [2, 3, 5]);
     if (!at) return null;
-    const mesh = personMesh(pick(SHIRTS), pick(['#2d3440', '#3b3b3b', '#5a4a3a', '#1e2a44', '#6d6d6d']), pick(SKINS), pick(['#2a1d14', '#a0742c', '#111', '#6b4a2a', '#ccc']));
-    const side = at.r.kind === 5 ? 0 : (Math.random() < 0.5 ? -1 : 1) * (at.r.width / 2 + 1.1);
-    const p = { r: at.r, s: at.s, dir: Math.random() < 0.5 ? 1 : -1, side, speed: rnd(1.1, 1.6), mesh, pos: new THREE.Vector3(at.q.x, at.q.y, at.q.z), heading: 0, phase: Math.random() * 6, state: 'walk', t: 0, vel: new THREE.Vector3() };
+    let type = 'walk', mesh;
+    const roll = Math.random();
+    if (bike) { type = 'bike'; mesh = cyclist(); }
+    else if (roll < 0.04 && !this.peds.some(p => p.type === 'tamb')) { type = 'tamb'; mesh = tambourineWoman(); }
+    else if (roll < 0.075 && !this.peds.some(p => p.type === 'roman')) { type = 'roman'; mesh = romanSoldier(); }
+    else mesh = ordinaryPerson();
+    const side = bike || at.r.kind === 5 ? 0 : (Math.random() < 0.5 ? -1 : 1) * (at.r.width / 2 + 1.1);
+    const speed = bike ? rnd(4, 6) : type === 'roman' ? 1.25 : rnd(1.1, 1.6) * (mesh.scale.x < 0.9 ? 1.2 : 1);
+    const p = { type, kinds: bike ? [4, 2, 3] : [2, 3, 5], r: at.r, s: at.s, dir: Math.random() < 0.5 ? 1 : -1, side, speed, mesh, pos: new THREE.Vector3(at.q.x, at.q.y, at.q.z), heading: 0, phase: Math.random() * 6, state: 'walk', t: 0, vel: new THREE.Vector3(), talkT: 0 };
+    if ((type === 'tamb' || type === 'roman') && !this.seen?.[type]) {
+      (this.seen ||= {})[type] = true;
+      setTimeout(() => this.api.toast(type === 'roman' ? 'Er loopt een Romeinse legionair door de straat. Noviomagus leeft!' : 'Hoor je dat? Ergens speelt iemand tamboerijn'), 1500);
+    }
     this.scene.add(mesh);
     this.peds.push(p);
     return p;
   }
   updatePeds(dt, player, playerMode) {
     const px = player.pos.x, pz = player.pos.z;
-    while (this.peds.length < this.maxPeds && this.roads.length) if (!this.spawnPed(px, pz)) break;
+    while (this.peds.filter(p => p.type !== 'bike').length < this.maxPeds && this.roads.length) if (!this.spawnPed(px, pz)) break;
+    if (this.peds.filter(p => p.type === 'bike').length < this.maxBikes && this.roads.some(r => r.kind === 4)) this.spawnPed(px, pz, true);
     const threats = playerMode === 'car' ? [player, ...this.cars] : this.cars;
     for (const p of [...this.peds]) {
       if (Math.hypot(p.pos.x - px, p.pos.z - pz) > 320) { this.scene.remove(p.mesh); this.peds.splice(this.peds.indexOf(p), 1); continue; }
@@ -348,11 +431,22 @@ export class Game {
         if (p.t < 0) p.state = 'walk', p.s = clamp(p.s, 0, p.r.len);
       } else {
         p.s += p.dir * p.speed * dt;
-        if (p.s > p.r.len || p.s < 0) { this.next(p, [2, 3, 5]); p.side = p.r.kind === 5 ? 0 : Math.sign(p.side || 1) * (p.r.width / 2 + 1.1); }
+        if (p.s > p.r.len || p.s < 0) { this.next(p, p.kinds); p.side = p.type === 'bike' ? (p.r.kind === 4 ? 0 : -(p.r.width / 2 - 0.8)) : (p.r.kind === 5 ? 0 : Math.sign(p.side || 1) * (p.r.width / 2 + 1.1)); }
         const q = this.sample(p.r, p.s, tmpS);
         const hx = q.dx * p.dir, hz = q.dz * p.dir;
         p.pos.set(q.x - q.dz * p.side, 0, q.z + q.dx * p.side);
-        p.pos.y = this.world.surfaceAt(p.pos.x, p.pos.z, q.y + 1) + (p.side ? 0.16 : 0);
+        p.pos.y = this.world.surfaceAt(p.pos.x, p.pos.z, q.y + 1) + (p.side && p.type !== 'bike' ? 0.16 : 0);
+        // the musician plays, the legionary greets
+        const dpl = Math.hypot(p.pos.x - px, p.pos.z - pz);
+        if (p.type === 'tamb') {
+          p.talkT -= dt;
+          const tmb = p.mesh.userData.tambourine;
+          if (tmb) { tmb.rotation.z = Math.sin(p.phase * 3) * 0.6; tmb.parent.rotation.x = -1.6 + Math.sin(p.phase * 2.5) * 0.4; }
+          if (dpl < 45 && p.talkT < 0) { p.talkT = 0.22 + Math.random() * 0.3; this.sound.tambourine?.(1 - dpl / 45); }
+        } else if (p.type === 'roman' && dpl < 6) {
+          p.talkT -= dt;
+          if (p.talkT < 0) { p.talkT = 12; this.api.toast(pick(['Ave, burger!', 'Waar is de weg naar Castra Herculis?', 'Dit is mijn Valkhof, maat', 'SPQN: Senatus Populusque Noviomagensis'])); }
+        }
         p.heading = Math.atan2(hx, hz);
         p.phase += dt * 6;
         // jump aside when a car comes at them
@@ -377,7 +471,8 @@ export class Game {
           this.addHeat(1);
         }
       }
-      if (p.state !== 'down') animatePerson(p.mesh, p.phase, p.state === 'flee' ? 0.9 : 0.5);
+      if (p.state !== 'down' && p.type !== 'bike') animatePerson(p.mesh, p.phase, p.state === 'flee' ? 0.9 : 0.5);
+      if (p.type === 'tamb' && p.mesh.userData.tambourine) p.mesh.userData.arms[1].rotation.x = -1.6 + Math.sin(p.phase * 2.5) * 0.4;
       p.mesh.position.copy(p.pos);
       p.mesh.rotation.y = p.heading;
     }

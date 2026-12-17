@@ -207,5 +207,17 @@ export class Sound {
     }, 100) };
   }
   stopTune() { if (this.tune) { clearInterval(this.tune.timer); this.tune.bus.disconnect(); this.tune = null; } }
+  tambourine(vol = 1) {
+    if (!this.ok()) return;
+    const c = this.ctx, t = c.currentTime;
+    for (let i = 0; i < 4; i++) {
+      const at = t + i * 0.012;
+      const s = c.createBufferSource(); s.buffer = this.noise;
+      const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 6000 + Math.random() * 3000; f.Q.value = 8;
+      const g = c.createGain(); g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.35 * vol + 0.001, at + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.18);
+      s.connect(f).connect(g).connect(this.master); s.start(at, Math.random()); s.stop(at + 0.2);
+    }
+    this.tone('sine', 200, 120, 0.08, 0.2 * vol + 0.001);
+  }
   ding() { if (this.ok()) { this.tone('sine', 1320, 1320, 0.25, 0.25); this.tone('sine', 1760, 1760, 0.4, 0.2, 0.12); } }
 }
