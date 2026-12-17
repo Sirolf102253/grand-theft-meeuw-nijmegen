@@ -235,6 +235,18 @@ body.touch .kb{display:none}
 </div>
 
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
-<script type="module" src="js/main.js"></script>
+<script type="module" src="js/main.js" onerror="window.__bootFail = true"></script>
+<script>
+  // if the game script did not load (an old cached page, a bad connection), say so and offer a fresh load
+  setTimeout(function () {
+    var st = document.getElementById('status');
+    if (!st || (st.textContent !== 'Laden…' && !window.__bootFail)) return;
+    st.innerHTML = 'Het laden lukt niet. Je browser heeft misschien een oude versie bewaard. <button id="reloadBtn" style="margin-left:6px">Opnieuw laden</button>';
+    document.getElementById('reloadBtn').onclick = function () {
+      try { caches && caches.keys().then(function (k) { k.forEach(function (n) { caches.delete(n); }); }); } catch (e) {}
+      location.reload();
+    };
+  }, 9000);
+</script>
 </body>
 </html>

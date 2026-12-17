@@ -620,14 +620,16 @@ async function boot(saved) {
     sound.on = settings.sound !== false;
     $('soundBtn').textContent = 'Geluid: ' + (sound.on ? 'aan' : 'uit');
     const sx = saved.x ?? 12080, sz = saved.z ?? 10180;
-    // stream the start area before showing it
+    // stream the area right around the start; the rest keeps loading while you play
     status.textContent = 'Gebouwen en bomen laden…';
+    const t0 = performance.now();
     for (let k = 0; k < 400; k++) {
       world.update(sx, sz, 0, 40);
-      const near = world.tiles.filter(t => t.dist < 900);
-      const ready = near.filter(t => t.state.build && t.state.roads && t.state.tex === true).length;
+      const near = world.tiles.filter(t => t.dist < 300);
+      const ready = near.filter(t => t.state.build && t.state.roads).length;
       bar.style.width = (45 + 55 * ready / near.length) + '%';
-      if (ready === near.length) break;
+      status.textContent = `Gebouwen en bomen laden… ${ready} van ${near.length}`;
+      if (ready === near.length || performance.now() - t0 > 12000) break;
       await new Promise(r => setTimeout(r, 30));
     }
     mode = saved.mode || 'car';
