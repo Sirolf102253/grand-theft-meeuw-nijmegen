@@ -63,6 +63,7 @@ select{font:16px Barlow,system-ui;background:#26313f;color:#fff;border:1px solid
 #jobBtn{margin-left:auto;background:var(--acc);color:#111;border-color:var(--acc);font-weight:800}
 #wallet{position:fixed;right:14px;top:calc(max(10px,env(safe-area-inset-top)) + 216px);z-index:4;text-align:right;text-shadow:0 1px 4px rgba(0,0,0,.9);pointer-events:none}
 #money{font:800 26px 'Barlow Condensed',system-ui;color:#8df07a}
+#fries{font:700 15px Barlow,system-ui;color:#ffd400}
 #stars{font-size:22px;color:#ffd400;letter-spacing:2px}
 #mission{position:fixed;left:50%;top:calc(max(10px,env(safe-area-inset-top)) + 60px);transform:translateX(-50%);z-index:4;display:none;align-items:center;gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 14px;max-width:min(440px,60vw)}
 #mission.show{display:flex}
@@ -137,7 +138,7 @@ body.touch .kb{display:none}
 <canvas id="minimap" width="300" height="300" title="Open de kaart"></canvas>
 <div id="gauge"><span id="speed">0</span> <small>km/u</small><div id="alt"></div></div>
 <div id="toast"></div>
-<div id="wallet"><div id="money">€ 0</div><div id="stars"></div></div>
+<div id="wallet"><div id="money">€ 0</div><div id="fries"></div><div id="stars"></div></div>
 <div id="mission"><span id="mArrow"></span><div><b id="mText"></b><small id="mInfo"></small></div></div>
 <div id="hint"></div>
 

@@ -219,5 +219,13 @@ export class Sound {
     }
     this.tone('sine', 200, 120, 0.08, 0.2 * vol + 0.001);
   }
+  kwak() {
+    if (!this.ok()) return;
+    [0, 0.22].forEach(at => { this.tone('square', 330, 190, 0.18, 0.3, at); this.tone('sawtooth', 660, 380, 0.18, 0.12, at); });
+  }
+  scream() {
+    if (!this.ok()) return;
+    this.tone('sawtooth', 700, 1100, 0.15, 0.2); this.tone('sawtooth', 1100, 380, 0.45, 0.2, 0.15);
+  }
   ding() { if (this.ok()) { this.tone('sine', 1320, 1320, 0.25, 0.25); this.tone('sine', 1760, 1760, 0.4, 0.2, 0.12); } }
 }

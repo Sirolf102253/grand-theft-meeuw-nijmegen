@@ -143,6 +143,24 @@ function cyclist() {
   return g;
 }
 
+function friesCone() {
+  return new THREE.Mesh(merge([cylinderPart(0.09, 0.05, 0.2, 0, '#d0302a', 8), coloredBox(0.04, 0.16, 0.04, -0.03, 0.15, 0, '#f5cf4b'), coloredBox(0.04, 0.2, 0.04, 0.02, 0.17, 0.02, '#f5cf4b'), coloredBox(0.04, 0.14, 0.04, 0.04, 0.13, -0.03, '#f5cf4b')]), vcMat);
+}
+
+function rubberDuck() {
+  const g = new THREE.Group();
+  const yellow = new THREE.MeshPhongMaterial({ color: 0xffd21f, shininess: 70, specular: 0x886600 });
+  const orange = new THREE.MeshPhongMaterial({ color: 0xff7a1a, shininess: 60 });
+  const black = new THREE.MeshPhongMaterial({ color: 0x111111, shininess: 120 });
+  const body = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), yellow); body.scale.set(1.25, 0.8, 1.6); body.position.y = 0.45; g.add(body);
+  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.5, 0.9, 16), yellow); tail.position.set(0, 1.0, -1.55); tail.rotation.x = -0.9; g.add(tail);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.72, 24, 16), yellow); head.position.set(0, 1.75, 0.85); g.add(head);
+  const beak = new THREE.Mesh(new THREE.SphereGeometry(0.42, 16, 10), orange); beak.scale.set(1, 0.35, 1.1); beak.position.set(0, 1.62, 1.5); g.add(beak);
+  for (const s of [-0.32, 0.32]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), black); e.position.set(s, 1.98, 1.42); g.add(e); }
+  g.scale.setScalar(7);
+  return g;
+}
+
 const SHIRTS = ['#c0392b', '#2e86c1', '#27ae60', '#f1c40f', '#8e44ad', '#ecf0f1', '#34495e', '#e67e22', '#16a085', '#d35400', '#7f8c8d'];
 const SKINS = ['#f1c7a6', '#e0b08f', '#c68e6a', '#8d5b3c', '#5c3a24'];
 
@@ -225,8 +243,26 @@ export class Game {
     this.money = 0;
     this.mission = null;
     this.maxCars = api.touch ? 9 : 16;
-    this.maxPeds = api.touch ? 16 : 30;
+    this.maxPeds = api.touch ? 22 : 40;
     this.maxBikes = api.touch ? 5 : 10;
+    this.maxIdle = api.touch ? 8 : 16;
+    this.fries = 0;
+    // a giant rubber duck on the Waal by the Waalkade
+    this.duck = rubberDuck();
+    const dw = world.findWater(12150, 9930);
+    this.duckHome = new THREE.Vector3(dw.x, dw.level, dw.z);
+    this.duck.position.copy(this.duckHome);
+    scene.add(this.duck);
+    this.duckT = 0; this.kwakT = 0;
+    // flocks of gulls circling over the old town and the river
+    this.flocks = [[11813, 10135, 48], [12120, 9985, 34], [12290, 10070, 55], [10333, 9354, 40]].map(([x, z, h]) => ({ x, z, y: world.terrain.heightAt(x, z) + h }));
+    const gullGeo = new THREE.BufferGeometry();
+    gullGeo.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0.3, -1.1, 0.25, -0.1, 0, 0, -0.3, 0, 0, 0.3, 0, 0, -0.3, 1.1, 0.25, -0.1], 3));
+    gullGeo.computeVertexNormals();
+    this.gulls = new THREE.InstancedMesh(gullGeo, new THREE.MeshLambertMaterial({ color: 0xf2f2ee, side: THREE.DoubleSide }), this.flocks.length * 10);
+    this.gulls.frustumCulled = false;
+    scene.add(this.gulls);
+    this.gullT = 0;
     this.sirenT = 0;
     try { this.money = +(localStorage.getItem('nijmegen3d.money') || 0); } catch {}
     // mission beacon
@@ -387,7 +423,7 @@ export class Game {
 
   // ---------------------------------------------------------- pedestrians
   spawnPed(px, pz, bike = false) {
-    const at = this.randomRoadPoint(px, pz, 30, 230, bike ? [4] : [2, 3, 5]);
+    const at = this.randomRoadPoint(px, pz, 15, bike ? 230 : 150, bike ? [4] : [2, 3, 5]);
     if (!at) return null;
     let type = 'walk', mesh;
     const roll = Math.random();
@@ -404,31 +440,88 @@ export class Game {
     }
     this.scene.add(mesh);
     this.peds.push(p);
+    if (type === 'walk' && Math.random() < 0.12) this.giveFries(p);
+    // people often walk in twos and threes
+    if (type === 'walk' && Math.random() < 0.35) {
+      for (let k = 1; k <= (Math.random() < 0.4 ? 2 : 1); k++) {
+        const m2 = ordinaryPerson();
+        const q = { ...p, mesh: m2, s: clamp(p.s - p.dir * k * 1.3, 0, p.r.len), side: p.side ? p.side + Math.sign(p.side) * 0.7 * (k % 2) : 0.7 * k, pos: p.pos.clone(), vel: new THREE.Vector3(), phase: Math.random() * 6, type: 'walk', fries: false };
+        this.scene.add(m2); this.peds.push(q);
+      }
+    }
     return p;
+  }
+  giveFries(p) {
+    const f = friesCone();
+    f.position.set(0, -0.62, 0.08);
+    p.mesh.userData.arms[1].add(f);
+    p.mesh.userData.arms[1].rotation.x = -0.9;
+    p.fries = f;
+  }
+  // people standing in front of shops; the snack bars hand out fries
+  spawnIdle(px, pz) {
+    const W = this.world, list = [];
+    for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) {
+      const i = Math.floor(px / 1000) + di, j = Math.floor(pz / 1000) + dj;
+      for (const s of W.shopsByTile.get(j * 17 + i) || []) if (Math.hypot(s[0] - px, s[1] - pz) < 160) list.push(s);
+    }
+    if (!list.length) return null;
+    const [x, z, nx, nz, , , cat] = pick(list);
+    const d = rnd(1.8, 3.6), o = rnd(-2, 2);
+    const pos = new THREE.Vector3(x + nx * d - nz * o, 0, z + nz * d + nx * o);
+    pos.y = W.surfaceAt(pos.x, pos.z, 1e4);
+    const mesh = ordinaryPerson();
+    const p = { type: 'idle', idle: true, state: 'idle', mesh, pos, heading: Math.random() < 0.6 ? Math.atan2(-nx, -nz) : Math.random() * 6.3, phase: Math.random() * 6, t: 0, vel: new THREE.Vector3(), talkT: 0, speed: 0 };
+    this.scene.add(mesh); this.peds.push(p);
+    if (cat === 'fast_food' || cat === 'restaurant' && Math.random() < 0.3 || Math.random() < 0.15) this.giveFries(p);
+    return p;
+  }
+  // a honk makes everyone nearby jump
+  honk(player) {
+    let n = 0;
+    for (const p of this.peds) {
+      if (p.state === 'down') continue;
+      const d = Math.hypot(p.pos.x - player.pos.x, p.pos.z - player.pos.z);
+      if (d < 25) { p.hopT = 0.5; n++; if (Math.random() < 0.3) { p.state = 'flee'; p.t = 2; } }
+    }
+    if (n && Math.random() < 0.5) this.api.toast(pick(['Schrik!', 'Toeter niet zo!', 'Mijn hart!', 'Pardon?!']));
   }
   updatePeds(dt, player, playerMode) {
     const px = player.pos.x, pz = player.pos.z;
-    while (this.peds.filter(p => p.type !== 'bike').length < this.maxPeds && this.roads.length) if (!this.spawnPed(px, pz)) break;
+    while (this.peds.filter(p => p.type !== 'bike' && !p.idle).length < this.maxPeds && this.roads.length) if (!this.spawnPed(px, pz)) break;
+    if (this.peds.filter(p => p.idle).length < this.maxIdle) this.spawnIdle(px, pz);
     if (this.peds.filter(p => p.type === 'bike').length < this.maxBikes && this.roads.some(r => r.kind === 4)) this.spawnPed(px, pz, true);
     const threats = playerMode === 'car' ? [player, ...this.cars] : this.cars;
     for (const p of [...this.peds]) {
-      if (Math.hypot(p.pos.x - px, p.pos.z - pz) > 320) { this.scene.remove(p.mesh); this.peds.splice(this.peds.indexOf(p), 1); continue; }
+      if (Math.hypot(p.pos.x - px, p.pos.z - pz) > (p.idle ? 220 : 260)) { this.scene.remove(p.mesh); this.peds.splice(this.peds.indexOf(p), 1); continue; }
+      if (p.hopT > 0) p.hopT -= dt;
       if (p.state === 'down') {
         p.t -= dt;
         p.vel.y -= 14 * dt;
         p.pos.addScaledVector(p.vel, dt);
+        if (p.vel.y > 6 && !p.yelled) { p.yelled = true; if (Math.random() < 0.5) this.api.toast(pick(['Wiiiiii!', 'Ik vliieeeg!', 'Niet weer!'])); }
         const g = this.world.surfaceAt(p.pos.x, p.pos.z, p.pos.y + 1);
         if (p.pos.y < g) { p.pos.y = g; p.vel.multiplyScalar(0.5); p.vel.y = Math.abs(p.vel.y) * 0.3; }
         p.mesh.rotation.x += p.spin * dt; p.spin *= 0.97;
         if (p.t < 0) { p.state = 'flee'; p.t = 6; p.mesh.rotation.x = 0; this.api.toast(pick(['Hé, kijk uit!', 'Wegpiraat!', 'Ik bel de politie!'])); }
       } else if (p.state === 'flee') {
         p.t -= dt;
-        const dx = p.pos.x - px, dz = p.pos.z - pz, l = Math.hypot(dx, dz) || 1;
+        const sg = p.chase ? -1 : 1;
+        const dx = (p.pos.x - px) * sg, dz = (p.pos.z - pz) * sg, l = Math.hypot(dx, dz) || 1;
         p.heading = Math.atan2(dx, dz);
-        p.pos.x += dx / l * 4.5 * dt; p.pos.z += dz / l * 4.5 * dt;
+        if (!(p.chase && l < 2)) { p.pos.x += dx / l * 4.5 * dt; p.pos.z += dz / l * 4.5 * dt; }
         p.pos.y = this.world.surfaceAt(p.pos.x, p.pos.z, p.pos.y + 1);
         p.phase += dt * 12;
-        if (p.t < 0) p.state = 'walk', p.s = clamp(p.s, 0, p.r.len);
+        if (p.chase) p.mesh.userData.arms[1].rotation.x = -2.6 + Math.sin(p.phase) * 0.5;
+        if (p.t < 0) { p.chase = false; if (p.idle) p.state = 'idle'; else { p.state = 'walk'; p.s = clamp(p.s, 0, p.r.len); } }
+      } else if (p.state === 'idle') {
+        p.phase += dt;
+        p.pos.y = this.world.surfaceAt(p.pos.x, p.pos.z, p.pos.y + 1);
+        p.mesh.rotation.y = p.heading + Math.sin(p.phase * 0.4) * 0.4;
+        for (const th of threats) {
+          const d = Math.hypot(p.pos.x - th.pos.x, p.pos.z - th.pos.z);
+          if (d < 10 && Math.abs(th.speed) > 6) { p.state = 'flee'; p.t = 2.5; break; }
+        }
       } else {
         p.s += p.dir * p.speed * dt;
         if (p.s > p.r.len || p.s < 0) { this.next(p, p.kinds); p.side = p.type === 'bike' ? (p.r.kind === 4 ? 0 : -(p.r.width / 2 - 0.8)) : (p.r.kind === 5 ? 0 : Math.sign(p.side || 1) * (p.r.width / 2 + 1.1)); }
@@ -464,17 +557,19 @@ export class Game {
         if (d < 2.2 && Math.abs(player.speed) > 4 && Math.abs(p.pos.y - player.pos.y) < 2.5) {
           p.state = 'down'; p.t = 3.2; p.spin = rnd(6, 12);
           const v = Math.abs(player.speed);
-          p.vel.set(Math.sin(player.heading) * v * 0.7 + dx / d * 3, 4 + v * 0.25, Math.cos(player.heading) * v * 0.7 + dz / d * 3);
+          p.vel.set(Math.sin(player.heading) * v * 0.9 + dx / d * 3, 6 + v * 0.45, Math.cos(player.heading) * v * 0.9 + dz / d * 3); p.yelled = false;
           player.speed *= 0.85;
           this.sound.crash(0.5);
           this.api.toast(pick(['Oeps! Die vloog', 'Hela! Voetganger gelanceerd', 'Sorry meneer!']));
           this.addHeat(1);
         }
       }
-      if (p.state !== 'down' && p.type !== 'bike') animatePerson(p.mesh, p.phase, p.state === 'flee' ? 0.9 : 0.5);
+      if (p.state !== 'down' && p.state !== 'idle' && p.type !== 'bike') animatePerson(p.mesh, p.phase, p.state === 'flee' ? 0.9 : 0.5);
+      if (p.fries && p.state !== 'down' && !p.chase) p.mesh.userData.arms[1].rotation.x = -0.9;
       if (p.type === 'tamb' && p.mesh.userData.tambourine) p.mesh.userData.arms[1].rotation.x = -1.6 + Math.sin(p.phase * 2.5) * 0.4;
       p.mesh.position.copy(p.pos);
-      p.mesh.rotation.y = p.heading;
+      if (p.hopT > 0) p.mesh.position.y += Math.sin(p.hopT / 0.5 * Math.PI) * 0.9;
+      if (p.state !== 'idle') p.mesh.rotation.y = p.heading;
     }
   }
 
@@ -605,6 +700,55 @@ export class Game {
     p.state = 'flee'; p.t = 5;
   }
 
+  // as a gull: swoop past someone holding fries to steal them
+  stealFries(bird) {
+    for (const p of this.peds) {
+      if (!p.fries || p.state === 'down') continue;
+      const d = Math.hypot(p.pos.x - bird.pos.x, p.pos.y + 1.2 - bird.pos.y, p.pos.z - bird.pos.z);
+      if (d > 3.2) continue;
+      p.fries.parent.remove(p.fries); p.fries = null;
+      p.state = 'flee'; p.chase = true; p.t = 6;
+      this.fries++;
+      this.money += 5; this.saveMoney();
+      this.sound.gull(); this.sound.scream?.();
+      this.api.toast(pick(['MIJN PATAT!!', 'Hé! Rotmeeuw!', 'Die was met mayo!', 'Kom terug met mijn friet!']) + `  (+€ 5, ${this.fries} gejat)`);
+      // every stolen portion makes the gull a bit rounder and slower
+      const fat = 1 + Math.min(0.7, this.fries * 0.05);
+      bird.mesh.scale.setScalar(1.5 * fat);
+      bird.o.cruise = Math.max(8, 13 - this.fries * 0.3);
+      if (this.fries === 5) setTimeout(() => this.api.toast('Je meeuw wordt wel erg rond…'), 2500);
+      break;
+    }
+  }
+  updateDuck(dt, player, playerMode) {
+    this.duckT += dt; this.kwakT -= dt;
+    const d = this.duck, h = this.duckHome;
+    d.position.set(h.x + Math.sin(this.duckT * 0.05) * 30, h.y - 1 + Math.sin(this.duckT * 1.3) * 0.4, h.z + Math.cos(this.duckT * 0.05) * 12);
+    d.rotation.set(Math.sin(this.duckT * 0.9) * 0.05, this.duckT * 0.08 + (d.userData.spin || 0), Math.sin(this.duckT * 1.1) * 0.06);
+    if (d.userData.spin) d.userData.spin *= 0.98;
+    const dx = player.pos.x - d.position.x, dz = player.pos.z - d.position.z, dist = Math.hypot(dx, dz);
+    if (dist < 13 && Math.abs(player.pos.y - d.position.y) < 14 && (playerMode === 'boat' || playerMode === 'bird' || playerMode === 'plane')) {
+      if (playerMode === 'boat') { player.pos.x += dx / dist * (13 - dist); player.pos.z += dz / dist * (13 - dist); player.speed *= -0.4; }
+      if (this.kwakT < 0) { this.kwakT = 1.5; this.sound.kwak?.(); d.userData.spin = (d.userData.spin || 0) + 1.5; this.api.toast(pick(['KWAK!', 'KWAAAK!', 'Kwak kwak!'])); }
+    }
+  }
+  updateGulls(dt) {
+    this.gullT += dt;
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), s = new THREE.Vector3(), p = new THREE.Vector3();
+    let k = 0;
+    this.flocks.forEach((f, fi) => {
+      for (let i = 0; i < 10; i++) {
+        const a = this.gullT * (0.25 + i * 0.02) + i * 0.63 + fi, r = 18 + (i % 5) * 7;
+        p.set(f.x + Math.cos(a) * r, f.y + Math.sin(a * 2 + i) * 3 + i * 0.6, f.z + Math.sin(a) * r);
+        e.set(0, -a, Math.sin(this.gullT * 9 + i) * 0.4 + 0.35); q.setFromEuler(e);
+        const flap = 0.6 + 0.4 * Math.abs(Math.sin(this.gullT * 7 + i * 1.7));
+        s.set(1.1, flap * 1.1, 1.1);
+        m.compose(p, q, s); this.gulls.setMatrixAt(k++, m);
+      }
+    });
+    this.gulls.instanceMatrix.needsUpdate = true;
+  }
+
   reset() {
     for (const c of [...this.cars, ...this.police]) this.removeCar(c);
     for (const p of this.peds) this.scene.remove(p.mesh);
@@ -617,8 +761,12 @@ export class Game {
     if (this.graphT <= 0) { this.graphT = 1.5; this.buildGraph(player.pos.x, player.pos.z); }
     if (!this.roads.length) return;
     const ground = playerMode === 'car' || playerMode === 'foot';
+    const low = player.pos.y - this.world.terrain.heightAt(player.pos.x, player.pos.z) < 90;
     if (ground || this.cars.length) this.updateTraffic(dt, player, playerMode);
-    if (ground || this.peds.length) this.updatePeds(dt, player, playerMode);
+    if (ground || low || this.peds.length) this.updatePeds(dt, player, playerMode);
+    if (playerMode === 'bird') this.stealFries(player);
+    this.updateDuck(dt, player, playerMode);
+    this.updateGulls(dt);
     this.updatePolice(dt, player, playerMode);
     this.updateMission(dt, player);
   }

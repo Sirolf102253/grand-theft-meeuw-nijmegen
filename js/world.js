@@ -247,7 +247,7 @@ void main(){
   vec3 n = normalize(vN);
   float diff = max(dot(n, sunDir), 0.0);
   vec3 amb = mix(gndCol, skyCol, n.y * 0.5 + 0.5);
-  float kind = vWall.z, u = vWall.x, v = vWall.y;
+  float kind = floor(vWall.z + 0.0005), topV = (vWall.z - kind) * 100.0, u = vWall.x, v = vWall.y;
   vec3 base = vColor;
   vec2 cell = vec2(0.0); vec2 f; float win = 0.0;
   float frame = 0.0, door = 0.0, shop = 0.0;
@@ -271,7 +271,35 @@ void main(){
       win = shop;
       cell = vec2(floor(u / 7.0), 0.0);
     }
+  } else if (kind < 2.5) {     // industrial: panels and a band of windows
+    base *= 0.88 + 0.12 * step(0.5, fract(u / 1.1));
+    cell = floor(vec2(u / 4.0, 1.0)); f = fract(vec2(u / 4.0, v));
+    win = step(3.2, v) * step(v, 4.2) * step(0.1, f.x) * step(f.x, 0.9);
+  } else if (kind < 3.5) {     // greenhouse glass
+    vec3 gl = mix(vec3(0.62, 0.70, 0.72), skyCol, 0.4) * (0.6 + 0.6 * diff);
+    gl += step(0.95, fract(u / 3.2)) * 0.15;
+    gl_FragColor = vec4(gl, 1.0);
+    #include <colorspace_fragment>
+    #include <fog_fragment>
+    return;
   }
+  // brick bond, visible up close and fading out with distance
+  if (kind < 0.5 || kind > 3.5 || (kind < 1.5 && hash(vec2(vWall.w, 3.0)) < 0.35)) {
+    vec2 bb = vec2(u / 0.22 + 0.5 * mod(floor(v / 0.075), 2.0), v / 0.075);
+    vec2 fb = fract(bb), wb = fwidth(bb);
+    float fade = clamp(1.0 - max(wb.x, wb.y) * 1.6, 0.0, 1.0);
+    float mortar = 1.0 - smoothstep(0.0, max(wb.x, 0.08), fb.x) * smoothstep(0.0, max(wb.y, 0.15), fb.y);
+    base *= 1.0 + (hash(floor(bb)) - 0.5) * 0.16 * fade;
+    base = mix(base, vec3(0.72, 0.7, 0.66), mortar * 0.5 * fade);
+  }
+  // dark plinth at the foot of the wall, a light cornice or eave board at the top
+  if (kind < 1.5 || kind > 3.5) {
+    base = mix(base, base * 0.55, step(v, 0.45));
+    if (topV > 1.5) { float cor = step(topV - (kind < 0.5 ? 0.22 : 0.5), v); base = mix(base, vec3(0.88, 0.86, 0.81), cor); win *= 1.0 - cor; frame *= 1.0 - cor; }
+  }
+  // balconies on some blocks of flats
+  float rail = 0.0;
+  if (kind > 0.5 && kind < 1.5 && hash(vec2(vWall.w, 7.0)) < 0.45 && v > 3.4 && topV - v > 1.0) rail = step(f.y, 0.3) * step(0.06, f.x) * step(f.x, 0.94);
   if (shop < 0.5) win *= step(0.7, v);
   vec3 lit = base * (amb + sunCol * diff);
   vec3 glass = vec3(0.07, 0.09, 0.12) + skyCol * 0.25 + sunCol * diff * 0.12;
@@ -281,6 +309,7 @@ void main(){
   col = mix(col, vec3(0.9, 0.88, 0.84) * (amb + sunCol * diff), clamp(frame, 0.0, 1.0));
   vec3 doorCol = vec3[4](vec3(0.12, 0.2, 0.14), vec3(0.08, 0.1, 0.18), vec3(0.3, 0.06, 0.05), vec3(0.06, 0.06, 0.06))[int(hash(vec2(cell.x, vWall.w + 2.0)) * 3.99)];
   col = mix(col, doorCol * (amb + sunCol * diff) * 1.6, door);
+  col = mix(col, vec3(0.16, 0.17, 0.19) * (amb + sunCol * diff) * 1.5, rail * (0.5 + 0.5 * step(0.5, fract(u * 6.0))));
   gl_FragColor = vec4(col, 1.0);
   #include <colorspace_fragment>
   #include <fog_fragment>
@@ -417,9 +446,11 @@ export class World {
     this.lampMat = new THREE.PointsMaterial({ size: 9, map: makeGlowTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: 0xffc070 });
     {
       // a lumpy, softly shaded crown: a few overlapping noisy blobs, darker underneath
-      const parts = [[0, 0, 0, 1], [0.45, 0.25, 0.2, 0.7], [-0.4, 0.2, -0.25, 0.72], [0.1, 0.5, -0.35, 0.6], [-0.15, -0.2, 0.42, 0.62]];
+      const lite = matchMedia('(pointer: coarse)').matches;
+      this.lite = lite;
+      const parts = lite ? [[0, 0, 0, 1]] : [[0, 0, 0, 1], [0.45, 0.25, 0.2, 0.7], [-0.4, 0.2, -0.25, 0.72]];
       const geos = parts.map(([x, y, z, r], i) => {
-        const g = new THREE.IcosahedronGeometry(r, 2);
+        const g = new THREE.IcosahedronGeometry(r, 1);
         const p = g.attributes.position;
         for (let k = 0; k < p.count; k++) {
           const px = p.getX(k), py = p.getY(k), pz = p.getZ(k);
@@ -548,13 +579,15 @@ export class World {
   update(px, pz, altitude, budgetMs = 6) {
     const q = this.quality;
     const boost = 1 + Math.min(2.5, Math.max(0, altitude) / 350);
+    const L = this.lite ? 0.55 : 1;
     const R = {
       terrain: 1600 * boost * q,
-      tex: 1700 * Math.min(boost, 2) * q,
-      build: 2300 * Math.min(boost, 1.8) * q,
-      trees: 1100 * q,
-      roads: 1900 * Math.min(boost, 1.5) * q,
+      tex: 1700 * Math.min(boost, 2) * q * (this.lite ? 0.7 : 1),
+      build: 2300 * Math.min(boost, 1.8) * q * L,
+      trees: 1100 * q * (this.lite ? 0.5 : 1),
+      roads: 1900 * Math.min(boost, 1.5) * q * L,
     };
+    this.farCull = this.farCull || 0;
     for (const t of this.tiles) {
       const dx = Math.max(Math.abs(px - t.cx) - TILE / 2, 0), dz = Math.max(Math.abs(pz - t.cz) - TILE / 2, 0);
       const d = Math.hypot(dx, dz);
@@ -564,6 +597,7 @@ export class World {
         tex: d < R.tex, build: d < R.build, trees: d < R.trees, roads: d < R.roads, data: d < Math.max(R.build, R.roads, 600) + 200,
       };
       t.want = want;
+      t.group.visible = !this.viewFar || d < this.viewFar;
       // drop what is well out of range (hysteresis)
       if (t.state.tex && d > R.tex + 400) this.dropTex(t);
       if (t.state.build && d > R.build + 400) this.drop(t, 'build');
@@ -724,7 +758,7 @@ export class World {
         let u = 0;
         for (let k = 0; k < 4; k++) {
           const a = Q[k], bb = Q[(k + 1) % 4];
-          u = pushWall(a[0], a[1], bb[0], bb[1], bottom, b.eave, b.eave, u, b.ground, kind, seed, c);
+          u = pushWall(a[0], a[1], bb[0], bb[1], bottom, b.eave, b.eave, u, b.ground, kind + Math.min(99, b.eave - b.ground) / 100, seed, c);
         }
         // gable triangles (as wall)
         for (const [a, bb, m] of [[Q[0], Q[1], m01], [Q[2], Q[3], m23]]) {
@@ -747,6 +781,29 @@ export class World {
         const ov = (Pt, M) => { const dx = Pt[0] - M[0], dz = Pt[2] - M[2], l = Math.hypot(dx, dz) || 1; return [Pt[0] + dx / l * 0.35, Pt[1] - 0.18, Pt[2] + dz / l * 0.35]; };
         pushRoof(ov(A1, M1), ov(A2, M2), M2, M1, [rdx / rl, rdz / rl], slope, m01);
         pushRoof(ov(A3, M2), ov(A0, M1), M1, M2, [rdx / rl, rdz / rl], slope, m01);
+        // dormer and chimney on some houses
+        const rx = rdx / rl, rz = rdz / rl, Cx = (m01[0] + m23[0]) / 2, Cz = (m01[1] + m23[1]) / 2;
+        const box = (pts, y0, y1, gnd, k) => {
+          let sa = 0;
+          for (let q = 0; q < 4; q++) { const [x1, z1] = pts[q], [x2, z2] = pts[(q + 1) % 4]; sa += x1 * z2 - x2 * z1; }
+          const P2 = sa > 0 ? [...pts].reverse() : pts;
+          let uu = 0;
+          for (let q = 0; q < 4; q++) uu = pushWall(P2[q][0], P2[q][1], P2[(q + 1) % 4][0], P2[(q + 1) % 4][1], y0, y1, y1, uu, gnd, k + Math.min(99, y1 - gnd) / 100, seed, c);
+        };
+        if (hash(seed + 9) < 0.45 && rl > 4.5 && half > 2.6 && r - e > 1.8) {
+          const Ex = (A1[0] + A2[0]) / 2 - Cx, Ez = (A1[2] + A2[2]) / 2 - Cz, El = Math.hypot(Ex, Ez) || 1, nx = Ex / El, nz = Ez / El;
+          const wD = Math.min(3.2, rl * 0.45), Fx = Cx + nx * El * 0.6, Fz = Cz + nz * El * 0.6;
+          const y0 = r - (r - e) * 0.6, yT = Math.min(y0 + 1.5, r - 0.15);
+          if (yT - y0 > 0.9) {
+            const pts = [[Fx - rx * wD / 2, Fz - rz * wD / 2], [Fx + rx * wD / 2, Fz + rz * wD / 2], [Cx + nx * 0.2 + rx * wD / 2, Cz + nz * 0.2 + rz * wD / 2], [Cx + nx * 0.2 - rx * wD / 2, Cz + nz * 0.2 - rz * wD / 2]];
+            box(pts, y0 - 0.2, yT, y0 - 0.35, 0);
+            pushRoof([pts[0][0] + nx * 0.15, yT, pts[0][1] + nz * 0.15], [pts[1][0] + nx * 0.15, yT, pts[1][1] + nz * 0.15], [pts[2][0], yT, pts[2][1]], [pts[3][0], yT, pts[3][1]], [rx, rz], El * 0.6, m01);
+          }
+        }
+        if (hash(seed + 11) < 0.5 && rl > 4) {
+          const cx = Cx + rx * rl * 0.3, cz = Cz + rz * rl * 0.3, sx = -rz * 0.35, sz = rx * 0.35;
+          box([[cx - rx * 0.35 - sx, cz - rz * 0.35 - sz], [cx + rx * 0.35 - sx, cz + rz * 0.35 - sz], [cx + rx * 0.35 + sx, cz + rz * 0.35 + sz], [cx - rx * 0.35 + sx, cz - rz * 0.35 + sz]], r - 1.0, r + 1.1, r - 1.0, 4);
+        }
       } else {
         const top = b.eave;
         const parapet = top - b.ground > 6 ? 0.6 : 0;
@@ -768,7 +825,7 @@ export class World {
           }
           for (let k = 0; k < n; k++) {
             const a = pts[k], bb = pts[(k + 1) % n];
-            u = pushWall(a.x, a.y, bb.x, bb.y, bottom, top + parapet, top + parapet, u, b.ground, kind, seed, c);
+            u = pushWall(a.x, a.y, bb.x, bb.y, bottom, top + parapet, top + parapet, u, b.ground, kind + (kind === 3 ? 0 : Math.min(99, top + parapet - b.ground) / 100), seed, c);
           }
           if (ri === 0) contour.push(...pts); else holes.push(pts);
         });

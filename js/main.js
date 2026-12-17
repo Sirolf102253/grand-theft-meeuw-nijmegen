@@ -29,7 +29,8 @@ try {
   $('noGL').classList.add('show');
   throw e;
 }
-renderer.setPixelRatio(Math.min(devicePixelRatio, isTouch ? 1.25 : 1.75));
+const maxPR = Math.min(devicePixelRatio, isTouch ? 1.1 : 1.75);
+renderer.setPixelRatio(maxPR);
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 const scene = new THREE.Scene();
@@ -106,7 +107,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyM') toggleMap();
   if (e.code === 'KeyN') cycleTime();
   if (e.code === 'KeyR') respawn();
-  if (e.code === 'KeyT') sound.horn();
+  if (e.code === 'KeyT') { sound.horn(); game?.honk(veh); }
   if (e.code === 'KeyF') toggleEnter();
   if (e.code === 'KeyJ') game?.startMission(veh);
   if (e.code === 'Digit5') setMode('foot');
@@ -232,7 +233,8 @@ function updateCamera(dt) {
   const alt = Math.max(0, camera.position.y - terrain.heightAt(camera.position.x, camera.position.z));
   const fogMul = timeName === 'nacht' ? 0.7 : 1;
   scene.fog.near = (500 + alt * 2) * fogMul;
-  scene.fog.far = Math.min(16000, 3600 + alt * 9) * fogMul * world.quality;
+  scene.fog.far = Math.min(16000, 3600 + alt * 9) * fogMul * world.quality * (isTouch ? 0.75 : 1);
+  world.viewFar = scene.fog.far + 300;
 }
 
 // ------------------------------------------------------------------ HUD
@@ -289,6 +291,7 @@ function updateHud(dt) {
   drawMinimap();
   // money, wanted level, job, hints
   $('money').textContent = '€ ' + game.money.toLocaleString('nl-NL');
+  $('fries').textContent = game.fries ? `Gejatte patat: ${game.fries}` : '';
   $('stars').textContent = game.stars ? '★'.repeat(game.stars) + '☆'.repeat(5 - game.stars) : '';
   const m = game.mission;
   $('mission').classList.toggle('show', !!m);
@@ -568,7 +571,7 @@ function buildMenus() {
   $('jobBtn').onclick = () => game.startMission(veh);
   $('bEnter').addEventListener('pointerdown', toggleEnter);
   $('soundBtn').onclick = toggleSound;
-  $('bHorn').addEventListener('pointerdown', () => sound.horn());
+  $('bHorn').addEventListener('pointerdown', () => { sound.horn(); game.honk(veh); });
   addEventListener('pointerdown', () => sound.start(), { once: true });
   $('resetBtn').onclick = respawn;
   $('rVeh').onclick = () => { closePanels(); respawn(); };
@@ -648,7 +651,7 @@ async function boot(saved) {
     $('start').textContent = 'Start';
     $('start').onclick = () => { sound.start(); $('loader').classList.add('gone'); toast(isTouch ? 'Stuur met de joystick links' : 'WASD of pijltjes om te rijden · H voor hulp'); };
     window.claude?.hot?.snapshot?.(() => ({ mode, x: veh.pos.x, z: veh.pos.z, h: veh.heading, time: timeName }));
-    window.nijmegen = { teleport, setMode, get veh() { return veh; }, cam, get game() { return game; }, get world() { return world; }, scene, camera, THREE };
+    window.nijmegen = { teleport, setMode, get veh() { return veh; }, cam, get game() { return game; }, get world() { return world; }, scene, camera, THREE, renderer };
     requestAnimationFrame(loop);
   } catch (e) {
     console.error(e);
@@ -678,7 +681,11 @@ function loop(now) {
   fpsAcc += dt; fpsN++;
   if (fpsAcc > 3) {
     const fps = fpsN / fpsAcc; fpsAcc = 0; fpsN = 0;
-    if (fps < 24 && world.quality > 0.6) { world.quality = Math.max(0.6, world.quality - 0.1); $('quality').value = String(Math.round(world.quality * 10) / 10); }
+    // dynamic resolution first, then less detail
+    const pr = renderer.getPixelRatio();
+    if (fps < 28 && pr > 0.65) renderer.setPixelRatio(Math.max(0.65, pr - 0.15));
+    else if (fps > 50 && pr < maxPR) renderer.setPixelRatio(Math.min(maxPR, pr + 0.1));
+    else if (fps < 22 && world.quality > 0.6) { world.quality = Math.max(0.6, world.quality - 0.1); $('quality').value = String(Math.round(world.quality * 10) / 10); }
   }
   requestAnimationFrame(loop);
 }
