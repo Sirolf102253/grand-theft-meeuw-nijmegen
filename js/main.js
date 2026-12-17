@@ -29,7 +29,7 @@ try {
   $('noGL').classList.add('show');
   throw e;
 }
-const maxPR = Math.min(devicePixelRatio, isTouch ? 1.1 : 1.75);
+const maxPR = Math.min(devicePixelRatio, isTouch ? 1.5 : 1.75);
 renderer.setPixelRatio(maxPR);
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -683,9 +683,11 @@ function loop(now) {
     const fps = fpsN / fpsAcc; fpsAcc = 0; fpsN = 0;
     // dynamic resolution first, then less detail
     const pr = renderer.getPixelRatio();
-    if (fps < 28 && pr > 0.65) renderer.setPixelRatio(Math.max(0.65, pr - 0.15));
-    else if (fps > 50 && pr < maxPR) renderer.setPixelRatio(Math.min(maxPR, pr + 0.1));
-    else if (fps < 22 && world.quality > 0.6) { world.quality = Math.max(0.6, world.quality - 0.1); $('quality').value = String(Math.round(world.quality * 10) / 10); }
+    // first less detail, and only then a slightly lower resolution, so the picture stays sharp
+    const minPR = Math.min(maxPR, 0.9);
+    if (fps < 24 && world.quality > 0.6) { world.quality = Math.max(0.6, world.quality - 0.1); $('quality').value = String(Math.round(world.quality * 10) / 10); }
+    else if (fps < 24 && pr > minPR) renderer.setPixelRatio(Math.max(minPR, pr - 0.1));
+    else if (fps > 45 && pr < maxPR) renderer.setPixelRatio(Math.min(maxPR, pr + 0.1));
   }
   requestAnimationFrame(loop);
 }

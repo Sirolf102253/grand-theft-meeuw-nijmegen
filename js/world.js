@@ -235,6 +235,8 @@ varying vec3 vColor; varying vec4 vWall; varying vec3 vN; varying vec3 vPos;
 void main(){
   vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
   gl_Position = projectionMatrix * mvPosition;
+  // building parts of the 3D BAG often share a facade plane: give each a fixed, tiny depth priority so they do not flicker
+  gl_Position.z -= fract(aWall.w * 0.137) * 3.0e-5 * gl_Position.w;
   vColor = color; vWall = aWall; vN = normal; vPos = position;
   #include <fog_vertex>
 }`;
@@ -243,30 +245,41 @@ uniform vec3 sunDir; uniform vec3 sunCol; uniform vec3 skyCol; uniform vec3 gndC
 varying vec3 vColor; varying vec4 vWall; varying vec3 vN; varying vec3 vPos;
 #include <fog_pars_fragment>
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+// an anti-aliased rectangle inside a cell: r = x0, x1, y0, y1
+float aaBox(vec2 f, vec4 r, vec2 w){
+  return smoothstep(r.x - w.x, r.x + w.x, f.x) * (1.0 - smoothstep(r.y - w.x, r.y + w.x, f.x)) *
+         smoothstep(r.z - w.y, r.z + w.y, f.y) * (1.0 - smoothstep(r.w - w.y, r.w + w.y, f.y));
+}
 void main(){
   vec3 n = normalize(vN);
   float diff = max(dot(n, sunDir), 0.0);
   vec3 amb = mix(gndCol, skyCol, n.y * 0.5 + 0.5);
+  // the seed is constant per building, but interpolation adds noise that a hash would amplify: round it
+  float sd = floor(vWall.w * 4.0 + 0.5);
   float kind = floor(vWall.z + 0.0005), topV = (vWall.z - kind) * 100.0, u = vWall.x, v = vWall.y;
   vec3 base = vColor;
   vec2 cell = vec2(0.0); vec2 f; float win = 0.0;
-  float frame = 0.0, door = 0.0, shop = 0.0;
+  float frame = 0.0, door = 0.0, shop = 0.0, mull = 0.0;
   if (kind < 0.5) {            // brick house: framed windows, a front door on the ground floor
-    cell = floor(vec2(u / 3.0, v / 2.9)); f = fract(vec2(u / 3.0, v / 2.9));
-    win = step(0.24, f.x) * step(f.x, 0.76) * step(0.34, f.y) * step(f.y, 0.84);
-    frame = step(0.2, f.x) * step(f.x, 0.8) * step(0.3, f.y) * step(f.y, 0.88) - win;
+    vec2 c0 = vec2(u / 3.0, v / 2.9), aw = fwidth(c0) * 1.2;
+    cell = floor(c0); f = fract(c0);
+    win = aaBox(f, vec4(0.24, 0.76, 0.34, 0.84), aw);
+    frame = aaBox(f, vec4(0.2, 0.8, 0.3, 0.88), aw) - win;
+    mull = win * clamp(step(abs(f.x - 0.5), 0.018) + step(abs(f.y - 0.64), 0.022), 0.0, 1.0) * clamp(1.0 - aw.x * 25.0, 0.0, 1.0);
     float fx = fract(u / 3.0);
-    if (cell.y < 0.5 && hash(vec2(cell.x, vWall.w)) < 0.34) {
+    if (cell.y < 0.5 && hash(vec2(cell.x, sd)) < 0.34) {
       door = step(0.3, fx) * step(fx, 0.7) * step(v, 2.25);
       frame = max(frame * (1.0 - door), (step(0.26, fx) * step(fx, 0.74) * step(v, 2.4)) - door);
       win *= 1.0 - step(0.2, fx) * step(fx, 0.8);
     }
     base *= 0.93 + 0.07 * step(0.5, fract(v * 4.0));
   } else if (kind < 1.5) {     // apartments / offices: floor bands, shop fronts on the ground floor
-    cell = floor(vec2(u / 2.6, v / 3.1)); f = fract(vec2(u / 2.6, v / 3.1));
-    win = step(0.1, f.x) * step(f.x, 0.9) * step(0.28, f.y) * step(f.y, 0.9);
+    vec2 c1 = vec2(u / 2.6, v / 3.1), aw = fwidth(c1) * 1.2;
+    cell = floor(c1); f = fract(c1);
+    win = aaBox(f, vec4(0.1, 0.9, 0.28, 0.9), aw);
+    mull = win * step(abs(f.y - 0.72), 0.02) * clamp(1.0 - aw.x * 25.0, 0.0, 1.0);
     base *= 0.9 + 0.1 * step(0.12, f.y);
-    if (v < 3.4 && hash(vec2(floor(u / 7.0), vWall.w)) > 0.35) {
+    if (v < 3.4 && hash(vec2(floor(u / 7.0), sd)) > 0.35) {
       shop = step(0.06, fract(u / 7.0)) * step(fract(u / 7.0), 0.94) * step(0.25, v) * step(v, 3.0);
       win = shop;
       cell = vec2(floor(u / 7.0), 0.0);
@@ -284,7 +297,7 @@ void main(){
     return;
   }
   // brick bond, visible up close and fading out with distance
-  if (kind < 0.5 || kind > 3.5 || (kind < 1.5 && hash(vec2(vWall.w, 3.0)) < 0.35)) {
+  if (kind < 0.5 || kind > 3.5 || (kind < 1.5 && hash(vec2(sd, 3.0)) < 0.35)) {
     vec2 bb = vec2(u / 0.22 + 0.5 * mod(floor(v / 0.075), 2.0), v / 0.075);
     vec2 fb = fract(bb), wb = fwidth(bb);
     float fade = clamp(1.0 - max(wb.x, wb.y) * 1.6, 0.0, 1.0);
@@ -299,15 +312,18 @@ void main(){
   }
   // balconies on some blocks of flats
   float rail = 0.0;
-  if (kind > 0.5 && kind < 1.5 && hash(vec2(vWall.w, 7.0)) < 0.45 && v > 3.4 && topV - v > 1.0) rail = step(f.y, 0.3) * step(0.06, f.x) * step(f.x, 0.94);
+  if (kind > 0.5 && kind < 1.5 && hash(vec2(sd, 7.0)) < 0.45 && v > 3.4 && topV - v > 1.0) rail = step(f.y, 0.3) * step(0.06, f.x) * step(f.x, 0.94);
   if (shop < 0.5) win *= step(0.7, v);
   vec3 lit = base * (amb + sunCol * diff);
-  vec3 glass = vec3(0.07, 0.09, 0.12) + skyCol * 0.25 + sunCol * diff * 0.12;
-  float on = step(shop > 0.5 ? 0.15 : 0.5, hash(cell + vWall.w)) * night;
-  vec3 warm = vec3(1.0, 0.78, 0.45) * (0.8 + 0.8 * hash(cell + vWall.w + 7.3));
+  vec3 glass = vec3(0.07, 0.09, 0.12) + skyCol * (0.15 + 0.3 * smoothstep(0.3, 0.95, f.y)) + sunCol * diff * 0.12;
+  // some windows show curtains or a lit-up room behind them
+  float cur = step(0.68, hash(cell + sd + 1.7)) * step(shop, 0.5);
+  glass = mix(glass, vec3(0.6, 0.54, 0.44) * (amb + sunCol * 0.25), cur * 0.55);
+  float on = step(shop > 0.5 ? 0.15 : 0.5, hash(cell + sd)) * night;
+  vec3 warm = vec3(1.0, 0.78, 0.45) * (0.8 + 0.8 * hash(cell + sd + 7.3));
   vec3 col = mix(lit, mix(glass, warm, on), win);
-  col = mix(col, vec3(0.9, 0.88, 0.84) * (amb + sunCol * diff), clamp(frame, 0.0, 1.0));
-  vec3 doorCol = vec3[4](vec3(0.12, 0.2, 0.14), vec3(0.08, 0.1, 0.18), vec3(0.3, 0.06, 0.05), vec3(0.06, 0.06, 0.06))[int(hash(vec2(cell.x, vWall.w + 2.0)) * 3.99)];
+  col = mix(col, vec3(0.9, 0.88, 0.84) * (amb + sunCol * diff), clamp(frame + mull, 0.0, 1.0));
+  vec3 doorCol = vec3[4](vec3(0.12, 0.2, 0.14), vec3(0.08, 0.1, 0.18), vec3(0.3, 0.06, 0.05), vec3(0.06, 0.06, 0.06))[int(hash(vec2(cell.x, sd + 2.0)) * 3.99)];
   col = mix(col, doorCol * (amb + sunCol * diff) * 1.6, door);
   col = mix(col, vec3(0.16, 0.17, 0.19) * (amb + sunCol * diff) * 1.5, rail * (0.5 + 0.5 * step(0.5, fract(u * 6.0))));
   gl_FragColor = vec4(col, 1.0);
@@ -390,6 +406,15 @@ const SHOP_COLORS = {
   jewelry: '#6b5a1e', butcher: '#8b1a1a', cinema: '#202020', theatre: '#6a1020',
 };
 const AWNING = new Set(['restaurant', 'cafe', 'bar', 'pub', 'ice_cream', 'bakery', 'florist', 'butcher', 'greengrocer', 'fast_food', 'deli', 'cheese']);
+const flatRoofTexture = () => canvasTexture(256, (g, n) => {
+  g.fillStyle = '#cfcfcf'; g.fillRect(0, 0, n, n);
+  for (let i = 0; i < 14000; i++) { const v = 150 + Math.random() * 105 | 0; g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(Math.random() * n, Math.random() * n, 1.3, 1.3); }
+  g.fillStyle = 'rgba(0,0,0,.18)';
+  for (let x = 0; x < n; x += 64) g.fillRect(x, 0, 2, n);                 // seams of the roofing
+  g.fillStyle = 'rgba(255,255,255,.12)';
+  for (let x = 2; x < n; x += 64) g.fillRect(x, 0, 1, n);
+});
+const FLAT_COLORS = ['#8f8c86', '#5a5c60', '#3f4044', '#a7a196', '#d8d7d1', '#6f8a4a', '#7c7a74', '#4d4f53'];
 const ROOF_COLORS = ['#a5543a', '#8e432f', '#7a3b2c', '#3a3d42', '#4a4d52', '#2e2f33', '#9b5b3f', '#5b4a44'];
 
 const ROAD_COLORS = ['#4b4e53', '#55585c', '#606266', '#6c6b68', '#9a4f45', '#b8ad92', '#47494c', '#6b5f55'];
@@ -434,6 +459,7 @@ export class World {
     this.roadMat = new THREE.MeshLambertMaterial({ vertexColors: true, map: asphaltTexture(), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6 });
     this.walkMat = new THREE.MeshLambertMaterial({ color: 0xb9b4aa, map: paverTexture(), side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6 });
     this.roofTileMat = new THREE.MeshLambertMaterial({ vertexColors: true, map: roofTileTexture(), side: THREE.DoubleSide });
+    this.flatRoofMat = new THREE.MeshLambertMaterial({ vertexColors: true, map: flatRoofTexture() });
     this.poleMat = new THREE.MeshLambertMaterial({ color: 0x4d5257 });
     {
       const pole = new THREE.CylinderGeometry(0.07, 0.1, 7, 6); pole.translate(0, 3.5, 0);
@@ -678,7 +704,7 @@ export class World {
   buildBuildings(t) {
     const T = this.terrain;
     const W = { pos: [], nor: [], col: [], wall: [] };
-    const R = { pos: [], nor: [], uv: [] };
+    const R = { pos: [], nor: [], uv: [], col: [] };
     const G = { pos: [], nor: [], uv: [], col: [] };
     const roofCol = new THREE.Color();
     const pushRoof = (A, B, C, D, ridgeDir, slope, base) => {
@@ -721,9 +747,23 @@ export class World {
       for (const p of [A, B, C]) {
         R.pos.push(p[0], p[1], p[2]);
         R.nor.push(nx / l, ny / l, nz / l);
-        R.uv.push((p[0] - x0) / TILE, 1 - (p[2] - z0) / TILE);
+        R.uv.push(flatUV ? p[0] / 4 : 0.5, flatUV ? p[2] / 4 : 0.5);
+        R.col.push(flatCol.r, flatCol.g, flatCol.b);
       }
     };
+    const flatCol = new THREE.Color();
+    let flatUV = true;
+    // distance from a point to the outline of a ring
+    const edgeDist = (ring, x, z) => {
+      let best = Infinity;
+      for (let k = 0, m = ring.length / 2 - 1; k < ring.length / 2; m = k++) {
+        const ax = ring[m * 2], az = ring[m * 2 + 1], ex = ring[k * 2] - ax, ez = ring[k * 2 + 1] - az, l2 = ex * ex + ez * ez || 1;
+        const s = Math.min(1, Math.max(0, ((x - ax) * ex + (z - az) * ez) / l2));
+        best = Math.min(best, Math.hypot(ax + ex * s - x, az + ez * s - z));
+      }
+      return best;
+    };
+    const quadUp = (a, b, c, d) => { pushTri(a, b, c); pushTri(a, c, d); };
     t.data.buildings.forEach((b, bi) => {
       if (inLandmark((b.minx + b.maxx) / 2, (b.minz + b.maxz) / 2)) return;
       const seed = hash(b.minx * 0.37 + b.minz * 1.31) * 100;
@@ -832,8 +872,43 @@ export class World {
         let tris;
         try { tris = THREE.ShapeUtils.triangulateShape(contour, holes); } catch { tris = []; }
         const all = contour.concat(...holes);
+        flatCol.set(kind === 3 ? '#cfdcdc' : FLAT_COLORS[Math.floor(hash(seed + 3) * FLAT_COLORS.length)]);
+        flatUV = true;
         for (const [a, bb, cc] of tris) {
           pushTri([all[a].x, top, all[a].y], [all[bb].x, top, all[bb].y], [all[cc].x, top, all[cc].y]);
+        }
+        // things on flat roofs: air conditioning, skylights, stair housings, solar panels
+        const area = (b.maxx - b.minx) * (b.maxz - b.minz);
+        if (kind !== 3 && kind !== 0 && area > 120 && top - b.ground > 5) {
+          const ring = b.rings[0];
+          const n = Math.min(this.lite ? 3 : 7, Math.floor(area / 160));
+          for (let k = 0; k < n; k++) {
+            const px = b.minx + hash(seed + k * 3.1) * (b.maxx - b.minx), pz = b.minz + hash(seed + k * 5.7) * (b.maxz - b.minz);
+            if (!pointInBuilding(b, px, pz) || edgeDist(ring, px, pz) < 2.2) continue;
+            const r = hash(seed + k * 7.3);
+            const [w, h, d, kk, cl] = r < 0.5 ? [1.6, 1.1, 1.2, 2, '#b9bcbf'] : r < 0.75 ? [1.5, 0.45, 1.5, 3, '#cfe0e6'] : [3, 2.6, 3.2, 4, null];
+            const y0 = top - 0.05, y1 = top + h;
+            const pts = [[px - w / 2, pz - d / 2], [px + w / 2, pz - d / 2], [px + w / 2, pz + d / 2], [px - w / 2, pz + d / 2]];
+            const P2 = [...pts].reverse();
+            let uu = 0;
+            const col2 = cl ? new THREE.Color(cl) : c;
+            for (let q = 0; q < 4; q++) uu = pushWall(P2[q][0], P2[q][1], P2[(q + 1) % 4][0], P2[(q + 1) % 4][1], y0, y1, y1, uu, y0, kk, seed + k, col2);
+            flatCol.set(cl || '#55575c'); flatUV = false;
+            quadUp([pts[0][0], y1, pts[0][1]], [pts[1][0], y1, pts[1][1]], [pts[2][0], y1, pts[2][1]], [pts[3][0], y1, pts[3][1]]);
+          }
+          if (hash(seed + 21) < 0.4 && area > 200) {
+            // rows of solar panels tilted to the south (+z)
+            flatCol.set('#1f2c48'); flatUV = false;
+            let count = 0;
+            for (let z = b.minz + 2; z < b.maxz - 2 && count < (this.lite ? 24 : 70); z += 2.3) {
+              for (let x = b.minx + 2; x < b.maxx - 2.6 && count < (this.lite ? 24 : 70); x += 1.8) {
+                if (!pointInBuilding(b, x + 0.8, z + 0.5) || edgeDist(ring, x + 0.8, z + 0.5) < 1.4 || edgeDist(ring, x, z) < 1 || edgeDist(ring, x + 1.6, z + 1) < 1) continue;
+                quadUp([x, top + 0.62, z], [x + 1.6, top + 0.62, z], [x + 1.6, top + 0.3, z + 1.0], [x, top + 0.3, z + 1.0]);
+                count++;
+              }
+            }
+          }
+          flatCol.set(FLAT_COLORS[Math.floor(hash(seed + 3) * FLAT_COLORS.length)]); flatUV = true;
         }
       }
     });
@@ -852,8 +927,9 @@ export class World {
       g.setAttribute('position', new THREE.Float32BufferAttribute(R.pos, 3));
       g.setAttribute('normal', new THREE.Float32BufferAttribute(R.nor, 3));
       g.setAttribute('uv', new THREE.Float32BufferAttribute(R.uv, 2));
+      g.setAttribute('color', new THREE.Float32BufferAttribute(R.col, 3));
       g.computeBoundingSphere();
-      meshes.push(new THREE.Mesh(g, t.mat));
+      meshes.push(new THREE.Mesh(g, this.flatRoofMat));
     }
     if (G.pos.length) {
       const g = new THREE.BufferGeometry();
