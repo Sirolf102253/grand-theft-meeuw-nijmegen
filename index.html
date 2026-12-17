@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Grand Theft Meeuw Nijmegen</title>
+<meta name="claude:search" content="A comic 3D open-world browser game set in a Dutch city and its surrounding villages, with a gull stealing fries on its title screen, built from open map data: real terrain heights, buildings with their measured heights, trees and aerial photos. You drive, walk, take cars, run courier jobs and dodge the police, fly a plane, sail a boat or glide as a gull, with a minimap, a full map to jump around, and day, evening and night lighting. Like a small flight-and-driving sandbox or a virtual city tour.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#1b1640">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="GT Meeuw">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&family=Barlow:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#fff;--panel:rgba(14,20,28,.72);--line:rgba(255,255,255,.16);--acc:#ffd400;--red:#d2452f}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#0b1018;color:var(--ink);font:15px/1.4 Barlow,system-ui,sans-serif;-webkit-user-select:none;user-select:none;touch-action:none}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+button{font:600 14px Barlow,system-ui,sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:10px;min-height:40px;padding:0 14px;cursor:pointer;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+button:hover{border-color:rgba(255,255,255,.4)}
+button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button.on{background:var(--acc);color:#111;border-color:var(--acc)}
+#top{position:fixed;top:max(10px,env(safe-area-inset-top));left:10px;right:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:flex-start;pointer-events:none;z-index:5}
+#top>*{pointer-events:auto}
+#modes{display:flex;gap:4px;padding:4px;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+#modes button{border:0;background:transparent;min-height:36px;padding:0 12px}
+#modes button.on{background:var(--acc)}
+#tools{display:flex;gap:6px;flex-wrap:wrap}
+#loc{position:fixed;left:12px;top:calc(max(10px,env(safe-area-inset-top)) + 58px);z-index:4;pointer-events:none;text-shadow:0 1px 3px rgba(0,0,0,.8)}
+#street{font:800 30px/1.05 'Barlow Condensed',system-ui,sans-serif;letter-spacing:.2px}
+#area{font-size:15px;opacity:.9}
+#minimap{position:fixed;right:12px;top:calc(max(10px,env(safe-area-inset-top)) + 58px);width:150px;height:150px;border-radius:50%;border:3px solid rgba(255,255,255,.85);box-shadow:0 4px 18px rgba(0,0,0,.45);z-index:4;cursor:pointer}
+#gauge{position:fixed;right:16px;bottom:max(16px,env(safe-area-inset-bottom));text-align:right;z-index:4;text-shadow:0 2px 6px rgba(0,0,0,.8);pointer-events:none}
+#speed{font:800 64px/0.9 'Barlow Condensed',system-ui,sans-serif;font-style:italic}
+#gauge small{font:600 16px 'Barlow Condensed',system-ui,sans-serif;opacity:.9}
+#alt{font:600 15px Barlow,system-ui,sans-serif;opacity:.9}
+#toast{position:fixed;left:50%;top:32%;transform:translate(-50%,-10px);background:var(--panel);border:1px solid var(--line);padding:10px 18px;border-radius:12px;font-weight:600;opacity:0;transition:.25s;z-index:6;pointer-events:none;max-width:90vw;text-align:center}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+.panel{position:fixed;inset:0;z-index:10;display:none;background:rgba(5,8,14,.6);align-items:center;justify-content:center;padding:16px}
+.panel.show{display:flex}
+.card{background:#121a24;border:1px solid var(--line);border-radius:16px;padding:18px;max-width:640px;width:100%;max-height:90vh;overflow:auto;position:relative}
+.card h2{font:800 30px/1.05 'Barlow Condensed',system-ui,sans-serif;margin:0 0 12px}
+.close{position:absolute;right:10px;top:10px;min-height:40px;width:44px;padding:0}
+#gotoList{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+#gotoList button{text-align:left}
+#map .card{max-width:min(92vh,960px);height:min(92vh,960px);display:flex;flex-direction:column}
+#mapWrap{flex:1;display:flex;align-items:center;justify-content:center;min-height:0}
+#mapCanvas{border-radius:10px;cursor:crosshair;touch-action:none}
+#help table{border-collapse:collapse;width:100%}
+#help td{padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+#help td:first-child{white-space:nowrap;font-weight:600;color:var(--acc)}
+#help p{opacity:.85}
+kbd{font:600 13px Barlow,system-ui;background:#26313f;border-radius:5px;padding:1px 6px}
+label{display:flex;gap:8px;align-items:center;margin-top:12px}
+select{font:16px Barlow,system-ui;background:#26313f;color:#fff;border:1px solid var(--line);border-radius:8px;min-height:40px;padding:0 8px}
+#menuBtn{display:flex;align-items:center;gap:8px;font-weight:800}
+.burger,.burger::before,.burger::after{display:block;width:16px;height:2px;background:currentColor;border-radius:2px;position:relative}
+.burger::before,.burger::after{content:"";position:absolute;left:0}.burger::before{top:-5px}.burger::after{top:5px}
+#jobBtn{margin-left:auto;background:var(--acc);color:#111;border-color:var(--acc);font-weight:800}
+#wallet{position:fixed;right:14px;top:calc(max(10px,env(safe-area-inset-top)) + 216px);z-index:4;text-align:right;text-shadow:0 1px 4px rgba(0,0,0,.9);pointer-events:none}
+#money{font:800 26px 'Barlow Condensed',system-ui;color:#8df07a}
+#stars{font-size:22px;color:#ffd400;letter-spacing:2px}
+#mission{position:fixed;left:50%;top:calc(max(10px,env(safe-area-inset-top)) + 60px);transform:translateX(-50%);z-index:4;display:none;align-items:center;gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 14px;max-width:min(440px,60vw)}
+#mission.show{display:flex}
+#mission b{display:block;font-weight:700}
+#mission small{opacity:.85}
+#mArrow{width:0;height:0;border-left:11px solid transparent;border-right:11px solid transparent;border-bottom:22px solid var(--acc);flex:none}
+#hint{position:fixed;left:50%;bottom:calc(max(16px,env(safe-area-inset-bottom)) + 92px);transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px 12px;font-weight:600;z-index:4;display:none;pointer-events:none}
+#hint.show{display:block}
+.menu{max-width:520px}
+.menu h3{font:800 20px 'Barlow Condensed',system-ui,sans-serif;margin:18px 0 8px;opacity:.85}
+.menu .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.menu .big{width:100%;min-height:52px;font:800 22px 'Barlow Condensed',system-ui;margin-bottom:10px}
+.menu .sel{margin:0;padding:0 10px;border:1px solid var(--line);border-radius:10px;min-height:40px;justify-content:space-between}
+.menu .note{font-size:14px;opacity:.75;margin:12px 0 0}
+label.file{cursor:pointer;justify-content:center;font-weight:600}
+label.file input{position:absolute;width:1px;height:1px;opacity:0}
+#rAll.warn{background:var(--red);border-color:var(--red)}
+#noGL{position:fixed;inset:0;z-index:30;display:none;align-items:center;justify-content:center;padding:24px;background:#0d141c;text-align:center}
+#noGL.show{display:flex}
+/* touch controls */
+#stick,#tbtns{display:none}
+body.touch #stick{display:block;position:fixed;left:max(18px,env(safe-area-inset-left));bottom:max(22px,env(safe-area-inset-bottom));width:140px;height:140px;border-radius:50%;background:rgba(255,255,255,.1);border:2px solid rgba(255,255,255,.35);z-index:5;touch-action:none}
+#knob{position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;background:rgba(255,255,255,.75);box-shadow:0 2px 10px rgba(0,0,0,.4);pointer-events:none}
+body.touch #tbtns{display:flex;flex-direction:column;gap:12px;position:fixed;right:max(16px,env(safe-area-inset-right));bottom:calc(max(16px,env(safe-area-inset-bottom)) + 90px);z-index:5}
+#tbtns button{width:78px;height:78px;border-radius:50%;font-size:15px;touch-action:none}
+#tbtns button.small{width:58px;height:58px;font-size:13px;align-self:flex-end}
+body.touch #gauge{right:auto;left:50%;transform:translateX(-50%);text-align:center;bottom:max(12px,env(safe-area-inset-bottom))}
+body.touch #speed{font-size:44px}
+body.touch .kb{display:none}
+/* loader */
+#loader{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden;transition:opacity .5s;
+  background:linear-gradient(180deg,#1b1640 0%,#5a2a63 30%,#d1514a 58%,#f6a34a 74%,#ffd27a 84%)}
+#loader.gone{opacity:0;pointer-events:none}
+#sun{position:absolute;left:58%;top:52%;width:min(46vw,380px);aspect-ratio:1;border-radius:50%;transform:translate(-50%,-50%);background:radial-gradient(circle,#fff3c4 0%,#ffd27a 45%,rgba(255,180,90,0) 70%)}
+#skyline{position:absolute;left:0;right:0;bottom:0;width:100%;height:46vh;display:block}
+#gull{position:absolute;left:50%;top:15%;width:min(62vw,420px);transform:translateX(-50%) rotate(-8deg);filter:drop-shadow(0 8px 18px rgba(0,0,0,.35));animation:glide 5s ease-in-out infinite}
+@keyframes glide{50%{transform:translateX(-50%) translateY(-14px) rotate(-4deg)}}
+@media (min-width:760px){#gull{left:72%;top:10%;width:min(38vw,460px)}}
+#lcard{position:relative;padding:40px max(20px,5vw) max(26px,env(safe-area-inset-bottom));width:100%;background:linear-gradient(180deg,rgba(19,11,29,0) 0%,rgba(19,11,29,0) 40%,rgba(19,11,29,.45) 70%,rgba(19,11,29,.85) 100%)}
+#lcard>*{max-width:900px}
+#lcard h1{margin:0;font:800 italic clamp(54px,14vw,118px)/0.86 'Barlow Condensed',system-ui,sans-serif;letter-spacing:-1.5px;text-transform:uppercase;color:#fff;text-shadow:0 4px 0 #1b1640,0 8px 24px rgba(0,0,0,.5)}
+#lcard h1 .meeuw{display:block;color:var(--acc)}
+#lcard h1 .stad{display:inline-block;margin-top:10px;font-size:.36em;letter-spacing:6px;background:#c8102e;color:#fff;padding:4px 14px 2px;text-shadow:none;border-bottom:4px solid #1d8a3a;transform:skew(-8deg)}
+#lcard p{font-size:17px;max-width:58ch;margin:14px 0 16px;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.8)}
+#prog{height:6px;background:rgba(255,255,255,.2);border-radius:6px;overflow:hidden;max-width:520px}
+#bar{height:100%;width:0;background:var(--acc);transition:width .3s}
+#status{font-size:14px;opacity:.85;margin:8px 0 14px;color:#fff}
+#start{background:var(--acc);color:#111;border:0;font:800 24px 'Barlow Condensed',system-ui;min-height:54px;padding:0 40px;border-radius:12px;box-shadow:0 6px 0 #a88900}
+#start:disabled{opacity:.6;box-shadow:none}
+#src{font-size:13px;opacity:.75;margin-top:14px;color:#fff}
+@media (prefers-reduced-motion:reduce){#gull{animation:none}}
+@media (max-width:700px){#wallet{top:calc(max(10px,env(safe-area-inset-top)) + 218px)}#mission{top:calc(max(10px,env(safe-area-inset-top)) + 228px);max-width:70vw}#modes{flex-wrap:wrap}#street{font-size:24px}#minimap{width:108px;height:108px;top:calc(max(10px,env(safe-area-inset-top)) + 104px)}#loc{top:calc(max(10px,env(safe-area-inset-top)) + 104px);right:130px}#modes button{padding:0 9px}#tools{gap:5px}#tools button{padding:0 10px;min-height:38px}#map .card{height:auto}#area{font-size:14px}}
+@media (prefers-reduced-motion:reduce){#toast,#loader{transition:none}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="top">
+  <button id="menuBtn" aria-label="Menu"><span class="burger"></span>Menu</button>
+  <div id="modes">
+    <button data-m="car" class="on">Auto</button>
+    <button data-m="plane">Vliegtuig</button>
+    <button data-m="boat">Boot</button>
+    <button data-m="bird">Vogel</button>
+    <button data-m="foot">Lopen</button>
+  </div>
+  <button id="jobBtn" title="Koeriersklus (J)">Klus</button>
+  <button id="resetBtn" title="Terugzetten (R)">Reset</button>
+</div>
+<div id="loc"><div id="street"></div><div id="area"></div></div>
+<canvas id="minimap" width="300" height="300" title="Open de kaart"></canvas>
+<div id="gauge"><span id="speed">0</span> <small>km/u</small><div id="alt"></div></div>
+<div id="toast"></div>
+<div id="wallet"><div id="money">€ 0</div><div id="stars"></div></div>
+<div id="mission"><span id="mArrow"></span><div><b id="mText"></b><small id="mInfo"></small></div></div>
+<div id="hint"></div>
+
+<div id="stick"><div id="knob"></div></div>
+<div id="tbtns"><button id="bEnter" class="small">Uit</button><button id="bHorn" class="small">Toeter</button><button id="bBoost">Turbo</button><button id="bAction">Rem</button></div>
+
+<div class="panel" id="menu"><div class="card menu">
+  <h2>Menu</h2>
+  <button id="resume" class="big on">Doorgaan</button>
+  <div class="grid">
+    <button id="gotoBtn">Ga naar</button>
+    <button id="mapBtn">Kaart</button>
+    <button id="time">Tijd: dag</button>
+    <button id="camBtn">Camera</button>
+    <button id="helpBtn">Besturing</button>
+    <button id="soundBtn">Geluid: aan</button>
+    <button id="skinBtn">Skin: standaard</button>
+    <button id="musicBtn">Muziek: uit</button>
+    <label class="sel file">Kies eigen nummer<input type="file" id="musicFile" accept="audio/*"></label>
+    <label class="sel">Detail <select id="quality"><option value="0.6">Laag</option><option value="0.8">Middel</option><option value="1" selected>Hoog</option><option value="1.3">Ultra</option></select></label>
+  </div>
+  <h3>Reset</h3>
+  <div class="grid">
+    <button id="rVeh">Voertuig terugzetten</button>
+    <button id="rStart">Terug naar start</button>
+    <button id="rAll">Alles resetten</button>
+  </div>
+  <p class="note">Terugzetten zet je rechtop op de dichtstbijzijnde weg (of het water, of in de lucht). Alles resetten wist ook je instellingen.</p>
+</div></div>
+<div class="panel" id="goto"><div class="card"><button class="close" aria-label="Sluiten">✕</button><h2>Ga naar</h2><div id="gotoList"></div></div></div>
+<div class="panel" id="map"><div class="card"><button class="close" aria-label="Sluiten">✕</button><h2>Kaart</h2><p style="margin:-6px 0 10px;opacity:.8">Tik ergens op de kaart om erheen te gaan.</p><div id="mapWrap"><canvas id="mapCanvas"></canvas></div></div></div>
+<div class="panel" id="help"><div class="card"><button class="close" aria-label="Sluiten">✕</button><h2>Besturing</h2>
+  <table>
+    <tr><td>Auto</td><td><span class="kb"><kbd>W</kbd><kbd>S</kbd> gas en rem, <kbd>A</kbd><kbd>D</kbd> sturen, <kbd>Shift</kbd> turbo, <kbd>Spatie</kbd> handrem. </span>Op een telefoon: joystick links.</td></tr>
+    <tr><td>Vliegtuig</td><td><span class="kb"><kbd>W</kbd> stijgen, <kbd>S</kbd> dalen, <kbd>A</kbd><kbd>D</kbd> bochten, <kbd>Shift</kbd> vol gas, <kbd>Ctrl</kbd> langzaam. </span>Rustig aan de grond zetten kan; te steil is neerstorten.</td></tr>
+    <tr><td>Boot</td><td>Vaar over de Waal, het Maas-Waalkanaal en de plassen. Op het droge loop je vast.</td></tr>
+    <tr><td>Vogel</td><td><span class="kb"><kbd>Spatie</kbd> flappen, </span>stuur als het vliegtuig. Je kunt landen op daken.</td></tr>
+    <tr><td>Overal</td><td><span class="kb"><kbd>1</kbd>–<kbd>4</kbd> voertuig, <kbd>M</kbd> kaart, <kbd>N</kbd> dag/nacht, <kbd>C</kbd> camera, <kbd>5</kbd> lopen, <kbd>F</kbd> in/uitstappen, <kbd>J</kbd> klus, <kbd>R</kbd> terugzetten, <kbd>T</kbd> toeter, <kbd>V</kbd> geluid, <kbd>Esc</kbd> menu. </span>Sleep om rond te kijken, scroll of knijp om te zoomen.</td></tr>
+  </table>
+  <p>Gebouwd met open data: AHN (hoogte en bomen), 3D BAG (gebouwen), BRT TOP10NL (wegen, spoor, water), CBS wijken en buurten, en PDOK luchtfoto's.</p>
+</div></div>
+
+<div id="noGL"><div><h2 style="font:800 34px 'Barlow Condensed',system-ui">Geen 3D beschikbaar</h2><p>Deze browser kan geen WebGL tonen. Probeer een recente Chrome, Edge, Firefox of Safari, of zet hardwareversnelling aan.</p></div></div>
+<div id="loader">
+  <div id="sun"></div>
+  <svg id="skyline" viewBox="0 0 1200 400" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <path fill="#2a1638" d="M0 300 L0 400 L1200 400 L1200 305 Q1080 290 960 300 Q900 260 840 300 L0 300Z"/>
+    <!-- Waalbrug: one big arch over the river -->
+    <g fill="none" stroke="#1b1028" stroke-width="7"><path d="M560 300 Q760 140 960 300"/><path d="M575 300 Q760 160 945 300" stroke-width="4"/></g>
+    <g stroke="#1b1028" stroke-width="2.5">
+      <path d="M620 300V250M660 300V226M700 300V211M740 300V204M780 300V204M820 300V211M860 300V226M900 300V250"/>
+    </g>
+    <rect x="430" y="296" width="640" height="10" fill="#1b1028"/>
+    <!-- old town with the Stevenskerk and its tower -->
+    <path fill="#1b1028" d="M0 330 L0 260 L30 260 L30 240 L55 222 L80 240 L80 265 L110 265 L110 250 L130 250 L130 235 L150 218 L170 235 L170 260 L205 260 L205 270
+      L230 270 L230 205 L238 205 L238 150 L244 150 L244 138 L250 128 L256 138 L256 150 L262 150 L262 205 L270 205 L270 215 L330 215 L360 190 L390 215 L410 215 L410 268
+      L440 268 L440 248 L470 230 L500 248 L500 300 L560 300 L560 330Z"/>
+    <path fill="#1b1028" d="M250 128 L247 112 Q250 100 253 112 Z M249.4 100 h1.2 v-10 h-1.2z"/>
+    <path fill="#1b1028" d="M232 205 h36 v-6 h-36z M240 150 h20 v-4 h-20z"/>
+    <!-- Belvedere and Valkhof chapel -->
+    <path fill="#1b1028" d="M500 300 L500 236 L506 236 L506 230 L512 236 L518 230 L524 236 L530 230 L530 300Z M520 300 L520 262 Q536 246 552 262 L552 300Z M532 252 L536 238 L540 252Z"/>
+    <path fill="#130b1d" d="M0 400 L0 335 Q300 318 600 330 T1200 326 L1200 400Z"/>
+    <g fill="#ffd27a" opacity=".85"><rect x="40" y="275" width="5" height="7"/><rect x="62" y="252" width="5" height="7"/><rect x="140" y="242" width="5" height="7"/><rect x="185" y="275" width="5" height="7"/><rect x="290" y="228" width="5" height="7"/><rect x="318" y="248" width="5" height="7"/><rect x="372" y="228" width="5" height="7"/><rect x="455" y="262" width="5" height="7"/><rect x="480" y="280" width="5" height="7"/></g>
+  </svg>
+  <svg id="gull" viewBox="0 0 400 220" aria-hidden="true">
+    <!-- a gull making off with a bag of fries -->
+    <path d="M200 110 C150 60 90 40 10 62 C70 70 120 92 160 122 Z" fill="#f4f4f0" stroke="#2b2b33" stroke-width="3"/>
+    <path d="M10 62 C30 60 45 62 60 66 C45 74 30 72 10 62Z" fill="#1f1f24"/>
+    <path d="M200 110 C250 58 310 36 392 54 C330 66 280 92 240 124 Z" fill="#f4f4f0" stroke="#2b2b33" stroke-width="3"/>
+    <path d="M392 54 C372 54 356 57 342 62 C356 70 372 68 392 54Z" fill="#1f1f24"/>
+    <path d="M120 90 C150 84 165 98 160 122 Z M280 84 C250 80 236 96 240 124Z" fill="#a9b3bb"/>
+    <ellipse cx="205" cy="128" rx="58" ry="30" fill="#ffffff" stroke="#2b2b33" stroke-width="3"/>
+    <path d="M150 132 L118 150 L150 146Z" fill="#e8e8e4" stroke="#2b2b33" stroke-width="3"/>
+    <circle cx="256" cy="112" r="22" fill="#ffffff" stroke="#2b2b33" stroke-width="3"/>
+    <circle cx="263" cy="106" r="4.5" fill="#1b1b1b"/><circle cx="264.5" cy="104.5" r="1.4" fill="#fff"/>
+    <path d="M256 98 L272 101" stroke="#2b2b33" stroke-width="3" stroke-linecap="round"/>
+    <path d="M276 112 L318 116 L300 124 L276 122Z" fill="#f0b52a" stroke="#2b2b33" stroke-width="3"/>
+    <circle cx="303" cy="121" r="3" fill="#d0302a"/>
+    <!-- the loot -->
+    <g transform="translate(300 118) rotate(14)">
+      <path d="M0 0 L34 0 L28 46 L6 46Z" fill="#d0302a" stroke="#2b2b33" stroke-width="3"/>
+      <path d="M4 0 L6 -26 M11 0 L12 -32 M18 0 L18 -28 M25 0 L27 -34 M31 0 L32 -22" stroke="#f5cf4b" stroke-width="6" stroke-linecap="round"/>
+      <path d="M6 18 h22" stroke="#fff" stroke-width="4"/>
+    </g>
+    <path d="M196 156 L190 176 M214 156 L216 176" stroke="#f0b52a" stroke-width="5" stroke-linecap="round"/>
+  </svg>
+  <div id="lcard">
+    <h1>Grand Theft <span class="meeuw">Meeuw</span><span class="stad">Nijmegen</span></h1>
+    <p>Rij, vlieg, vaar, loop of zweef als meeuw door Nijmegen, Lent, Elst, Beuningen en Wijchen. Elk gebouw, elke boom en elke dijk komt uit echte open data.</p>
+    <div id="prog"><div id="bar"></div></div>
+    <div id="status">Laden…</div>
+    <button id="start" disabled>Even geduld</button>
+    <div id="src">Bronnen: AHN, 3D BAG, BRT TOP10NL, CBS, PDOK luchtfoto, © OpenStreetMap-bijdragers</div>
+  </div>
+</div>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

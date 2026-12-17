@@ -1,0 +1,692 @@
+import * as THREE from 'three';
+import { Terrain, World, fetchBytes, gunzip, SIZE, pointInBuilding } from './world.js';
+import { Car, Plane, Boat, Bird } from './vehicles.js';
+import { Sound } from './audio.js';
+import { Game, Walker } from './game.js';
+import { Effects } from './effects.js';
+let effects;
+let game, parked = false;
+const sound = new Sound();
+
+const BASE = 'data/';
+const $ = (id) => document.getElementById(id);
+const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+
+const PLACES = [
+  ['Waalbrug', 12470, 10035], ['Valkhof', 12290, 10075], ['Stevenskerk', 11765, 10112], ['Grote Markt', 11813, 10135], ['Station Nijmegen', 11058, 10596],
+  ['De Oversteek', 10333, 9354], ['Spiegelwaal', 11296, 9181, 'boat'], ['Goffertpark', 9870, 12417], ['Radboud Campus', 11943, 13182],
+  ['Dukenburg', 7118, 13434], ['Heilig Landstichting', 14013, 13391], ['Ooijpolder', 16466, 9479], ['Lent', 12324, 8284],
+  ['Oosterhout', 9282, 6523], ['Elst', 10701, 2131], ['Beuningen', 5093, 8661], ['Wijchen', 2296, 14460],
+  ['Wijchens Meer', 2844, 13679, 'boat'], ['Maas-Waalkanaal', 8276, 10980, 'boat'],
+];
+
+// ------------------------------------------------------------------ renderer, scene
+const canvas = $('c');
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: !isTouch, powerPreference: 'high-performance' });
+} catch (e) {
+  $('noGL').classList.add('show');
+  throw e;
+}
+renderer.setPixelRatio(Math.min(devicePixelRatio, isTouch ? 1.25 : 1.75));
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 1, 26000);
+scene.fog = new THREE.Fog(0xb9cfe0, 800, 5000);
+const hemi = new THREE.HemisphereLight(0xbcd4ec, 0x6b6455, 2.2);
+const sun = new THREE.DirectionalLight(0xfff3e0, 2.6);
+scene.add(hemi, sun, sun.target);
+
+// sky dome with sun glow and stars
+const skyMat = new THREE.ShaderMaterial({
+  side: THREE.BackSide, depthWrite: false, fog: false,
+  uniforms: { top: { value: new THREE.Color() }, hor: { value: new THREE.Color() }, sunDir: { value: new THREE.Vector3() }, sunGlow: { value: new THREE.Color() }, stars: { value: 0 } },
+  vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); vec4 p = projectionMatrix * modelViewMatrix * vec4(position,1.0); gl_Position = p.xyww; }',
+  fragmentShader: `uniform vec3 top; uniform vec3 hor; uniform vec3 sunDir; uniform vec3 sunGlow; uniform float stars; varying vec3 vDir;
+    float hash(vec3 p){ return fract(sin(dot(p, vec3(12.9898,78.233,45.164))) * 43758.5453); }
+    void main(){ vec3 d = normalize(vDir); float h = max(d.y, 0.0);
+      vec3 c = mix(hor, top, pow(h, 0.55));
+      float s = max(dot(d, normalize(sunDir)), 0.0);
+      c += sunGlow * (pow(s, 600.0) * 4.0 + pow(s, 12.0) * 0.35);
+      if (stars > 0.0) { vec3 q = floor(d * 380.0); float st = step(0.9965, hash(q)) * smoothstep(0.02, 0.25, d.y); c += vec3(st) * stars * (0.5 + 0.5 * hash(q + 1.0)); }
+      if (d.y < 0.0) c = hor;
+      gl_FragColor = vec4(c, 1.0);
+      #include <colorspace_fragment>
+    }`,
+});
+const sky = new THREE.Mesh(new THREE.SphereGeometry(20000, 32, 16), skyMat);
+sky.renderOrder = -1;
+scene.add(sky);
+
+const TIMES = {
+  dag: { sun: [-0.45, 0.78, 0.5], sunC: '#fff3e0', sunI: 2.6, sky: '#bcd4ec', gnd: '#6b6455', hemiI: 2.2, top: '#3f7fcf', hor: '#c6dcec', fog: '#bdd2e2', glow: '#fff2d0', night: 0, stars: 0 },
+  avond: { sun: [-0.8, 0.13, 0.58], sunC: '#ffad6a', sunI: 2.2, sky: '#b49aa6', gnd: '#5a4a40', hemiI: 1.2, top: '#36507f', hor: '#f0a878', fog: '#d6a184', glow: '#ffb070', night: 0.45, stars: 0 },
+  nacht: { sun: [0.35, 0.55, -0.6], sunC: '#7d8fc4', sunI: 0.35, sky: '#2c3656', gnd: '#0d0d10', hemiI: 0.45, top: '#040814', hor: '#141c30', fog: '#0c1220', glow: '#203050', night: 1, stars: 1 },
+};
+let timeName = 'dag';
+
+let world, terrain, meta;
+const vehicles = {};
+let mode = 'car', veh;
+
+function applyTime(name) {
+  timeName = name;
+  const t = TIMES[name];
+  const d = new THREE.Vector3(...t.sun).normalize();
+  sun.position.copy(d).multiplyScalar(1000);
+  sun.color.set(t.sunC); sun.intensity = t.sunI;
+  hemi.color.set(t.sky); hemi.groundColor.set(t.gnd); hemi.intensity = t.hemiI;
+  scene.fog.color.set(t.fog);
+  skyMat.uniforms.top.value.set(t.top); skyMat.uniforms.hor.value.set(t.hor);
+  skyMat.uniforms.sunDir.value.copy(d); skyMat.uniforms.sunGlow.value.set(t.glow);
+  skyMat.uniforms.stars.value = t.stars;
+  if (world) {
+    const u = world.wallMat.uniforms;
+    u.sunDir.value.copy(d);
+    u.sunCol.value.set(t.sunC).multiplyScalar(t.sunI / Math.PI);
+    u.skyCol.value.set(t.sky).multiplyScalar(t.hemiI / Math.PI);
+    u.gndCol.value.set(t.gnd).multiplyScalar(t.hemiI / Math.PI);
+    world.setNight(t.night);
+    world.waterMat.color.set(name === 'nacht' ? 0x0b1624 : (name === 'avond' ? 0x40506a : 0x2e5a6e));
+    for (const v of Object.values(vehicles)) v.setNight(t.night);
+  }
+  $('time').textContent = 'Tijd: ' + { dag: 'dag', avond: 'avond', nacht: 'nacht' }[name];
+  saveSettings();
+}
+
+// ------------------------------------------------------------------ input
+const keys = new Set();
+const input = { x: 0, y: 0, boost: false, slow: false, action: false, up: false, down: false };
+addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'INPUT') return;
+  keys.add(e.code);
+  if (e.code === 'KeyC') cycleCam();
+  if (e.code === 'KeyM') toggleMap();
+  if (e.code === 'KeyN') cycleTime();
+  if (e.code === 'KeyR') respawn();
+  if (e.code === 'KeyT') sound.horn();
+  if (e.code === 'KeyF') toggleEnter();
+  if (e.code === 'KeyJ') game?.startMission(veh);
+  if (e.code === 'Digit5') setMode('foot');
+  if (e.code === 'KeyV') toggleSound();
+  if (e.code === 'Escape') { if (document.querySelector('.panel.show:not(#menu)')) closePanels(); else toggleMenu(); return; }
+  if (e.code === 'Digit1') setMode('car');
+  if (e.code === 'Digit2') setMode('plane');
+  if (e.code === 'Digit3') setMode('boat');
+  if (e.code === 'Digit4') setMode('bird');
+  if (e.code === 'KeyH') $('help').classList.toggle('show');
+  if (['ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) e.preventDefault();
+});
+addEventListener('keyup', (e) => keys.delete(e.code));
+addEventListener('blur', () => keys.clear());
+
+const stick = { active: false, id: null, x: 0, y: 0 };
+const btn = { boost: false, action: false };
+function setupTouch() {
+  const s = $('stick'), knob = $('knob');
+  const move = (e) => {
+    const r = s.getBoundingClientRect();
+    const cx = r.left + r.width / 2, cy = r.top + r.height / 2, R = r.width / 2;
+    let dx = (e.clientX - cx) / R, dy = (e.clientY - cy) / R;
+    const l = Math.hypot(dx, dy); if (l > 1) { dx /= l; dy /= l; }
+    stick.x = dx; stick.y = -dy;
+    knob.style.transform = `translate(${dx * R * 0.6}px, ${dy * R * 0.6}px)`;
+  };
+  s.addEventListener('pointerdown', (e) => { stick.active = true; stick.id = e.pointerId; s.setPointerCapture(e.pointerId); move(e); });
+  s.addEventListener('pointermove', (e) => { if (stick.active && e.pointerId === stick.id) move(e); });
+  const end = () => { stick.active = false; stick.x = stick.y = 0; knob.style.transform = ''; };
+  s.addEventListener('pointerup', end); s.addEventListener('pointercancel', end);
+  for (const [id, k] of [['bBoost', 'boost'], ['bAction', 'action']]) {
+    const b = $(id);
+    b.addEventListener('pointerdown', (e) => { btn[k] = true; b.setPointerCapture(e.pointerId); b.classList.add('on'); });
+    const off = () => { btn[k] = false; b.classList.remove('on'); };
+    b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off);
+  }
+}
+
+function readInput() {
+  const k = (...c) => c.some(x => keys.has(x));
+  let x = (k('KeyD', 'ArrowRight') ? 1 : 0) - (k('KeyA', 'ArrowLeft') ? 1 : 0);
+  let y = (k('KeyW', 'ArrowUp') ? 1 : 0) - (k('KeyS', 'ArrowDown') ? 1 : 0);
+  if (stick.active) {
+    x = Math.abs(stick.x) > 0.08 ? stick.x : 0;
+    y = Math.abs(stick.y) > 0.08 ? stick.y : 0;
+  }
+  // flyers: up on the stick or W means climb
+  input.x = x; input.y = y;
+  input.boost = k('ShiftLeft', 'ShiftRight') || btn.boost;
+  input.slow = k('ControlLeft', 'ControlRight', 'KeyZ');
+  input.action = k('Space') || btn.action;
+  input.up = k('KeyE'); input.down = k('KeyQ');
+}
+
+// ------------------------------------------------------------------ camera
+const cam = { yaw: 0, pitch: 0.16, zoom: 1, dragT: 0, mode: 0, pos: new THREE.Vector3(), look: new THREE.Vector3(), init: false };
+function cycleCam() { cam.mode = (cam.mode + 1) % 3; toast(['Achtervolgcamera', 'Dichtbij', 'Hoog overzicht'][cam.mode]); }
+{
+  let drag = null, pinch = null;
+  const pts = new Map();
+  canvas.addEventListener('pointerdown', (e) => { pts.set(e.pointerId, e); drag = { x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!pts.has(e.pointerId)) return;
+    pts.set(e.pointerId, e);
+    if (pts.size === 2) {
+      const [a, b] = [...pts.values()];
+      const d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+      if (pinch) cam.zoom = Math.min(4, Math.max(0.35, cam.zoom * pinch / d));
+      pinch = d;
+      return;
+    }
+    if (!drag) return;
+    cam.yaw -= (e.clientX - drag.x) * 0.006;
+    cam.pitch = Math.min(1.3, Math.max(-0.3, cam.pitch + (e.clientY - drag.y) * 0.004));
+    drag = { x: e.clientX, y: e.clientY };
+    cam.dragT = 2.5;
+  });
+  const up = (e) => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; if (!pts.size) drag = null; };
+  canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+  canvas.addEventListener('wheel', (e) => { cam.zoom = Math.min(4, Math.max(0.35, cam.zoom * (1 + Math.sign(e.deltaY) * 0.1))); e.preventDefault(); }, { passive: false });
+}
+
+const _f = new THREE.Vector3(), _d = new THREE.Vector3();
+function updateCamera(dt) {
+  const c = veh.cam;
+  const flying = mode === 'plane' || mode === 'bird';
+  const presets = [[1, 1], [0.55, 0.7], [3.2, 3.5]];
+  const [dm, hm] = presets[cam.mode];
+  const dist = c.dist * dm * cam.zoom;
+  if (cam.dragT > 0) cam.dragT -= dt;
+  else { cam.yaw *= Math.exp(-dt * 2); cam.pitch += (0.16 - cam.pitch) * (1 - Math.exp(-dt * 2)); }
+  const h = veh.heading + Math.PI + cam.yaw;
+  const pitch = cam.pitch + (flying ? -veh.pitch * 0.6 : 0) + (cam.mode === 2 ? 0.5 : 0);
+  _d.set(Math.sin(h) * Math.cos(pitch), Math.sin(pitch), Math.cos(h) * Math.cos(pitch)).multiplyScalar(dist);
+  // pull the camera in front of any building between it and the vehicle
+  let frac = 1;
+  const near = [];
+  for (let k = 1; k <= 8; k++) {
+    const s = k / 8;
+    const x = veh.mesh.position.x + _d.x * s, y = veh.mesh.position.y + _d.y * s + c.height * hm * 0.5 * s, z = veh.mesh.position.z + _d.z * s;
+    if (world.buildingsNear(x, z, near).some(b => b.top > y - 0.5 && pointInBuilding(b, x, z))) { frac = Math.max(0.12, (k - 1.3) / 8); break; }
+  }
+  if (frac < 0.6) {
+    // blocked by a building: look down from above instead of from inside the car
+    const back = Math.max(2.5, dist * 0.3);
+    _d.set(Math.sin(h) * back, 0, Math.cos(h) * back);
+    _d.y = Math.max(9, dist * 0.9);
+    frac = 1;
+  } else _d.multiplyScalar(frac);
+  const target = _f.copy(veh.mesh.position).add(_d);
+  target.y += c.height * hm * 0.5 * Math.max(frac, 0.5);
+  if (frac < 1) cam.pos.lerp(target, 0.5);
+  const g = world.surfaceAt(target.x, target.z, 1e5) + 1.2;
+  if (target.y < g) target.y = g;
+  if (!cam.init) { cam.pos.copy(target); cam.init = true; }
+  const k = 1 - Math.exp(-dt * (flying ? 6 : 8));
+  cam.pos.lerp(target, k);
+  camera.position.copy(cam.pos);
+  cam.look.copy(veh.mesh.position); cam.look.y += c.look;
+  camera.lookAt(cam.look);
+  sky.position.copy(camera.position);
+  const alt = Math.max(0, camera.position.y - terrain.heightAt(camera.position.x, camera.position.z));
+  const fogMul = timeName === 'nacht' ? 0.7 : 1;
+  scene.fog.near = (500 + alt * 2) * fogMul;
+  scene.fog.far = Math.min(16000, 3600 + alt * 9) * fogMul * world.quality;
+}
+
+// ------------------------------------------------------------------ HUD
+let toastT = 0;
+function toast(msg) { const el = $('toast'); el.textContent = msg; el.classList.add('show'); toastT = 2.6; }
+
+let areaIndex = [];
+function buildAreaIndex() {
+  areaIndex = meta.areas.map(a => {
+    let minx = 1e9, minz = 1e9, maxx = -1e9, maxz = -1e9;
+    for (const r of a.r) for (const [x, z] of r) { minx = Math.min(minx, x); maxx = Math.max(maxx, x); minz = Math.min(minz, z); maxz = Math.max(maxz, z); }
+    return { ...a, minx, minz, maxx, maxz };
+  });
+}
+function inRing(r, x, z) {
+  let inside = false;
+  for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+    const [ax, az] = r[j], [bx, bz] = r[i];
+    if ((az > z) !== (bz > z) && x < (bx - ax) * (z - az) / (bz - az) + ax) inside = !inside;
+  }
+  return inside;
+}
+function areaAt(x, z) {
+  for (const a of areaIndex) {
+    if (x < a.minx || x > a.maxx || z < a.minz || z > a.maxz) continue;
+    if (a.r.some(r => inRing(r, x, z))) return a;
+  }
+  return null;
+}
+
+let hudT = 0;
+function updateHud(dt) {
+  if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').classList.remove('show'); }
+  if (veh.message) {
+    const msg = veh.message;
+    if (/Plons/.test(msg)) sound.splash();
+    else if (/gestort|gevlogen/.test(msg)) sound.explosion();
+    else if (/Boem/.test(msg)) sound.crash(1);
+    else if (/grond/.test(msg)) sound.scrape();
+    toast(msg); veh.message = null;
+  }
+  $('speed').textContent = Math.round(veh.kmh());
+  const alt = veh.pos.y - terrain.heightAt(veh.pos.x, veh.pos.z);
+  $('alt').textContent = (mode === 'plane' || mode === 'bird') ? `${Math.max(0, Math.round(alt))} m hoog` : `${Math.round(veh.pos.y)} m +NAP`;
+  hudT -= dt;
+  if (hudT <= 0) {
+    hudT = 0.4;
+    const a = areaAt(veh.pos.x, veh.pos.z);
+    const street = (mode === 'car' || alt < 30) ? world.roadNameNear(veh.pos.x, veh.pos.z, mode === 'car' ? 16 : 30) : '';
+    const water = mode === 'boat' ? waterName() : '';
+    $('street').textContent = street || water || (a ? a.n : 'Buitengebied');
+    $('area').textContent = a ? (street || water ? `${a.n} · ${a.g}` : a.g) : '';
+  }
+  drawMinimap();
+  // money, wanted level, job, hints
+  $('money').textContent = '€ ' + game.money.toLocaleString('nl-NL');
+  $('stars').textContent = game.stars ? '★'.repeat(game.stars) + '☆'.repeat(5 - game.stars) : '';
+  const m = game.mission;
+  $('mission').classList.toggle('show', !!m);
+  if (m) {
+    const dx = m.x - veh.pos.x, dz = m.z - veh.pos.z, d = Math.hypot(dx, dz);
+    const rel = Math.atan2(dx, dz) - veh.heading;
+    $('mArrow').style.transform = `rotate(${-rel}rad)`;
+    $('mText').textContent = m.stage === 'pickup' ? 'Haal het pakketje op' : `Bezorg in ${m.name}`;
+    $('mInfo').textContent = `${d > 1000 ? (d / 1000).toFixed(1) + ' km' : Math.round(d) + ' m'}` + (m.stage === 'deliver' ? ` · nog ${Math.floor(m.t / 60)}:${String(Math.floor(m.t % 60)).padStart(2, '0')} · € ${m.reward}` : '');
+  }
+  let hint = '';
+  if (mode === 'car' && Math.abs(veh.speed) < 3) hint = isTouch ? 'In/Uit: uitstappen' : 'F: uitstappen';
+  else if (mode === 'foot') {
+    const near = (parked && Math.hypot(vehicles.car.pos.x - veh.pos.x, vehicles.car.pos.z - veh.pos.z) < 5) || game.nearestTraffic(veh.pos.x, veh.pos.z, 6);
+    if (near) hint = isTouch ? 'In/Uit: instappen' : 'F: instappen';
+  }
+  $('hint').textContent = hint;
+  $('hint').classList.toggle('show', !!hint);
+}
+function waterName() {
+  const x = veh.pos.x, z = veh.pos.z;
+  const lvl = terrain.waterAt(x, z);
+  if (!lvl) return '';
+  return lvl < 9.5 && x > 5000 && x < 16500 && z > 6500 && z < 11500 ? 'De Waal' : 'Op het water';
+}
+
+// minimap
+const mm = $('minimap'), mctx = mm.getContext('2d');
+let ovImg;
+function drawMinimap() {
+  const S = mm.width, R = S / 2;
+  const scale = ovImg.width / SIZE;
+  const viewM = mode === 'plane' ? 4000 : 1400;
+  const px = veh.pos.x * scale, pz = veh.pos.z * scale;
+  const s = S / (viewM * scale);
+  mctx.save();
+  mctx.clearRect(0, 0, S, S);
+  mctx.beginPath(); mctx.arc(R, R, R - 2, 0, Math.PI * 2); mctx.clip();
+  mctx.fillStyle = '#223'; mctx.fillRect(0, 0, S, S);
+  mctx.translate(R, R);
+  mctx.rotate(veh.heading + Math.PI);
+  mctx.scale(s, s);
+  mctx.drawImage(ovImg, -px, -pz);
+  const dot = (x, z, color, r) => { mctx.fillStyle = color; mctx.beginPath(); mctx.arc(x * scale - px, z * scale - pz, r / s, 0, 7); mctx.fill(); };
+  if (game?.mission) dot(game.mission.x, game.mission.z, '#ffd400', 9);
+  for (const c of game?.police || []) dot(c.pos.x, c.pos.z, Math.floor(performance.now() / 250) % 2 ? '#3060ff' : '#ff3030', 6);
+  mctx.restore();
+  if (game?.mission) {
+    // edge arrow when the job is off the minimap
+    const m = game.mission, dx = m.x - veh.pos.x, dz = m.z - veh.pos.z;
+    if (Math.hypot(dx, dz) > viewM / 2) {
+      const a = Math.atan2(dx, dz) - veh.heading - Math.PI;
+      mctx.save(); mctx.translate(R, R); mctx.rotate(-a);
+      mctx.fillStyle = '#ffd400'; mctx.beginPath(); mctx.moveTo(0, R - 6); mctx.lineTo(-7, R - 18); mctx.lineTo(7, R - 18); mctx.fill();
+      mctx.restore();
+    }
+  }
+  mctx.save();
+  mctx.translate(R, R);
+  mctx.fillStyle = '#ffd400'; mctx.strokeStyle = '#000'; mctx.lineWidth = 2;
+  mctx.beginPath(); mctx.moveTo(0, -11); mctx.lineTo(7, 8); mctx.lineTo(0, 4); mctx.lineTo(-7, 8); mctx.closePath(); mctx.fill(); mctx.stroke();
+  // north marker
+  const a = -(veh.heading + Math.PI);
+  mctx.fillStyle = '#fff'; mctx.font = 'bold 13px system-ui'; mctx.textAlign = 'center'; mctx.textBaseline = 'middle';
+  mctx.fillText('N', Math.sin(a) * (R - 12) * -1, -Math.cos(a) * (R - 12));
+  mctx.restore();
+}
+
+// full map
+const mapC = $('mapCanvas'), mapCtx = mapC.getContext('2d');
+function toggleMap() {
+  const m = $('map');
+  m.classList.toggle('show');
+  if (m.classList.contains('show')) drawMap();
+}
+function drawMap() {
+  const box = mapC.parentElement.getBoundingClientRect();
+  const S = Math.floor(Math.max(200, Math.min(box.width, innerHeight - 150)));
+  mapC.width = mapC.height = S * devicePixelRatio;
+  mapC.style.width = mapC.style.height = S + 'px';
+  const k = mapC.width / SIZE;
+  mapCtx.drawImage(ovImg, 0, 0, mapC.width, mapC.height);
+  mapCtx.font = `600 ${12 * devicePixelRatio}px system-ui`;
+  mapCtx.textAlign = 'center';
+  const big = S >= 560;
+  for (const p of meta.places) {
+    const town = p.t === 'woonkern' || p.t === 'deelkern';
+    if (!p.n || !(town || (big && p.t === 'wijk' && p.pop > 3000))) continue;
+    mapCtx.font = town ? `800 ${(big ? 17 : 13) * devicePixelRatio}px 'Barlow Condensed', system-ui` : `600 ${11 * devicePixelRatio}px Barlow, system-ui`;
+    mapCtx.lineWidth = 3 * devicePixelRatio; mapCtx.strokeStyle = 'rgba(0,0,0,.75)'; mapCtx.fillStyle = town ? '#fff' : '#ffe680';
+    mapCtx.strokeText(p.n, p.x * k, p.z * k); mapCtx.fillText(p.n, p.x * k, p.z * k);
+  }
+  mapCtx.save();
+  mapCtx.translate(veh.pos.x * k, veh.pos.z * k);
+  mapCtx.rotate(-veh.heading + Math.PI);
+  mapCtx.scale(devicePixelRatio, devicePixelRatio);
+  mapCtx.fillStyle = '#ffd400'; mapCtx.strokeStyle = '#000'; mapCtx.lineWidth = 2;
+  mapCtx.beginPath(); mapCtx.moveTo(0, -12); mapCtx.lineTo(8, 9); mapCtx.lineTo(0, 4); mapCtx.lineTo(-8, 9); mapCtx.closePath(); mapCtx.fill(); mapCtx.stroke();
+  mapCtx.restore();
+}
+mapC.addEventListener('click', (e) => {
+  const r = mapC.getBoundingClientRect();
+  const x = (e.clientX - r.left) / r.width * SIZE, z = (e.clientY - r.top) / r.height * SIZE;
+  $('map').classList.remove('show');
+  teleport(x, z);
+});
+
+// ------------------------------------------------------------------ modes, teleports
+function syncModeUI() {
+  document.querySelectorAll('#modes button').forEach(b => b.classList.toggle('on', b.dataset.m === mode));
+  $('bAction').textContent = { car: 'Rem', plane: 'Rem', boat: 'Stop', bird: 'Flap', foot: 'Spring' }[mode];
+  $('bBoost').textContent = { car: 'Turbo', plane: 'Gas', boat: 'Turbo', bird: 'Snel', foot: 'Rennen' }[mode];
+  $('bEnter').textContent = mode === 'car' ? 'Uit' : 'In';
+  $('bEnter').style.display = mode === 'car' || mode === 'foot' ? '' : 'none';
+}
+function setMode(m, x = veh?.pos.x, z = veh?.pos.z) {
+  const heading = veh ? veh.heading : 0;
+  if (veh) scene.remove(veh.mesh);
+  if (veh === vehicles.car) parked = false;
+  if (m === 'car') parked = false;
+  mode = m;
+  veh = vehicles[m];
+  scene.add(veh.mesh);
+  placeVehicle(x, z, heading);
+  syncModeUI();
+  cam.init = false;
+  sound.whoosh();
+  toast({ car: 'Auto: rijden', plane: 'Vliegtuig: omhoog = stijgen', boat: 'Boot: vaar over de Waal', bird: 'Vogel: flap om te stijgen', foot: 'Lopen: F om in een auto te stappen' }[m]);
+}
+
+// get out of the car, or into your own or someone else's
+function toggleEnter() {
+  const car = vehicles.car, foot = vehicles.foot;
+  if (mode === 'car') {
+    if (Math.abs(car.speed) > 4) { toast('Eerst afremmen'); return; }
+    car.speed = 0;
+    const x = car.pos.x + Math.cos(car.heading) * 2.3, z = car.pos.z - Math.sin(car.heading) * 2.3;
+    mode = 'foot'; veh = foot; scene.add(foot.mesh); foot.place(x, z, car.heading);
+    parked = true; syncModeUI(); sound.flap?.();
+    return;
+  }
+  if (mode !== 'foot') return;
+  if (parked && Math.hypot(car.pos.x - foot.pos.x, car.pos.z - foot.pos.z) < 5) {
+    scene.remove(foot.mesh); mode = 'car'; veh = car; parked = false; syncModeUI(); return;
+  }
+  const tc = game.nearestTraffic(foot.pos.x, foot.pos.z, 6);
+  if (tc) {
+    car.mesh.userData.paint.color.set(tc.color);
+    scene.remove(foot.mesh);
+    if (!parked) scene.add(car.mesh);
+    car.pos.copy(tc.pos); car.heading = tc.heading; car.speed = 0; car.vy = 0;
+    car.mesh.position.copy(car.pos);
+    game.ejectDriver(tc); game.removeCar(tc); game.addHeat(1);
+    parked = false; mode = 'car'; veh = car; syncModeUI();
+    sound.horn();
+    toast('Auto gekaapt! De eigenaar is niet blij');
+    return;
+  }
+  toast('Geen auto in de buurt');
+}
+
+let pendingPlace = null;
+function placeVehicle(x, z, heading) {
+  if (mode === 'car') {
+    const r = world.roadNear(x, z, 300);
+    if (r) veh.place(r.x, r.z, r.heading); else { veh.place(x, z, heading); pendingPlace = { x, z, t: 4 }; }
+  } else veh.place(x, z, heading);
+}
+
+function teleport(x, z, forceMode) {
+  sound.whoosh();
+  if (forceMode && forceMode !== mode) setMode(forceMode, x, z);
+  else placeVehicle(x, z, veh.heading);
+  cam.init = false;
+}
+
+function respawn() {
+  const alt = veh.pos.y - terrain.heightAt(veh.pos.x, veh.pos.z);
+  if (mode === 'plane') veh.place(veh.pos.x, veh.pos.z, veh.heading, Math.max(alt, 250));
+  else if (mode === 'bird') veh.place(veh.pos.x, veh.pos.z, veh.heading, Math.max(alt, 40));
+  else placeVehicle(veh.pos.x, veh.pos.z, veh.heading);
+  veh.speed = mode === 'plane' || mode === 'bird' ? veh.o.cruise : 0;
+  cam.init = false; cam.yaw = 0; cam.zoom = 1;
+  toast('Teruggezet');
+}
+
+const START = { x: 12080, z: 10180, h: Math.PI };
+function resetToStart() {
+  game?.reset();
+  setMode('car', START.x, START.z);
+  cam.mode = 0; cam.zoom = 1; cam.yaw = 0;
+  toast('Terug bij de start: Valkhof');
+}
+
+// settings kept in this browser only
+const SKEY = 'nijmegen3d';
+function loadSettings() { try { return JSON.parse(localStorage.getItem(SKEY)) || {}; } catch { return {}; } }
+function saveSettings() {
+  if (!world) return;
+  try { localStorage.setItem(SKEY, JSON.stringify({ time: timeName, quality: world.quality, sound: sound.on, skin })); } catch {}
+}
+// soundtrack: off, an own chiptune, or a music file the player picks
+let musicEl = null, musicMode = 'uit', skin = 'standaard';
+function setMusic(mode) {
+  sound.start();
+  musicMode = mode;
+  sound.stopTune();
+  if (musicEl) musicEl.pause();
+  if (mode === 'deuntje') sound.startTune();
+  if (mode === 'eigen' && musicEl) musicEl.play().catch(() => toast('Tik nog eens om de muziek te starten'));
+  $('musicBtn').textContent = 'Muziek: ' + { uit: 'uit', deuntje: 'deuntje', eigen: 'eigen nummer' }[mode];
+}
+function cycleMusic() {
+  const order = musicEl ? ['uit', 'deuntje', 'eigen'] : ['uit', 'deuntje'];
+  setMusic(order[(order.indexOf(musicMode) + 1) % order.length]);
+}
+function setSkin(s) {
+  skin = s;
+  const nec = s === 'nec';
+  vehicles.car.mesh.userData.nec.visible = nec;
+  vehicles.car.mesh.userData.paint.color.set(nec ? 0xc8102e : 0xd2452f);
+  vehicles.foot.setSkin(s);
+  if (mode === 'foot') veh = vehicles.foot;
+  $('skinBtn').textContent = 'Skin: ' + (nec ? 'rood-groen' : 'standaard');
+  saveSettings();
+}
+function toggleSound() {
+  sound.start();
+  sound.setOn(!sound.on);
+  $('soundBtn').textContent = 'Geluid: ' + (sound.on ? 'aan' : 'uit');
+  saveSettings();
+  toast(sound.on ? 'Geluid aan' : 'Geluid uit');
+}
+function resetAll() {
+  game.reset(); game.money = 0; game.saveMoney();
+  try { localStorage.removeItem(SKEY); } catch {}
+  world.quality = isTouch ? 0.8 : 1;
+  if (!sound.on) toggleSound();
+  $('quality').value = String(world.quality);
+  applyTime('dag');
+  resetToStart();
+  toast('Alles is gereset');
+}
+
+let paused = false;
+function closePanels() { document.querySelectorAll('.panel.show').forEach(p => p.classList.remove('show')); paused = false; }
+function openPanel(id) { closePanels(); $(id).classList.add('show'); paused = id === 'menu'; }
+function toggleMenu() { if ($('menu').classList.contains('show')) closePanels(); else openPanel('menu'); }
+
+function cycleTime() { applyTime({ dag: 'avond', avond: 'nacht', nacht: 'dag' }[timeName]); }
+
+function buildMenus() {
+  const g = $('gotoList');
+  g.innerHTML = '';
+  for (const [n, x, z, m] of PLACES) {
+    const b = document.createElement('button');
+    b.textContent = n;
+    b.onclick = () => { $('goto').classList.remove('show'); teleport(x, z, m); toast(n); };
+    g.appendChild(b);
+  }
+  document.querySelectorAll('#modes button').forEach(b => b.onclick = () => setMode(b.dataset.m));
+  $('gotoBtn').onclick = () => openPanel('goto');
+  $('mapBtn').onclick = () => { closePanels(); toggleMap(); };
+  $('menuBtn').onclick = toggleMenu;
+  $('resume').onclick = closePanels;
+  $('skinBtn').onclick = () => setSkin(skin === 'nec' ? 'standaard' : 'nec');
+  $('musicBtn').onclick = cycleMusic;
+  $('musicFile').onchange = (e) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    if (musicEl) { musicEl.pause(); URL.revokeObjectURL(musicEl.src); }
+    musicEl = new Audio(URL.createObjectURL(f));
+    musicEl.loop = true; musicEl.volume = 0.7;
+    setMusic('eigen');
+    toast('Nu speelt: ' + f.name.replace(/\.[^.]+$/, ''));
+  };
+  $('jobBtn').onclick = () => game.startMission(veh);
+  $('bEnter').addEventListener('pointerdown', toggleEnter);
+  $('soundBtn').onclick = toggleSound;
+  $('bHorn').addEventListener('pointerdown', () => sound.horn());
+  addEventListener('pointerdown', () => sound.start(), { once: true });
+  $('resetBtn').onclick = respawn;
+  $('rVeh').onclick = () => { closePanels(); respawn(); };
+  $('rStart').onclick = () => { closePanels(); resetToStart(); };
+  let armed = 0;
+  $('rAll').onclick = () => {
+    const b = $('rAll');
+    if (Date.now() - armed > 4000) { armed = Date.now(); b.textContent = 'Zeker weten? Tik nog eens'; b.classList.add('warn'); setTimeout(() => { b.textContent = 'Alles resetten'; b.classList.remove('warn'); }, 4000); return; }
+    armed = 0; b.textContent = 'Alles resetten'; b.classList.remove('warn');
+    closePanels(); resetAll();
+  };
+  $('minimap').onclick = toggleMap;
+  $('time').onclick = cycleTime;
+  $('camBtn').onclick = () => { closePanels(); cycleCam(); };
+  $('helpBtn').onclick = () => openPanel('help');
+  document.querySelectorAll('.close').forEach(b => b.onclick = closePanels);
+  $('quality').onchange = (e) => { world.quality = +e.target.value; saveSettings(); };
+}
+
+// ------------------------------------------------------------------ boot
+async function boot(saved) {
+  const status = $('status'), bar = $('bar');
+  const mb = (n) => (n / 1048576).toFixed(1);
+  try {
+    status.textContent = 'Hoogtekaart laden…';
+    const tBytes = await fetchBytes(BASE + 'terrain.txt', (n) => { status.textContent = `Hoogtekaart laden… ${mb(n)} MB`; bar.style.width = Math.min(35, n / 2.08e6 * 35) + '%'; });
+    terrain = new Terrain(await gunzip(tBytes));
+    status.textContent = 'Kaartgegevens laden…';
+    const [m, img] = await Promise.all([
+      fetch(BASE + 'meta.json').then(r => r.json()),
+      new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = BASE + 'overview.jpg'; }),
+    ]);
+    meta = m; ovImg = img;
+    const shops = await fetch(BASE + 'shops.json').then(r => r.ok ? r.json() : []).catch(() => []);
+    bar.style.width = '45%';
+    world = new World(scene, terrain, meta, BASE);
+    await world.init(img, renderer);
+    world.setShops(shops);
+    buildAreaIndex();
+    vehicles.car = new Car(world); vehicles.plane = new Plane(world); vehicles.boat = new Boat(world); vehicles.bird = new Bird(world);
+    vehicles.foot = new Walker(world);
+    effects = new Effects(scene);
+    vehicles.plane.onExplode = (p, s) => effects.explode(p, s);
+    game = new Game(scene, world, sound, { toast, touch: isTouch, areaAt, areas: () => meta.areas });
+    const settings = loadSettings();
+    world.quality = settings.quality || (isTouch ? 0.8 : 1);
+    $('quality').value = String(world.quality);
+    applyTime(saved.time || settings.time || 'dag');
+    sound.on = settings.sound !== false;
+    $('soundBtn').textContent = 'Geluid: ' + (sound.on ? 'aan' : 'uit');
+    const sx = saved.x ?? 12080, sz = saved.z ?? 10180;
+    // stream the start area before showing it
+    status.textContent = 'Gebouwen en bomen laden…';
+    for (let k = 0; k < 400; k++) {
+      world.update(sx, sz, 0, 40);
+      const near = world.tiles.filter(t => t.dist < 900);
+      const ready = near.filter(t => t.state.build && t.state.roads && t.state.tex === true).length;
+      bar.style.width = (45 + 55 * ready / near.length) + '%';
+      if (ready === near.length) break;
+      await new Promise(r => setTimeout(r, 30));
+    }
+    mode = saved.mode || 'car';
+    veh = vehicles[mode];
+    scene.add(veh.mesh);
+    placeVehicle(sx, sz, saved.h ?? Math.PI);
+    if (saved.h !== undefined) veh.heading = saved.h;
+    buildMenus();
+    syncModeUI();
+    if (settings.skin === 'nec') setSkin('nec');
+    if (isTouch) { document.body.classList.add('touch'); setupTouch(); }
+    $('bAction').textContent = { car: 'Rem', plane: 'Rem', boat: 'Stop', bird: 'Flap' }[mode];
+    $('bBoost').textContent = { car: 'Turbo', plane: 'Gas', boat: 'Turbo', bird: 'Snel' }[mode];
+    status.textContent = 'Klaar';
+    $('start').disabled = false;
+    $('start').textContent = 'Start';
+    $('start').onclick = () => { sound.start(); $('loader').classList.add('gone'); toast(isTouch ? 'Stuur met de joystick links' : 'WASD of pijltjes om te rijden · H voor hulp'); };
+    window.claude?.hot?.snapshot?.(() => ({ mode, x: veh.pos.x, z: veh.pos.z, h: veh.heading, time: timeName }));
+    window.nijmegen = { teleport, setMode, get veh() { return veh; }, cam, get game() { return game; }, get world() { return world; }, scene, camera, THREE };
+    requestAnimationFrame(loop);
+  } catch (e) {
+    console.error(e);
+    status.textContent = 'Laden mislukt: ' + e.message;
+  }
+}
+
+let last = performance.now(), streamT = 0, fpsAcc = 0, fpsN = 0;
+function loop(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  readInput();
+  if (!paused) { veh.update(dt, input); game.update(dt, veh, mode); effects.update(dt); }
+  sound.update(dt, paused ? 'foot' : mode, veh, input);
+  if (pendingPlace && mode === 'car') {
+    pendingPlace.t -= dt;
+    const r = world.roadNear(pendingPlace.x, pendingPlace.z, 300);
+    if (r) { veh.place(r.x, r.z, r.heading); pendingPlace = null; cam.init = false; }
+    else if (pendingPlace.t < 0) pendingPlace = null;
+  }
+  streamT -= dt;
+  const alt = veh.pos.y - terrain.heightAt(veh.pos.x, veh.pos.z);
+  world.update(veh.pos.x + Math.sin(veh.heading) * Math.min(300, veh.speed * 4), veh.pos.z + Math.cos(veh.heading) * Math.min(300, veh.speed * 4), alt, 5);
+  updateCamera(dt);
+  updateHud(dt);
+  renderer.render(scene, camera);
+  fpsAcc += dt; fpsN++;
+  if (fpsAcc > 3) {
+    const fps = fpsN / fpsAcc; fpsAcc = 0; fpsN = 0;
+    if (fps < 24 && world.quality > 0.6) { world.quality = Math.max(0.6, world.quality - 0.1); $('quality').value = String(Math.round(world.quality * 10) / 10); }
+  }
+  requestAnimationFrame(loop);
+}
+
+addEventListener('resize', () => {
+  renderer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  if ($('map').classList.contains('show')) drawMap();
+});
+
+const hot = window.claude?.hot;
+if (hot?.ready) hot.ready((d) => boot(d || {})); else boot(hot?.data || {});
