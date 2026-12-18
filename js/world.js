@@ -779,7 +779,31 @@ export class World {
       t.mat = new THREE.MeshLambertMaterial({ map: ov });
       t.mat.onBeforeCompile = (sh) => {
         sh.uniforms.detailMap = { value: this.detailTex };
-        sh.fragmentShader = 'uniform sampler2D detailMap;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+        sh.vertexShader = 'varying vec3 vWPos;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  vWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+        sh.fragmentShader = 'uniform sampler2D detailMap;\nvarying vec3 vWPos;\nfloat pvHash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+          {
+            // old town centres: grey, paved ground in the aerial photo becomes brick paving (squares, yards, quays)
+            const vec3 PC0 = vec3(11800.0, 10150.0, 950.0), PC1 = vec3(10700.0, 2150.0, 320.0), PC2 = vec3(2350.0, 14450.0, 380.0);
+            float zone = max(max(1.0 - smoothstep(PC0.z * 0.85, PC0.z, length(vWPos.xz - PC0.xy)),
+                                 1.0 - smoothstep(PC1.z * 0.85, PC1.z, length(vWPos.xz - PC1.xy))),
+                                 1.0 - smoothstep(PC2.z * 0.85, PC2.z, length(vWPos.xz - PC2.xy)));
+            if (zone > 0.0) {
+              vec3 a = diffuseColor.rgb;
+              float mx = max(a.r, max(a.g, a.b)), mn = min(a.r, min(a.g, a.b));
+              float sat = (mx - mn) / (mx + 1e-3);
+              float grn = clamp((a.g - max(a.r, a.b)) * 7.0, 0.0, 1.0);
+              float m = zone * (1.0 - smoothstep(0.3, 0.5, sat)) * (1.0 - grn);
+              vec2 b = vec2(vWPos.x / 0.21 + 0.5 * mod(floor(vWPos.z / 0.105), 2.0), vWPos.z / 0.105);
+              vec2 fb = fract(b), wb = fwidth(b);
+              float fade = clamp(1.0 - max(wb.x, wb.y) * 1.3, 0.0, 1.0);
+              float joint = 1.0 - smoothstep(0.0, max(wb.x, 0.07), fb.x) * smoothstep(0.0, max(wb.y, 0.14), fb.y);
+              vec3 brick = vec3(0.5, 0.45, 0.41) * (0.88 + 0.24 * pvHash(floor(b)));
+              vec3 pav = mix(vec3(0.47, 0.43, 0.39), mix(brick, brick * 0.62, joint), fade);
+              // keep the light and shadow of the photo
+              pav *= 0.72 + 0.6 * (a.r + a.g + a.b) / 3.0;
+              diffuseColor.rgb = mix(a, pav, m * 0.92);
+            }
+          }
           {
             vec3 dtl = texture2D(detailMap, vMapUv * 160.0).rgb;
             float green = clamp((diffuseColor.g - max(diffuseColor.r, diffuseColor.b)) * 7.0, 0.0, 1.0);
@@ -1707,6 +1731,7 @@ export class World {
 
   // shop fronts: glass, a name board and, for food and flowers, an awning
   buildShops(t, meshes) {
+    const shopTmp = [];
     const list = this.shopsByTile.get(t.j * NT + t.i);
     if (!list || !list.length) return;
     const per = 64;
@@ -1720,6 +1745,9 @@ export class World {
       const SP = [], SA = [], SK = [], SN = [], SC = [], FL = [];
       const col = new THREE.Color();
       chunk.forEach(([x, z, nx, nz, len, gr, cat, name], k) => {
+        if (inLandmark(x - nx * 4, z - nz * 4)) return;   // the building is drawn as part of a landmark
+        // no building behind this shop in the 3D data (demolished or not measured): leave it out
+        { const bx = x - nx * 2.5, bz = z - nz * 2.5; if (!this.buildingsNear(bx, bz, shopTmp).some(b => pointInBuilding(b, bx, bz))) return; }
         const fav = FAV_CAFES.has(name);
         const ground = gr > 0 ? Math.min(gr, this.terrain.heightAt(x + nx * 2, z + nz * 2) + 0.4) : this.terrain.heightAt(x + nx * 2, z + nz * 2);
         const base = Math.max(ground, this.terrain.heightAt(x + nx * 1.5, z + nz * 1.5)) + 0.05;
