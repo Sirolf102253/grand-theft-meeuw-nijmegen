@@ -80,7 +80,16 @@ export class Weapons {
     this.t = 0;
   }
   save() { try { localStorage.setItem('nijmegen3d.wapens', JSON.stringify([...this.owned])); } catch {} }
-  reset() { this.owned = new Set(['vuist']); this.cur = 'vuist'; this.save(); this.pickups = SPOTS.map(([id, x, z]) => ({ id, x, z })); }
+  reset() {
+    if (this.held) this.held.parent?.remove(this.held);
+    for (const q of this.pickups) if (q.mesh) this.scene.remove(q.mesh);
+    for (const o of [...this.shots, ...(this.drops || []), ...(this.splats || [])]) this.scene.remove(o.m);
+    this.owned = new Set(['vuist']); this.cur = 'vuist';
+    this.cool = 0; this.swing = 0; this.held = null; this.heldOn = null;
+    this.pickups = SPOTS.map(([id, x, z]) => ({ id, x, z }));
+    this.shots = []; this.drops = []; this.splats = [];
+    this.save();
+  }
   get info() { return WEAPONS[this.cur]; }
   cycle() {
     const list = ORDER.filter(id => this.owned.has(id));

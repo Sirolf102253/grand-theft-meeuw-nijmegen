@@ -89,7 +89,12 @@ label.file input{position:absolute;width:1px;height:1px;opacity:0}
 .jobs span{font-weight:500;opacity:.85}
 .jobs small{color:var(--acc);font-weight:600}
 .stop{margin-top:10px;width:100%}
-#rAll.warn{background:var(--red);border-color:var(--red)}
+.danger{background:var(--red);border-color:var(--red)}
+#newGameConfirm,#intro{z-index:40}
+#newGameConfirm .card,#intro .card{max-width:560px}
+#newGameConfirm p,#intro p{font-size:17px;line-height:1.55}
+#intro .kicker{color:var(--acc);font-weight:800;text-transform:uppercase;letter-spacing:1px;margin-bottom:8px}
+#intro .hint{font-size:14px;opacity:.8;margin-bottom:0}
 #noGL{position:fixed;inset:0;z-index:30;display:none;align-items:center;justify-content:center;padding:24px;background:#0d141c;text-align:center}
 #noGL.show{display:flex}
 /* touch controls */
@@ -121,6 +126,9 @@ body.touch .kb{display:none}
 #bar{height:100%;width:0;background:var(--acc);transition:width .3s}
 #status{font-size:14px;opacity:.85;margin:8px 0 14px;color:#fff}
 #start{background:var(--acc);color:#111;border:0;font:800 24px 'Barlow Condensed',system-ui;min-height:54px;padding:0 40px;border-radius:12px;box-shadow:0 6px 0 #a88900}
+#startActions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+#newGame{background:rgba(14,20,28,.75);font:800 18px 'Barlow Condensed',system-ui;min-height:54px}
+#newGame[hidden]{display:none}
 #picks{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;max-width:760px}
 @media (max-width:700px){#picks{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}#picks button{flex:none}#picks::before{display:none}}
 #picks:empty{display:none}
@@ -229,9 +237,9 @@ body.touch .kb{display:none}
   <div class="grid">
     <button id="rVeh">Voertuig terugzetten</button>
     <button id="rStart">Terug naar start</button>
-    <button id="rAll">Alles resetten</button>
+    <button id="newGameMenu">Nieuwe game</button>
   </div>
-  <p class="note">Terugzetten zet je rechtop op de dichtstbijzijnde weg (of het water, of in de lucht). Alles resetten wist ook je instellingen.</p>
+  <p class="note">Terugzetten zet je rechtop op de dichtstbijzijnde weg (of het water, of in de lucht). Nieuwe game wist je voortgang; je instellingen en multiplayerinstellingen blijven bewaard.</p>
   <h3>Samen spelen</h3>
   <p class="note" id="mpStatus">Verbinden…</p>
   <div class="grid"><button id="mpToggle">Online spelen: aan</button></div>
@@ -283,6 +291,21 @@ body.touch .kb{display:none}
     <tr><td>Overal</td><td><span class="kb"><kbd>4</kbd> meeuw worden (en terug), <kbd>M</kbd> kaart, <kbd>N</kbd> volgende dagdeel (de klok loopt vanzelf, een dag duurt 24 minuten; stilzetten kan in het menu), <kbd>B</kbd> weer, <kbd>C</kbd> camera, <kbd>F</kbd> instappen, stelen, kopen of uitstappen, <kbd>J</kbd> klussen, <kbd>R</kbd> terugzetten, <kbd>T</kbd> toeter, <kbd>V</kbd> geluid, <kbd>Esc</kbd> menu. </span>Sleep om rond te kijken, scroll of knijp om te zoomen.</td></tr>
   </table>
   <p>Gebouwd met open data: AHN (hoogte en bomen), 3D BAG (gebouwen), BRT TOP10NL (wegen, spoor, water), CBS wijken en buurten, en PDOK luchtfoto's.</p>
+</div></div>
+
+<div class="panel" id="newGameConfirm" role="dialog" aria-modal="true" aria-labelledby="newGameTitle"><div class="card menu">
+  <h2 id="newGameTitle">Nieuwe game starten?</h2>
+  <p>Je geld, wapens, klussen, kruisjes, friet en records worden gewist. Je instellingen en multiplayerinstellingen blijven bewaard.</p>
+  <button id="confirmNewGame" class="big danger">Ja, start opnieuw</button>
+  <button id="cancelNewGame" class="big">Annuleer</button>
+</div></div>
+<div class="panel" id="intro" role="dialog" aria-modal="true" aria-labelledby="introTitle"><div class="card">
+  <div class="kicker">Nijmegen, een gewone middag</div>
+  <h2 id="introTitle">De beet van de meeuw</h2>
+  <p>Je bent een Nijmegenaar en chilt aan de Waal. Tot een groen gloeiende, radioactieve meeuw uit de lucht valt en je in je hand bijt. <strong>KRAK!</strong></p>
+  <p>Even later voel je de verandering. Vanaf nu kun je met <kbd>4</kbd> of de knop <strong>Meeuw</strong> van mens naar meeuw veranderen. De stad ligt open: verdien geld, doe klussen en ontdek wat je met je nieuwe krachten doet.</p>
+  <button id="beginNewGame" class="big on">Start je nieuwe leven</button>
+  <p class="hint">Je begint lopend bij het Valkhof of op je gekozen plek. Met <kbd>H</kbd> of via het menu open je de besturing.</p>
 </div></div>
 
 <div id="noGL"><div><h2 style="font:800 34px 'Barlow Condensed',system-ui">Geen 3D beschikbaar</h2><p>Deze browser kan geen WebGL tonen. Probeer een recente Chrome, Edge, Firefox of Safari, of zet hardwareversnelling aan.</p></div></div>
@@ -348,7 +371,10 @@ body.touch .kb{display:none}
     <div id="prog"><div id="bar"></div></div>
     <div id="status">Laden…</div>
     <div id="quip"></div>
-    <button id="start" disabled>Even geduld</button>
+    <div id="startActions">
+      <button id="start" disabled>Even geduld</button>
+      <button id="newGame" type="button" disabled hidden>Nieuwe game</button>
+    </div>
     <div id="picks"></div>
     <div id="src">Bronnen: AHN, 3D BAG, BRT TOP10NL, CBS, PDOK luchtfoto, © OpenStreetMap-bijdragers</div>
   </div>
