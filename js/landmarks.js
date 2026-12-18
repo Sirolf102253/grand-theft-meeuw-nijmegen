@@ -178,30 +178,191 @@ function stevenskerk(scene, T) {
   scene.add(grp);
 }
 
+// romanesque bays: red brick with a round-arched leaded window, optionally a second, lower row
+function romanTex(brick, rows) {
+  return canvasTex(128, 256, (g, w, h) => {
+    g.fillStyle = brick; g.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y += 5) for (let x = (y / 5) % 2 ? -6 : 0; x < w; x += 12) {
+      const c = new THREE.Color(brick).offsetHSL(0, (Math.random() - 0.5) * 0.08, (Math.random() - 0.5) * 0.1);
+      g.fillStyle = '#' + c.getHexString(); g.fillRect(x + 1, y + 1, 10, 3);
+    }
+    const win = (cy, hw, hh) => {
+      g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.arc(64, cy - hh / 2, hw + 6, Math.PI, 0); g.lineTo(64 + hw + 6, cy + hh / 2 + 4); g.lineTo(64 - hw - 6, cy + hh / 2 + 4); g.fill();
+      g.fillStyle = '#1e2429'; g.beginPath(); g.arc(64, cy - hh / 2, hw, Math.PI, 0); g.lineTo(64 + hw, cy + hh / 2); g.lineTo(64 - hw, cy + hh / 2); g.fill();
+      g.strokeStyle = 'rgba(160,170,170,.35)'; g.lineWidth = 1;
+      for (let d = -40; d < 40; d += 7) { g.beginPath(); g.moveTo(64 - hw, cy + d); g.lineTo(64 + hw, cy + d + hw * 2); g.moveTo(64 + hw, cy + d); g.lineTo(64 - hw, cy + d + hw * 2); g.stroke(); }
+      g.fillStyle = '#9d9585'; g.fillRect(64 - hw - 6, cy + hh / 2 + 2, hw * 2 + 12, 6);
+    };
+    // rows[] = centre heights as a fraction of the texture, from the top
+    for (const r of rows) win(h * r, 15, 46);
+  });
+}
+const stoneTex = (base) => canvasTex(128, 128, (g, w, h) => {
+  g.fillStyle = base; g.fillRect(0, 0, w, h);
+  for (let k = 0; k < 160; k++) {
+    const c = new THREE.Color(base).offsetHSL(0, 0, (Math.random() - 0.5) * 0.16);
+    g.fillStyle = '#' + c.getHexString();
+    g.fillRect(Math.random() * w, Math.random() * h, 8 + Math.random() * 16, 5 + Math.random() * 8);
+  }
+});
+
+// Sint-Nicolaaskapel (11th century): sixteen-sided brick chapel, a low slate roof, an
+// octagonal drum with a steep slate spire, and a square stone gatehouse on the west side
 function nicolaaskapel(scene, T) {
-  const cx = 12248.6, cz = 10051.2, g0 = T.heightAt(cx, cz) - 0.5;
-  const tuff = new THREE.MeshLambertMaterial({ map: brickTex('#a49a88') });
-  const win = new THREE.MeshLambertMaterial({ map: gothicTex('#a49a88', '#2b2f35') });
-  const roof = new THREE.MeshLambertMaterial({ map: slateTex() });
+  const cx = 12248.6, cz = 10051.2, g0 = T.heightAt(cx, cz) - 0.4;
+  const body = new THREE.MeshLambertMaterial({ map: romanTex('#9a5a44', [0.28, 0.7]) });
+  const drum = new THREE.MeshLambertMaterial({ map: romanTex('#97563f', [0.62]) });
+  const roof = new THREE.MeshLambertMaterial({ map: slateTex(), side: THREE.DoubleSide });
+  const stone = new THREE.MeshLambertMaterial({ map: stoneTex('#8e877a'), side: THREE.DoubleSide });
+  const gate = new THREE.MeshLambertMaterial({ map: canvasTex(128, 128, (g, w, h) => {
+    const s = stoneTex('#8e877a').image; g.drawImage(s, 0, 0);
+    g.fillStyle = '#8c4a36'; g.beginPath(); g.arc(64, 70, 30, Math.PI, 0); g.lineTo(94, 128); g.lineTo(34, 128); g.fill();
+    g.fillStyle = '#2a1c16'; g.beginPath(); g.arc(64, 72, 24, Math.PI, 0); g.lineTo(88, 128); g.lineTo(40, 128); g.fill();
+    g.fillStyle = '#9a1c1c'; g.fillRect(46, 80, 36, 48);
+    g.fillStyle = '#9a1c1c'; g.fillRect(56, 14, 16, 22);
+  }, false) });
   const grp = new THREE.Group();
-  grp.add(prism(ngon(cx, cz, 7.2, 16), g0, g0 + 8, win, 5.6, 8));
-  grp.add(octStage(cx, cz, g0 + 8, g0 + 12.5, 7.6, 3.6, roof, 16));
-  grp.add(prism(ngon(cx, cz, 3.6, 8), g0 + 12.5, g0 + 18.5, tuff, 3, 6));
-  grp.add(octStage(cx, cz, g0 + 18.5, g0 + 26, 4.0, 0.1, roof, 8));
+  const lift = (m) => { m.position.y += g0; return m; };
+  // the sixteen-sided body, 8.5 m, one window bay per side
+  grp.add(lift(prism(ngon(cx, cz, 7.2, 16), 0, 8.5, body, 2.81, 8.5)));
+  grp.add(octStage(cx, cz, g0 + 8.5, g0 + 11.6, 7.7, 3.9, roof, 16));
+  // drum: grey stone below, red brick above, small round-arched windows; then the spire with its cross
+  grp.add(octStage(cx, cz, g0 + 11.4, g0 + 12.6, 3.8, 3.8, stone, 8));
+  grp.add(lift(prism(ngon(cx, cz, 3.8, 8, Math.PI / 8), 12.6, 17.8, drum, 2.9, 5.2)));
+  grp.add(octStage(cx, cz, g0 + 17.8, g0 + 18.3, 4.25, 4.25, roof, 8));
+  grp.add(octStage(cx, cz, g0 + 18.3, g0 + 26.2, 4.2, 0.08, roof, 8));
+  const iron = new THREE.MeshLambertMaterial({ color: 0x2a2a2a });
+  for (const [w, h, d, y] of [[0.08, 1.6, 0.08, 27.0], [0.8, 0.07, 0.07, 27.3]]) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), iron); m.position.set(cx, g0 + y, cz); grp.add(m); }
+  // gatehouse on the west: rubble stone, a gable to the front, the red door in a round arch
+  const x1 = cx - 6.3, x0 = x1 - 4.6, z0 = cz - 2.7, z1 = cz + 2.7;
+  grp.add(prism(rect(x0, z0, x1, z1), g0, g0 + 8.2, stone, 3, 3));
+  grp.add(gable(x0 - 0.2, z0 - 0.2, x1 + 0.2, z1 + 0.2, g0 + 8.2, g0 + 11.4, true, roof, stone));
+  const door = new THREE.Mesh(new THREE.PlaneGeometry(5.4, 5.4), gate);
+  door.rotation.y = -Math.PI / 2; door.position.set(x0 - 0.03, g0 + 2.7, cz); grp.add(door);
   scene.add(grp);
 }
 
+// Barbarossa ruin: what is left of the 12th-century chapel of the imperial palace,
+// a broken brick wall with a gallery of round arches on small columns, between big trees
 function barbarossa(scene, T) {
-  const cx = 12304.3, cz = 10113.5, g0 = T.heightAt(cx, cz) - 0.5;
-  const tuff = new THREE.MeshLambertMaterial({ map: brickTex('#9c9282'), side: THREE.DoubleSide });
-  // the ruin: a half-round apse with a broken top
-  const pts = [];
-  for (let k = 0; k <= 10; k++) { const a = Math.PI * 0.5 + k / 10 * Math.PI; pts.push([cx + Math.cos(a) * 4.6, cz + Math.sin(a) * 4.6]); }
+  const cx = 12304.3, cz = 10113.5, g0 = T.heightAt(cx, cz) - 0.4;
+  const tex = canvasTex(256, 192, (g, w, h) => {
+    g.clearRect(0, 0, w, h);
+    // wall outline with a broken top
+    g.fillStyle = '#8a5240';
+    g.beginPath(); g.moveTo(0, h);
+    const top = [[0, 70], [40, 66], [60, 40], [110, 30], [140, 6], [170, 12], [190, 46], [215, 58], [240, 84], [256, 96]];
+    for (const [x, y] of top) g.lineTo(x, y);
+    g.lineTo(w, h); g.closePath(); g.fill();
+    for (let y = 0; y < h; y += 4) for (let x = (y / 4) % 2 ? -5 : 0; x < w; x += 10) {
+      g.globalCompositeOperation = 'source-atop';
+      const c = new THREE.Color(Math.random() < 0.25 ? '#8e877a' : '#8a5240').offsetHSL(0, 0, (Math.random() - 0.5) * 0.12);
+      g.fillStyle = '#' + c.getHexString(); g.fillRect(x + 1, y + 1, 8, 2.5);
+    }
+    g.globalCompositeOperation = 'destination-out';
+    const arch = (x, y, wd, ht) => { g.beginPath(); g.arc(x, y, wd / 2, Math.PI, 0); g.lineTo(x + wd / 2, y + ht); g.lineTo(x - wd / 2, y + ht); g.fill(); };
+    // upper gallery: arches on columns; lower: a door and a few windows
+    for (const x of [96, 124, 152, 180]) arch(x, 64, 20, 34);
+    arch(70, 118, 22, 36); arch(150, 120, 24, 40); arch(200, 118, 20, 34);
+    arch(36, 150, 20, 42);
+    g.globalCompositeOperation = 'source-over';
+    g.fillStyle = '#c9c2b2';
+    for (const x of [110, 138, 166]) g.fillRect(x - 3, 62, 6, 38);
+  }, false);
+  const mat = new THREE.MeshLambertMaterial({ map: tex, transparent: true, alphaTest: 0.5, side: THREE.DoubleSide });
   const grp = new THREE.Group();
+  // a shallow polygon of wall faces, like the remaining part of the apse
+  const pts = [];
+  for (let k = 0; k <= 4; k++) { const a = Math.PI * (0.62 + k * 0.19); pts.push([cx + Math.cos(a) * 6.5, cz + Math.sin(a) * 6.5]); }
+  let u = 0;
+  const L = pts.slice(1).reduce((acc, p, k) => acc + Math.hypot(p[0] - pts[k][0], p[1] - pts[k][1]), 0);
   for (let k = 0; k < pts.length - 1; k++) {
-    const hgt = 7 + Math.sin(k * 1.7) * 1.5 + (k % 3) * 0.7;
-    const m = prism([pts[k], pts[k + 1], [pts[k + 1][0] + 0.01, pts[k + 1][1] + 0.9], [pts[k][0] + 0.01, pts[k][1] + 0.9]], g0, g0 + hgt, tuff, 3, 3);
-    grp.add(m);
+    const [ax, az] = pts[k], [bx, bz] = pts[k + 1], len = Math.hypot(bx - ax, bz - az);
+    for (const off of [0, 0.9]) {
+      const nx = (bz - az) / len * off, nz = -(bx - ax) / len * off;
+      const geo = new THREE.BufferGeometry();
+      const y0 = g0, y1 = g0 + 11;
+      geo.setAttribute('position', new THREE.Float32BufferAttribute([ax + nx, y0, az + nz, bx + nx, y0, bz + nz, bx + nx, y1, bz + nz, ax + nx, y0, az + nz, bx + nx, y1, bz + nz, ax + nx, y1, az + nz], 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute([u / L, 0, (u + len) / L, 0, (u + len) / L, 1, u / L, 0, (u + len) / L, 1, u / L, 1], 2));
+      geo.computeVertexNormals();
+      grp.add(new THREE.Mesh(geo, mat));
+    }
+    u += len;
+  }
+  // the lower block on the left with its own flat top
+  const bx = pts[0][0], bz = pts[0][1];
+  grp.add(prism(rect(bx - 3.2, bz - 2.4, bx + 0.6, bz + 1.4), g0, g0 + 5.2, new THREE.MeshLambertMaterial({ map: brickTex('#86503d') }), 3, 3, new THREE.MeshLambertMaterial({ color: 0x6d6a64 })));
+  scene.add(grp);
+}
+
+// Museum Het Valkhof: the leaning column sculpture on the square in front of it
+function valkhofMuseum(scene, T) {
+  const x = 12322, z = 10222, g0 = T.heightAt(x, z);
+  const col = new THREE.Mesh(new THREE.BoxGeometry(1.1, 17, 1.1), new THREE.MeshLambertMaterial({ map: canvasTex(32, 256, (g, w, h) => {
+    g.fillStyle = '#9aa19c'; g.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y += 16) { g.fillStyle = '#6f7672'; g.fillRect(0, y, w, 2); }
+    g.fillStyle = '#4f6a5c'; g.fillRect(0, h - 40, w, 40);
+  }, false) }));
+  col.geometry.translate(0, 8.5, 0);
+  col.position.set(x, g0, z); col.rotation.z = 0.32; col.rotation.y = 0.4;
+  scene.add(col);
+  // the Kelfkensbos square: dark brick paving in a herringbone pattern, from the museum to the street
+  const tex = canvasTex(128, 128, (g, w, h) => {
+    g.fillStyle = '#4a4240'; g.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y += 16) for (let x = 0; x < w; x += 16) {
+      const c = new THREE.Color('#5d5350').offsetHSL(0, 0, (Math.random() - 0.5) * 0.08); g.fillStyle = '#' + c.getHexString();
+      if (((x + y) / 16) % 2) g.fillRect(x + 1, y + 1, 30, 6); else g.fillRect(x + 1, y + 1, 6, 30);
+    }
+  });
+  const poly = [[12294, 10262], [12336, 10252], [12352, 10208], [12366, 10180], [12318, 10168], [12288, 10200]];
+  const inPoly = (px, pz) => { let ins = false; for (let k = 0, m = poly.length - 1; k < poly.length; m = k++) { const [ax, az] = poly[m], [cx2, cz2] = poly[k]; if ((az > pz) !== (cz2 > pz) && px < (cx2 - ax) * (pz - az) / (cz2 - az) + ax) ins = !ins; } return ins; };
+  const P = [], U = [], C = 3;
+  const y = (px, pz) => T.heightAt(px, pz) + 0.14;
+  for (let gx = 12286; gx < 12368; gx += C) for (let gz = 10166; gz < 10264; gz += C) {
+    if (!inPoly(gx + C / 2, gz + C / 2)) continue;
+    const q = [[gx, gz], [gx + C, gz], [gx + C, gz + C], [gx, gz + C]];
+    for (const i of [0, 2, 1, 0, 3, 2]) { P.push(q[i][0], y(q[i][0], q[i][1]), q[i][1]); U.push(q[i][0] / 4, q[i][1] / 4); }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
+  geo.computeVertexNormals();
+  scene.add(new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: tex, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 })));
+}
+
+// Stedelijk Gymnasium Nijmegen (Kronenburgersingel): name on the facade, the stone by the entrance, students' bikes
+function gymnasium(scene, T) {
+  const grp = new THREE.Group();
+  // the tall five-bay block faces the Kronenburgersingel to the east
+  const ax = 11296.2, az = 10141.0, bx = 11292.0, bz = 10161.5;
+  const len = Math.hypot(bx - ax, bz - az), tx = (bx - ax) / len, tz = (bz - az) / len;
+  let nx = -tz, nz = tx;
+  if ((ax - 11265) * nx + (az - 10150) * nz < 0) { nx = -nx; nz = -nz; }
+  const g0 = T.heightAt(ax + nx * 3, az + nz * 3);
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(9, 0.9), new THREE.MeshBasicMaterial({ map: canvasTex(1024, 100, (g, w, h) => {
+    g.fillStyle = '#e9e2cf'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#26303a'; g.font = '700 58px Barlow, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText('STEDELIJK GYMNASIUM NIJMEGEN', w / 2, h / 2 + 2);
+  }, false) }));
+  const mx = ax + tx * len * 0.5 + nx * 0.25, mz = az + tz * len * 0.5 + nz * 0.25;
+  sign.position.set(mx, g0 + 3.4, mz);
+  sign.lookAt(mx + nx, g0 + 3.4, mz + nz);
+  grp.add(sign);
+  // the stone block by the entrance
+  const stone = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.4, 0.9), new THREE.MeshLambertMaterial({ color: 0x9a9890 }));
+  stone.position.set(mx + nx * 3 + tx * 4, g0 + 1.2, mz + nz * 3 + tz * 4); stone.rotation.y = Math.atan2(nx, nz); grp.add(stone);
+  // a long row of students' bikes
+  const frame = new THREE.MeshLambertMaterial({ color: 0x222222 });
+  const cols = [0x1c1c1c, 0x7a1c1c, 0x1d3f6b, 0x2f5d3a, 0xbbbbbb, 0x6b2d5c];
+  const wheel = new THREE.TorusGeometry(0.33, 0.03, 5, 14);
+  for (let k = 0; k < 26; k++) {
+    const d = -k * 0.7 + 8, px = mx + tx * d + nx * 4.5, pz = mz + tz * d + nz * 4.5;
+    const b = new THREE.Group();
+    for (const o of [-0.5, 0.5]) { const w = new THREE.Mesh(wheel, frame); w.position.set(0, 0.34, o); w.rotation.y = Math.PI / 2; b.add(w); }
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 1.0), new THREE.MeshLambertMaterial({ color: cols[k % cols.length] })); bar.position.y = 0.62; b.add(bar);
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.06, 0.24), frame); seat.position.set(0, 0.86, -0.25); b.add(seat);
+    b.position.set(px, T.heightAt(px, pz), pz); b.rotation.y = Math.atan2(nx, nz) + (Math.random() - 0.5) * 0.15;
+    grp.add(b);
   }
   scene.add(grp);
 }
@@ -499,4 +660,6 @@ export function buildLandmarks(scene, terrain, lm = {}) {
   nicolaaskapel(scene, terrain);
   barbarossa(scene, terrain);
   belvedere(scene, terrain);
+  valkhofMuseum(scene, terrain);
+  gymnasium(scene, terrain);
 }

@@ -1,11 +1,50 @@
 import * as THREE from 'three';
-import { Terrain, World, fetchBytes, gunzip, SIZE, pointInBuilding } from './world.js';
+import { Terrain, World, fetchBytes, gunzip, SIZE, pointInBuilding, FAV_CAFES } from './world.js';
 import { Car, Plane, Boat, Bird } from './vehicles.js';
 import { Sound } from './audio.js';
-import { Game, Walker } from './game.js';
+import { Game, Walker, Bicycle } from './game.js';
 import { Effects } from './effects.js';
 let effects;
-let game, parked = false;
+let game, parked = false, bikeParked = false;
+// riding along in a Sprinter: a stand-in vehicle that follows the train
+const trainRide = {
+  label: 'Trein', cam: { dist: 34, height: 9, look: 3 }, pos: new THREE.Vector3(), heading: 0, speed: 0, vy: 0, pitch: 0, bank: 0, message: null,
+  mesh: new THREE.Group(), tr: null,
+  place() {},
+  update() {
+    const tr = this.tr;
+    if (!tr || !game.trains.includes(tr)) { this.message = 'De trein is weg'; leaveTrain(); return; }
+    const m = tr.cars[0];
+    this.pos.copy(m.position); this.pos.y += 2;
+    this.heading = m.rotation.y; this.speed = tr.speed;
+    this.mesh.position.copy(this.pos);
+  },
+  kmh() { return this.speed * 3.6; },
+  setNight() {},
+};
+function boardTrain(tr) {
+  const foot = vehicles.foot;
+  scene.remove(foot.mesh);
+  trainRide.tr = tr; game.ride = tr;
+  mode = 'train'; veh = trainRide; trainRide.update();
+  cam.init = false; syncModeUI();
+  if (game.money >= 4) { game.money -= 4; game.saveMoney(); toast('Ingecheckt: € 4. Goede reis!'); }
+  else toast('Geen saldo… zwartrijden dan maar');
+  sound.ding();
+}
+function leaveTrain() {
+  const tr = trainRide.tr, foot = vehicles.foot;
+  game.ride = null; trainRide.tr = null;
+  // step out on the platform side, beside the middle carriage
+  const m = tr ? tr.cars[Math.floor(tr.cars.length / 2)] : null;
+  const x = m ? m.position.x : trainRide.pos.x, z = m ? m.position.z : trainRide.pos.z, h = m ? m.rotation.y : trainRide.heading;
+  let side = 1;
+  const st = (meta.pois || []).filter(p => p.t === 'treinstation').sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0];
+  if (st) side = Math.sign((st.x - x) * Math.cos(h) - (st.z - z) * Math.sin(h)) || 1;
+  mode = 'foot'; veh = foot; scene.add(foot.mesh);
+  foot.place(x + Math.cos(h) * 4 * side, z - Math.sin(h) * 4 * side, h);
+  cam.init = false; syncModeUI();
+}
 const sound = new Sound();
 
 const BASE = 'data/';
@@ -18,7 +57,9 @@ const PLACES = [
   ['Dukenburg', 7118, 13434], ['Heilig Landstichting', 14013, 13391], ['Ooijpolder', 16466, 9479], ['Lent', 12324, 8284],
   ['Oosterhout', 9282, 6523], ['Elst', 10701, 2131], ['Beuningen', 5093, 8661], ['Wijchen', 2296, 14460],
   ['Wijchens Meer', 2844, 13679, 'boat'], ['Maas-Waalkanaal', 8276, 10980, 'boat'],
+  ['Café Jos', 12843, 11380, 'foot'], ['Camelot', 11890, 10119, 'foot'], ['Blonde Pater', 11685, 10139, 'foot'], ['Samson', 11717, 10223, 'foot'],
 ];
+let favCafes = [];
 
 // ------------------------------------------------------------------ renderer, scene
 const canvas = $('c');
@@ -147,7 +188,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyN') cycleTime();
   if (e.code === 'KeyB') cycleWeather();
   if (e.code === 'KeyR') respawn();
-  if (e.code === 'KeyT') { sound.horn(); game?.honk(veh); }
+  if (e.code === 'KeyT') { if (mode === 'bike') sound.bell(); else sound.horn(); game?.honk(veh); }
   if (e.code === 'KeyF') toggleEnter();
   if (e.code === 'KeyJ') openJobs();
   if (e.code === 'Digit5') setMode('foot');
@@ -157,6 +198,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'Digit2') setMode('plane');
   if (e.code === 'Digit3') setMode('boat');
   if (e.code === 'Digit4') setMode('bird');
+  if (e.code === 'Digit6') setMode('bike');
   if (e.code === 'KeyH') $('help').classList.toggle('show');
   if (['ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) e.preventDefault();
 });
@@ -269,6 +311,13 @@ function updateCamera(dt) {
   camera.position.copy(cam.pos);
   cam.look.copy(veh.mesh.position); cam.look.y += c.look;
   camera.lookAt(cam.look);
+  // after a few beers the world starts to sway
+  const tip = game?.tipsy || 0;
+  if (tip > 0.01) {
+    const tt = performance.now() / 1000;
+    camera.rotateZ(Math.sin(tt * 0.9) * 0.035 * tip);
+    camera.rotateX(Math.sin(tt * 0.6 + 1) * 0.012 * tip);
+  }
   sky.position.copy(camera.position);
   const alt = Math.max(0, camera.position.y - terrain.heightAt(camera.position.x, camera.position.z));
   const fogMul = timeName === 'nacht' ? 0.7 : 1;
@@ -332,6 +381,7 @@ function updateHud(dt) {
   // money, wanted level, job, hints
   $('money').textContent = '€ ' + game.money.toLocaleString('nl-NL');
   $('fries').textContent = game.fries ? `Gejatte patat: ${game.fries}` : '';
+  $('crosses').textContent = game.got.size ? `✚ ${game.got.size}/${game.crosses.length} kruisjes` : '';
   $('stars').textContent = game.stars ? '★'.repeat(game.stars) + '☆'.repeat(5 - game.stars) : '';
   const m = game.mission;
   $('mission').classList.toggle('show', !!m);
@@ -344,9 +394,16 @@ function updateHud(dt) {
   }
   let hint = '';
   if (mode === 'car' && Math.abs(veh.speed) < 3) hint = isTouch ? 'In/Uit: uitstappen' : 'F: uitstappen';
+  else if (mode === 'bike' && Math.abs(veh.speed) < 2) hint = isTouch ? 'In/Uit: afstappen' : 'F: afstappen';
   else if (mode === 'foot') {
-    const near = (parked && Math.hypot(vehicles.car.pos.x - veh.pos.x, vehicles.car.pos.z - veh.pos.z) < 5) || game.nearestTraffic(veh.pos.x, veh.pos.z, 6);
+    const fx = veh.pos.x, fz = veh.pos.z;
+    const near = (parked && Math.hypot(vehicles.car.pos.x - fx, vehicles.car.pos.z - fz) < 5) || game.nearestTraffic(fx, fz, 6);
+    const bike = (bikeParked && Math.hypot(vehicles.bike.pos.x - fx, vehicles.bike.pos.z - fz) < 3) || game.nearestCyclist(fx, fz, 4) || game.bikeRackNear(fx, fz, 6);
     if (near) hint = isTouch ? 'In/Uit: instappen' : 'F: instappen';
+    else if (bike) hint = isTouch ? 'In/Uit: fiets pakken' : 'F: fiets pakken';
+    if (game.trainNear(fx, fz, 6)) hint = isTouch ? 'In/Uit: instappen in de trein' : 'F: instappen in de trein';
+  } else if (mode === 'train') {
+    hint = veh.speed < 0.5 ? (isTouch ? 'In/Uit: uitstappen' : 'F: uitstappen') : '';
   }
   $('hint').textContent = hint;
   $('hint').classList.toggle('show', !!hint);
@@ -376,7 +433,14 @@ function drawMinimap() {
   mctx.scale(s, s);
   mctx.drawImage(ovImg, -px, -pz);
   const dot = (x, z, color, r) => { mctx.fillStyle = color; mctx.beginPath(); mctx.arc(x * scale - px, z * scale - pz, r / s, 0, 7); mctx.fill(); };
+  for (const c of game?.crossDots(veh.pos.x, veh.pos.z, 350) || []) dot(c.x, c.z, '#ffb000', 5);
   if (game?.mission) dot(game.mission.x, game.mission.z, '#ffd400', 9);
+  for (const c of favCafes) {
+    if (Math.hypot(c.x - veh.pos.x, c.z - veh.pos.z) > viewM * 0.7) continue;
+    mctx.save(); mctx.translate(c.x * scale - px, c.z * scale - pz); mctx.rotate(-(veh.heading + Math.PI)); mctx.scale(1 / s, 1 / s);
+    mctx.font = '15px system-ui'; mctx.textAlign = 'center'; mctx.textBaseline = 'middle'; mctx.fillText('🍺', 0, 0);
+    mctx.restore();
+  }
   for (const c of game?.police || []) dot(c.pos.x, c.pos.z, Math.floor(performance.now() / 250) % 2 ? '#3060ff' : '#ff3030', 6);
   mctx.restore();
   if (game?.mission) {
@@ -424,6 +488,11 @@ function drawMap() {
     mapCtx.lineWidth = 3 * devicePixelRatio; mapCtx.strokeStyle = 'rgba(0,0,0,.75)'; mapCtx.fillStyle = town ? '#fff' : '#ffe680';
     mapCtx.strokeText(p.n, p.x * k, p.z * k); mapCtx.fillText(p.n, p.x * k, p.z * k);
   }
+  for (const c of favCafes) {
+    mapCtx.font = `700 ${12 * devicePixelRatio}px Barlow, system-ui`;
+    mapCtx.lineWidth = 3 * devicePixelRatio; mapCtx.strokeStyle = 'rgba(0,0,0,.8)'; mapCtx.fillStyle = '#ffd400';
+    mapCtx.strokeText('🍺 ' + c.n, c.x * k, c.z * k); mapCtx.fillText('🍺 ' + c.n, c.x * k, c.z * k);
+  }
   mapCtx.save();
   mapCtx.translate(veh.pos.x * k, veh.pos.z * k);
   mapCtx.rotate(-veh.heading + Math.PI);
@@ -442,16 +511,19 @@ mapC.addEventListener('click', (e) => {
 // ------------------------------------------------------------------ modes, teleports
 function syncModeUI() {
   document.querySelectorAll('#modes button').forEach(b => b.classList.toggle('on', b.dataset.m === mode));
-  $('bAction').textContent = { car: 'Rem', plane: 'Rem', boat: 'Stop', bird: 'Flap', foot: 'Spring' }[mode];
-  $('bBoost').textContent = { car: 'Turbo', plane: 'Gas', boat: 'Turbo', bird: 'Snel', foot: 'Rennen' }[mode];
-  $('bEnter').textContent = mode === 'car' ? 'Uit' : 'In';
-  $('bEnter').style.display = mode === 'car' || mode === 'foot' ? '' : 'none';
+  $('bAction').textContent = { car: 'Rem', plane: 'Rem', boat: 'Stop', bird: 'Flap', foot: 'Spring', bike: 'Rem', train: '–' }[mode];
+  $('bBoost').textContent = { car: 'Turbo', plane: 'Gas', boat: 'Turbo', bird: 'Snel', foot: 'Rennen', bike: 'E-bike', train: '–' }[mode];
+  $('bHorn').textContent = mode === 'bike' ? 'Bel' : 'Toeter';
+  $('bEnter').textContent = mode === 'car' || mode === 'bike' || mode === 'train' ? 'Uit' : 'In';
+  $('bEnter').style.display = mode === 'car' || mode === 'foot' || mode === 'bike' || mode === 'train' ? '' : 'none';
 }
 function setMode(m, x = veh?.pos.x, z = veh?.pos.z) {
+  if (mode === 'train') { game.ride = null; trainRide.tr = null; veh = null; mode = 'foot'; }
   const heading = veh ? veh.heading : 0;
   if (veh) scene.remove(veh.mesh);
   if (veh === vehicles.car) parked = false;
   if (m === 'car') parked = false;
+  if (veh === vehicles.bike || m === 'bike') { bikeParked = false; scene.remove(vehicles.bike.mesh); vehicles.bike.rider.visible = true; }
   mode = m;
   veh = vehicles[m];
   scene.add(veh.mesh);
@@ -459,12 +531,55 @@ function setMode(m, x = veh?.pos.x, z = veh?.pos.z) {
   syncModeUI();
   cam.init = false;
   sound.whoosh();
-  toast({ car: 'Auto: rijden', plane: 'Vliegtuig: omhoog = stijgen', boat: 'Boot: vaar over de Waal', bird: 'Vogel: flap om te stijgen', foot: 'Lopen: F om in een auto te stappen' }[m]);
+  toast({ bike: 'Fiets: Shift is de e-bike, T de bel', car: 'Auto: rijden', plane: 'Vliegtuig: omhoog = stijgen', boat: 'Boot: vaar over de Waal', bird: 'Vogel: flap om te stijgen', foot: 'Lopen: F om in een auto te stappen' }[m]);
 }
 
 // get out of the car, or into your own or someone else's
 function toggleEnter() {
-  const car = vehicles.car, foot = vehicles.foot;
+  const car = vehicles.car, foot = vehicles.foot, bike = vehicles.bike;
+  if (mode === 'bike') {
+    if (Math.abs(bike.speed) > 3) { toast('Eerst afremmen'); return; }
+    bike.speed = 0; bike.rider.visible = false; bike.lean.rotation.z = 0.12;   // on its stand
+    const x = bike.pos.x + Math.cos(bike.heading) * 1.2, z = bike.pos.z - Math.sin(bike.heading) * 1.2;
+    mode = 'foot'; veh = foot; scene.add(foot.mesh); foot.place(x, z, bike.heading);
+    bikeParked = true; syncModeUI();
+    return;
+  }
+  if (mode === 'train') {
+    if (trainRide.tr && trainRide.tr.speed > 0.5) { toast('Wacht tot de trein stopt'); return; }
+    leaveTrain();
+    return;
+  }
+  if (mode === 'foot') {
+    const fx = foot.pos.x, fz = foot.pos.z;
+    const trn = game.trainNear(fx, fz, 6);
+    if (trn) { boardTrain(trn); return; }
+    const carNear = (parked && Math.hypot(car.pos.x - fx, car.pos.z - fz) < 5) || game.nearestTraffic(fx, fz, 6);
+    let how = null;
+    if (!carNear) {
+      if (bikeParked && Math.hypot(bike.pos.x - fx, bike.pos.z - fz) < 3) how = 'own';
+      else if (game.nearestCyclist(fx, fz, 4)) how = 'steal';
+      else if (game.bikeRackNear(fx, fz, 6)) how = 'rack';
+    }
+    if (how) {
+      if (how === 'steal') {
+        const c = game.nearestCyclist(fx, fz, 4);
+        bike.place(c.pos.x, c.pos.z, c.heading);
+        game.takeBike(c);
+        toast(['Fiets gejat! Typisch Nijmegen', 'Hé! DAT IS MIJN FIETS!', 'Gestolen fiets. Hij rijdt prima'][Math.floor(Math.random() * 3)]);
+        sound.scream?.();
+      } else if (how === 'rack') {
+        bike.place(fx, fz, foot.heading);
+        toast(['Uit het rek: niet eens op slot', 'Een fiets uit het rek. Wiens is deze?', 'Leenfiets. Echt waar.'][Math.floor(Math.random() * 3)]);
+      } else bike.place(bike.pos.x, bike.pos.z, bike.heading);
+      scene.remove(foot.mesh);
+      bike.rider.visible = true; bike.lean.rotation.z = 0;
+      if (!bike.mesh.parent) scene.add(bike.mesh);
+      bikeParked = false; mode = 'bike'; veh = bike; syncModeUI(); sound.bell();
+      cam.init = false;
+      return;
+    }
+  }
   if (mode === 'car') {
     if (Math.abs(car.speed) > 4) { toast('Eerst afremmen'); return; }
     car.speed = 0;
@@ -509,6 +624,7 @@ function teleport(x, z, forceMode) {
 }
 
 function respawn() {
+  if (mode === 'train') return;
   const alt = veh.pos.y - terrain.heightAt(veh.pos.x, veh.pos.z);
   if (mode === 'plane') veh.place(veh.pos.x, veh.pos.z, veh.heading, Math.max(alt, 250));
   else if (mode === 'bird') veh.place(veh.pos.x, veh.pos.z, veh.heading, Math.max(alt, 40));
@@ -554,6 +670,7 @@ function setSkin(s) {
   vehicles.car.mesh.userData.nec.visible = nec;
   vehicles.car.mesh.userData.paint.color.set(nec ? 0xc8102e : 0xd2452f);
   vehicles.foot.setSkin(s);
+  vehicles.bike.setSkin(s);
   if (mode === 'foot') veh = vehicles.foot;
   $('skinBtn').textContent = 'Skin: ' + (nec ? 'rood-groen' : 'standaard');
   saveSettings();
@@ -562,12 +679,22 @@ function openJobs() {
   const fmt = (t) => t === undefined ? 'nog geen' : `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
   $('bestRace').textContent = 'Beste tijd: ' + fmt(game.best('race'));
   $('bestFries').textContent = 'Beste tijd: ' + fmt(game.best('fries'));
+  $('bestBike').textContent = 'Beste tijd: ' + fmt(game.best('bikerace'));
+  $('bestKroeg').textContent = 'Beste tijd: ' + fmt(game.best('kroeg'));
+  $('bestKlassiek').textContent = 'Beste tijd: ' + fmt(game.best('klassiek'));
   $('jStop').style.display = game.mission ? '' : 'none';
   openPanel('jobs');
 }
 // used by the jobs to put you at their start
 function startCar(x, z, toward) {
   setMode('car', x, z);
+  if (toward) veh.heading = Math.atan2(toward[0] - veh.pos.x, toward[1] - veh.pos.z);
+  veh.speed = 0; cam.init = false;
+}
+function startBike(x, z, toward, exact) {
+  const r = exact ? null : world.roadNear(x, z, 60, [4]);
+  if (r) { x = r.x; z = r.z; }
+  setMode('bike', x, z);
   if (toward) veh.heading = Math.atan2(toward[0] - veh.pos.x, toward[1] - veh.pos.z);
   veh.speed = 0; cam.init = false;
 }
@@ -580,7 +707,7 @@ function toggleSound() {
   toast(sound.on ? 'Geluid aan' : 'Geluid uit');
 }
 function resetAll() {
-  game.reset(); game.money = 0; game.saveMoney();
+  game.reset(); game.money = 0; game.saveMoney(); game.resetCrosses();
   try { localStorage.removeItem(SKEY); } catch {}
   world.quality = isTouch ? 0.8 : 1;
   if (!sound.on) toggleSound();
@@ -623,11 +750,11 @@ function buildMenus() {
     toast('Nu speelt: ' + f.name.replace(/\.[^.]+$/, ''));
   };
   $('jobBtn').onclick = openJobs;
-  for (const [id, type] of [['jCourier', 'courier'], ['jRace', 'race'], ['jFries', 'fries']]) $(id).onclick = () => { closePanels(); game.startMission(veh, type); };
+  for (const [id, type] of [['jCourier', 'courier'], ['jKroeg', 'kroeg'], ['jKlassiek', 'klassiek'], ['jRace', 'race'], ['jBike', 'bikerace'], ['jFries', 'fries']]) $(id).onclick = () => { closePanels(); game.startMission(veh, type); };
   $('jStop').onclick = () => { closePanels(); if (game.mission) game.failMission('Klus gestopt'); };
   $('bEnter').addEventListener('pointerdown', toggleEnter);
   $('soundBtn').onclick = toggleSound;
-  $('bHorn').addEventListener('pointerdown', () => { sound.horn(); game.honk(veh); });
+  $('bHorn').addEventListener('pointerdown', () => { if (mode === 'bike') sound.bell(); else sound.horn(); game.honk(veh); });
   addEventListener('pointerdown', () => sound.start(), { once: true });
   $('resetBtn').onclick = respawn;
   $('rVeh').onclick = () => { closePanels(); respawn(); };
@@ -668,14 +795,17 @@ async function boot(saved) {
     world = new World(scene, terrain, meta, BASE);
     await world.init(img, renderer);
     world.setShops(shops);
+    favCafes = shops.filter(s => FAV_CAFES.has(s[7])).map(s => ({ x: s[0] + s[2] * 4, z: s[1] + s[3] * 4, n: s[7] }));
     world.setProps(await fetch(BASE + 'props.json').then(r => r.ok ? r.json() : []).catch(() => []));
     world.sharp = new Set(await fetch(BASE + 'hires.json').then(r => r.ok ? r.json() : []).catch(() => []));
     buildAreaIndex();
     vehicles.car = new Car(world); vehicles.plane = new Plane(world); vehicles.boat = new Boat(world); vehicles.bird = new Bird(world);
     vehicles.foot = new Walker(world);
+    vehicles.bike = new Bicycle(world);
+    vehicles.bike.onCrash = () => sound.crash(0.35);
     effects = new Effects(scene);
     vehicles.plane.onExplode = (p, s) => effects.explode(p, s);
-    game = new Game(scene, world, sound, { toast, touch: isTouch, areaAt, areas: () => meta.areas, startCar, startBird });
+    game = new Game(scene, world, sound, { toast, touch: isTouch, areaAt, areas: () => meta.areas, startCar, startBird, startBike, places: () => meta.places, stations: () => (meta.pois || []).filter(p => p.t === 'treinstation') });
     const settings = loadSettings();
     world.quality = settings.quality || (isTouch ? 0.8 : 1);
     $('quality').value = String(world.quality);
@@ -696,7 +826,7 @@ async function boot(saved) {
       if (ready === near.length || performance.now() - t0 > 12000) break;
       await new Promise(r => setTimeout(r, 30));
     }
-    mode = saved.mode || 'car';
+    mode = saved.mode && saved.mode !== 'train' ? saved.mode : 'car';
     veh = vehicles[mode];
     scene.add(veh.mesh);
     placeVehicle(sx, sz, saved.h ?? Math.PI);
@@ -726,7 +856,7 @@ async function boot(saved) {
     }
     $('start').onclick = () => { sound.start(); if (weather === 'regen') setTimeout(() => sound.rain?.(1), 300); $('loader').classList.add('gone'); toast(isTouch ? 'Stuur met de joystick links' : 'WASD of pijltjes om te rijden · H voor hulp'); };
     window.claude?.hot?.snapshot?.(() => ({ mode, x: veh.pos.x, z: veh.pos.z, h: veh.heading, time: timeName }));
-    window.nijmegen = { teleport, setMode, get veh() { return veh; }, cam, get game() { return game; }, get world() { return world; }, scene, camera, THREE, renderer };
+    window.nijmegen = { teleport, setMode, applyTime, get veh() { return veh; }, cam, get game() { return game; }, get world() { return world; }, scene, camera, THREE, renderer };
     requestAnimationFrame(loop);
   } catch (e) {
     console.error(e);

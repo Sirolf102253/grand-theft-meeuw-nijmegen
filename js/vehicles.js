@@ -1,6 +1,6 @@
 // Vehicles: low-poly models and arcade physics for car, plane, boat and bird.
 import * as THREE from 'three';
-import { pushOut, pointInBuilding, SIZE } from './world.js';
+import { pushOut, pointInBuilding, passable, SIZE } from './world.js';
 
 const lam = (color, extra = {}) => new THREE.MeshLambertMaterial({ color, ...extra });
 const box = (w, h, d, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); return m; };
@@ -136,7 +136,7 @@ class Vehicle {
   collideBuildings(rad, yFeet) {
     let hit = 0;
     for (const b of this.world.buildingsNear(this.pos.x, this.pos.z, tmp)) {
-      if (b.top < yFeet + 0.6 || b.ground > yFeet + 4) continue;
+      if (b.top < yFeet + 0.6 || b.ground > yFeet + 4 || passable(b, this.pos.x, this.pos.z)) continue;
       const po = pushOut(b, this.pos.x, this.pos.z, rad);
       if (!po) continue;
       this.pos.x += po.nx * po.push;
@@ -185,8 +185,10 @@ export class Car extends Vehicle {
       const steerGain = clamp(Math.abs(this.speed) / 5, 0, 1) * 1.7 / (1 + Math.abs(this.speed) / 22);
       this.heading -= inp.x * steerGain * Math.sign(this.speed || 1) * dt;
     }
+    const ox = this.pos.x, oz = this.pos.z;
     this.pos.x += Math.sin(this.heading) * this.speed * dt;
     this.pos.z += Math.cos(this.heading) * this.speed * dt;
+    if (grounded && W.holdDeck(ox, oz, this.pos)) this.speed *= 1 - dt * 1.2;
     const hit = this.collideBuildings(1.9, this.pos.y);
     if (hit > 0.25) { this.speed *= Math.max(0, 1 - hit * 1.1); if (hit > 0.6 && Math.abs(this.speed) > 3) this.message = 'Boem! Tegen een gebouw'; }
     this.keepInWorld();

@@ -196,21 +196,32 @@ function parseTile(buf, i, j) {
       fixDeck(xs, ys, zs);
       for (let q = 0; q < n; q++) pts[q * 3 + 1] = ys[q];
       for (const q of [0, n - 1]) { const e = bridgeEndAt(pts[q * 3], pts[q * 3 + 2], 4); if (e) pts[q * 3 + 1] = e[1]; }
+      // a bridge deck never sags below the straight line between its ends: narrow decks over
+      // water otherwise pick up the river surface from the elevation model
+      if (n > 2) {
+        let tot = 0; const cum = [0];
+        for (let q = 1; q < n; q++) cum.push(tot += Math.hypot(pts[q * 3] - pts[q * 3 - 3], pts[q * 3 + 2] - pts[q * 3 - 1]));
+        const h0 = pts[1], h1 = pts[(n - 1) * 3 + 1];
+        for (let q = 1; q < n - 1; q++) pts[q * 3 + 1] = Math.max(pts[q * 3 + 1], h0 + (h1 - h0) * cum[q] / (tot || 1));
+      }
     } else if (kind !== 7) {
       // a road that starts or ends at a bridge climbs to the deck over its last 30 m
+      // cycle and foot paths often leave a bridge in short pieces: look a bit further and ramp longer
+      const slow = kind === 4 || kind === 5, R = slow ? 14 : 4, RAMP = slow ? 45 : 30;
       for (const [q0, step] of [[0, 1], [n - 1, -1]]) {
-        const e = bridgeEndAt(pts[q0 * 3], pts[q0 * 3 + 2], 4);
+        const e = bridgeEndAt(pts[q0 * 3], pts[q0 * 3 + 2], R);
         if (!e) continue;
-        let acc = 0;
+        let acc = Math.hypot(pts[q0 * 3] - e[0], pts[q0 * 3 + 2] - e[2]);
         for (let q = q0; q >= 0 && q < n; q += step) {
           if (q !== q0) acc += Math.hypot(pts[q * 3] - pts[(q - step) * 3], pts[q * 3 + 2] - pts[(q - step) * 3 + 2]);
-          if (acc > 30) break;
-          const t = acc / 30, w = 1 - t * t * (3 - 2 * t);
+          if (acc > RAMP) break;
+          const t = acc / RAMP, w = 1 - t * t * (3 - 2 * t);
           pts[q * 3 + 1] = pts[q * 3 + 1] + (e[1] - pts[q * 3 + 1]) * w;
         }
       }
     }
-    roads.push({ kind, width, bridge: flags & 1, name, pts });
+    // TOP10NL puts nearly every cycle path in the 2-4 m class; real ones are 2-3 m
+    roads.push({ kind, width: kind === 4 && width > 3 ? 2.6 : width, bridge: flags & 1, name, pts });
   }
 
   const water = [];
@@ -284,7 +295,7 @@ void main(){
   float kind = floor(vWall.z + 0.0005), topV = (vWall.z - kind) * 100.0, u = vWall.x, v = vWall.y;
   vec3 base = vColor;
   vec2 cell = vec2(0.0); vec2 f; float win = 0.0;
-  float frame = 0.0, door = 0.0, shop = 0.0, mull = 0.0;
+  float frame = 0.0, door = 0.0, shop = 0.0, mull = 0.0, stoneM = 0.0, fascia = 0.0;
   if (kind < 0.5) {            // brick house: framed windows, a front door on the ground floor
     vec2 c0 = vec2(u / 3.0, v / 2.9), aw = fwidth(c0) * 1.2;
     cell = floor(c0); f = fract(c0);
@@ -297,6 +308,9 @@ void main(){
       frame = max(frame * (1.0 - door), (step(0.26, fx) * step(fx, 0.74) * step(v, 2.4)) - door);
       win *= 1.0 - step(0.2, fx) * step(fx, 0.8);
     }
+    // a stone sill under each window and a row of upright bricks over it
+    stoneM = aaBox(f, vec4(0.17, 0.83, 0.25, 0.3), aw) * (1.0 - door);
+    base = mix(base, base * 0.78, aaBox(f, vec4(0.2, 0.8, 0.88, 0.95), aw) * (1.0 - door));
     base *= 0.93 + 0.07 * step(0.5, fract(v * 4.0));
   } else if (kind < 1.5) {     // apartments / offices: floor bands, shop fronts on the ground floor
     vec2 c1 = vec2(u / 2.6, v / 3.1), aw = fwidth(c1) * 1.2;
@@ -306,8 +320,64 @@ void main(){
     base *= 0.9 + 0.1 * step(0.12, f.y);
     if (v < 3.4 && hash(vec2(floor(u / 7.0), sd)) > 0.35) {
       shop = step(0.06, fract(u / 7.0)) * step(fract(u / 7.0), 0.94) * step(0.25, v) * step(v, 3.0);
+      fascia = step(0.04, fract(u / 7.0)) * step(fract(u / 7.0), 0.96) * step(3.0, v) * step(v, 3.35);
       win = shop;
       cell = vec2(floor(u / 7.0), 0.0);
+    }
+  } else if (kind > 4.5 && kind < 5.5) {   // Museum Het Valkhof: bands of pale blue glass over a dark glazed ground floor
+    float band = fract(v / 1.25), aw2 = fwidth(v / 1.25) * 1.5;
+    vec3 pale = mix(vec3(0.78, 0.86, 0.9), skyCol * 1.1, 0.35) * (0.75 + 0.35 * diff) * (0.97 + 0.03 * hash(vec2(floor(u / 3.0), floor(v / 1.25)))) - 0.06 * (1.0 - smoothstep(0.0, fwidth(u / 3.0) * 1.5, min(fract(u / 3.0), 1.0 - fract(u / 3.0))));
+    vec3 c5 = mix(pale, pale * 0.82, smoothstep(0.0, aw2, 0.04 - min(band, 1.0 - band)));
+    c5 = mix(c5, vec3(0.2, 0.42, 0.62) * (0.7 + 0.4 * diff), step(5.4, v) * step(v, 5.85));
+    c5 = mix(c5, vec3(0.62, 0.72, 0.74) * (0.6 + 0.4 * diff), step(9.6, v) * step(v, 9.95));
+    if (v < 3.3) {
+      float m = step(0.04, fract(u / 1.8)) ;
+      c5 = mix(vec3(0.15, 0.16, 0.17), mix(vec3(0.12, 0.26, 0.27), skyCol * 0.5, 0.35) + vec3(1.0, 0.8, 0.5) * night * 0.6, m * step(0.15, v) * step(v, 3.05));
+    }
+    gl_FragColor = vec4(c5, 1.0);
+    #include <colorspace_fragment>
+    #include <fog_fragment>
+    return;
+  } else if (kind > 5.5) {     // Stedelijk Gymnasium: 1950s, light brick between stone piers, a grid of tall windows, grey panels with reliefs
+    float bay = 3.5, fh = 3.7;
+    vec2 c6 = vec2(u / bay, v / fh), aw = fwidth(c6) * 1.2;
+    cell = floor(c6); f = fract(c6);
+    float pier = 1.0 - aaBox(f, vec4(0.09, 0.91, -1.0, 2.0), aw);
+    win = aaBox(f, vec4(0.13, 0.87, 0.34, 0.95), aw);
+    float panel = aaBox(f, vec4(0.13, 0.87, 0.04, 0.32), aw);
+    mull = win * clamp(step(abs(f.x - 0.5), 0.012) + step(abs(f.y - 0.62), 0.014), 0.0, 1.0) * clamp(1.0 - aw.x * 25.0, 0.0, 1.0);
+    base = mix(base, vec3(0.88, 0.85, 0.77), pier * 0.8);
+    vec3 pc = vec3(0.56, 0.57, 0.56);
+    float relief = step(0.5, cell.y) * step(cell.y, 1.5) * aaBox(f, vec4(0.38, 0.62, 0.08, 0.29), aw) * step(0.3, hash(vec2(cell.x, 9.0)));
+    pc = mix(pc, vec3(0.22, 0.23, 0.24), relief * (0.6 + 0.4 * step(0.5, fract((f.x + f.y) * 9.0))));
+    base = mix(base, pc, panel * (1.0 - pier));
+    win *= 1.0 - pier;
+    stoneM = step(topV - 0.7, v) * step(0.5, topV);
+  } else if (kind > 3.5) {     // old town house: tall windows with sills and lintels over a shop or a door
+    float bay = 2.3 + 0.8 * hash(vec2(sd, 21.0)), fh = 3.1 + 0.5 * hash(vec2(sd, 22.0));
+    float g0 = 3.6;                                              // a taller ground floor
+    float vv = v < g0 ? v / g0 * fh : v - g0 + fh;
+    vec2 c4 = vec2(u / bay, vv / fh), aw = fwidth(c4) * 1.2;
+    cell = floor(c4); f = fract(c4);
+    float ww = 0.17 + 0.06 * hash(vec2(sd, 23.0));
+    win = aaBox(f, vec4(0.5 - ww, 0.5 + ww, 0.2, 0.84), aw);
+    frame = aaBox(f, vec4(0.47 - ww, 0.53 + ww, 0.18, 0.87), aw) - win;
+    mull = win * clamp(step(abs(f.x - 0.5), 0.015) + step(abs(f.y - 0.66), 0.02), 0.0, 1.0) * clamp(1.0 - aw.x * 25.0, 0.0, 1.0);
+    stoneM = aaBox(f, vec4(0.44 - ww, 0.56 + ww, 0.14, 0.18), aw) + aaBox(f, vec4(0.46 - ww, 0.54 + ww, 0.87, 0.94), aw) * step(0.4, hash(vec2(sd, 24.0)));
+    // a string course between the floors
+    stoneM = max(stoneM, (1.0 - smoothstep(0.0, aw.y * 1.5 + 0.012, f.y)) * step(0.5, cell.y) * step(0.5, hash(vec2(sd, 25.0))));
+    if (cell.y < 0.5) {
+      stoneM = 0.0;
+      if (hash(vec2(sd, 26.0)) < 0.7) {
+        // shop window under the house
+        shop = step(0.05, fract(u / 6.5)) * step(fract(u / 6.5), 0.95) * step(0.45, v) * step(v, g0 - 0.6);
+        fascia = step(0.03, fract(u / 6.5)) * step(fract(u / 6.5), 0.97) * step(g0 - 0.6, v) * step(v, g0 - 0.12);
+        win = shop; frame = 0.0; mull = 0.0;
+        cell = vec2(floor(u / 6.5), 0.0);
+      } else if (hash(vec2(cell.x, sd)) < 0.3) {
+        door = step(0.3, f.x) * step(f.x, 0.7) * step(v, 2.6);
+        win *= 1.0 - door; frame *= 1.0 - door;
+      }
     }
   } else if (kind < 2.5) {     // industrial: panels and a band of windows
     base *= 0.88 + 0.12 * step(0.5, fract(u / 1.1));
@@ -322,7 +392,7 @@ void main(){
     return;
   }
   // brick bond, visible up close and fading out with distance
-  if (kind < 0.5 || kind > 3.5 || (kind < 1.5 && hash(vec2(sd, 3.0)) < 0.35)) {
+  if (kind < 0.5 || (kind > 3.5 && kind < 4.5 && dot(vColor, vec3(0.3, 0.59, 0.11)) < 0.6) || (kind > 5.5) || (kind < 1.5 && hash(vec2(sd, 3.0)) < 0.35)) {
     vec2 bb = vec2(u / 0.22 + 0.5 * mod(floor(v / 0.075), 2.0), v / 0.075);
     vec2 fb = fract(bb), wb = fwidth(bb);
     float fade = clamp(1.0 - max(wb.x, wb.y) * 1.6, 0.0, 1.0);
@@ -330,8 +400,9 @@ void main(){
     base *= 1.0 + (hash(floor(bb)) - 0.5) * 0.16 * fade;
     base = mix(base, vec3(0.72, 0.7, 0.66), mortar * 0.5 * fade);
   }
+  base = mix(base, vec3(0.86, 0.84, 0.79), clamp(stoneM, 0.0, 1.0) * (1.0 - win));
   // dark plinth at the foot of the wall, a light cornice or eave board at the top
-  if (kind < 1.5 || kind > 3.5) {
+  if (kind < 1.5 || (kind > 3.5 && kind < 4.5)) {
     base = mix(base, base * 0.55, step(v, 0.45));
     if (topV > 1.5) { float cor = step(topV - (kind < 0.5 ? 0.22 : 0.5), v); base = mix(base, vec3(0.88, 0.86, 0.81), cor); win *= 1.0 - cor; frame *= 1.0 - cor; }
   }
@@ -346,8 +417,22 @@ void main(){
   glass = mix(glass, vec3(0.6, 0.54, 0.44) * (amb + sunCol * 0.25), cur * 0.55);
   float on = step(shop > 0.5 ? 0.15 : 0.5, hash(cell + sd)) * night;
   vec3 warm = vec3(1.0, 0.78, 0.45) * (0.8 + 0.8 * hash(cell + sd + 7.3));
+  if (shop > 0.5) {
+    // a shop interior behind the glass: shelves of goods against a light back wall, dark mullions
+    float row = floor((v - 0.5) / 0.46), fy = fract((v - 0.5) / 0.46), cx = floor(u / 0.24);
+    float hh = hash(vec2(cx, row + sd));
+    vec3 goods = vec3(hash(vec2(cx, row + sd + 1.0)), hash(vec2(cx + 7.0, row + sd)), hash(vec2(cx, row + sd + 3.0))) * 0.55 + 0.25;
+    float item = step(0.14, fy) * step(fy, 0.3 + 0.55 * hh) * step(0.1, fract(u / 0.24)) * step(0.0, row) * step(row, 3.0) * step(0.25, hash(vec2(floor(u / 1.2), sd + row)));
+    vec3 interior = mix(vec3(0.62, 0.59, 0.55) * (0.75 + 0.25 * smoothstep(0.5, 2.6, v)), goods * 0.85, item);
+    interior = mix(interior, vec3(0.45, 0.42, 0.38), step(fy, 0.08) * step(0.0, row) * step(row, 3.5));
+    vec3 refl = skyCol * (0.5 + 0.3 * smoothstep(0.4, 3.0, v)) + 0.2 * smoothstep(0.4, 0.5, fract(u * 0.4 + v * 0.3 + sd)) * smoothstep(0.6, 0.5, fract(u * 0.4 + v * 0.3 + sd));
+    glass = mix(interior * interior * (0.5 + 0.4 * (amb.r + amb.g + amb.b) / 3.0), refl * refl, 0.26);
+    warm = interior * interior * 1.6;
+    mull = shop * (1.0 - step(0.025, min(fract(u / 1.9), 1.0 - fract(u / 1.9)))) ;
+  }
   vec3 col = mix(lit, mix(glass, warm, on), win);
-  col = mix(col, vec3(0.9, 0.88, 0.84) * (amb + sunCol * diff), clamp(frame + mull, 0.0, 1.0));
+  col = mix(col, (shop > 0.5 ? vec3(0.14, 0.14, 0.15) : vec3(0.9, 0.88, 0.84)) * (amb + sunCol * diff), clamp(frame + mull, 0.0, 1.0));
+  col = mix(col, mix(vec3(0.12, 0.13, 0.14), vColor * 0.5, step(0.5, hash(vec2(sd, 31.0)))) * (amb + sunCol * diff) * 1.3, fascia);
   vec3 doorCol = vec3[4](vec3(0.12, 0.2, 0.14), vec3(0.08, 0.1, 0.18), vec3(0.3, 0.06, 0.05), vec3(0.06, 0.06, 0.06))[int(hash(vec2(cell.x, sd + 2.0)) * 3.99)];
   col = mix(col, doorCol * (amb + sunCol * diff) * 1.6, door);
   col = mix(col, vec3(0.16, 0.17, 0.19) * (amb + sunCol * diff) * 1.5, rail * (0.5 + 0.5 * step(0.5, fract(u * 6.0))));
@@ -366,6 +451,141 @@ export function makeWallMaterial() {
     }]),
   });
 }
+
+
+// ------------------------------------------------------------------ shop fronts
+// One quad per shop: frame and plinth, a glass door, display windows with an interior that fits
+// the kind of shop (mannequins, shelves, café tables), reflections, and light at night.
+const shopVert = /* glsl */`
+attribute vec4 aShop; attribute float aKind;
+varying vec3 vColor; varying vec4 vShop; varying float vKind; varying vec3 vN;
+#include <fog_pars_vertex>
+void main(){
+  vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+  gl_Position = projectionMatrix * mvPosition;
+  vColor = color; vShop = aShop; vKind = aKind; vN = normal;
+  #include <fog_vertex>
+}`;
+const shopFrag = /* glsl */`
+uniform vec3 sunDir; uniform vec3 sunCol; uniform vec3 skyCol; uniform vec3 gndCol; uniform float night;
+varying vec3 vColor; varying vec4 vShop; varying float vKind; varying vec3 vN;
+#include <fog_pars_fragment>
+float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float box(vec2 p, vec4 r, vec2 w){
+  return smoothstep(r.x - w.x, r.x + w.x, p.x) * (1.0 - smoothstep(r.y - w.x, r.y + w.x, p.x)) *
+         smoothstep(r.z - w.y, r.z + w.y, p.y) * (1.0 - smoothstep(r.w - w.y, r.w + w.y, p.y));
+}
+void main(){
+  vec3 n = normalize(vN);
+  float diff = max(dot(n, sunDir), 0.0);
+  vec3 amb = mix(gndCol, skyCol, n.y * 0.5 + 0.5);
+  vec3 light = amb + sunCol * diff;
+  float u = vShop.x, v = vShop.y, W = vShop.z, sd = floor(vShop.w * 8.0 + 0.5) / 8.0;
+  float kind = floor(vKind + 0.5);
+  vec2 p = vec2(u, v), aw = fwidth(p) * 0.75 + 0.002;
+  const float H = 2.75, FR = 0.16, PL = 0.4, TR0 = 2.22, TR1 = 2.32;
+  // door: left, right or in the middle
+  float dw = 1.0, ds = hash(vec2(sd, 1.0));
+  float d0 = ds < 0.4 ? FR + 0.05 : (ds < 0.75 ? W - FR - 0.05 - dw : (W - dw) * 0.5);
+  float d1 = d0 + dw;
+  float inDoor = box(p, vec4(d0, d1, 0.0, TR0), aw);
+  // window panes between the door and the pilasters, split by mullions about every 1.9 m
+  float wl = u < d0 ? FR : d1 + 0.08, wr = u < d0 ? d0 - 0.08 : W - FR;
+  float panes = max(1.0, floor((wr - wl) / 1.9 + 0.5)), pw = (wr - wl) / panes;
+  float pu = (u - wl) / pw, mul = 1.0 - smoothstep(0.03 / pw, 0.03 / pw + aw.x / pw, min(fract(pu), 1.0 - fract(pu)));
+  float inWin = box(p, vec4(wl, wr, PL, TR0), aw) * (1.0 - inDoor) * (1.0 - mul * step(0.0, pu) * step(pu, panes));
+  float fx = fract((u - FR) / 0.9);
+  float fan = box(p, vec4(FR, W - FR, TR1, H - 0.08), aw) * smoothstep(0.03, 0.03 + aw.x, min(fx, 1.0 - fx) * 0.9);
+  // the door: dark frame around a glass leaf with a long handle
+  float doorGlass = box(p, vec4(d0 + 0.09, d1 - 0.09, 0.12, TR0 - 0.08), aw);
+  float handle = box(p, vec4(ds < 0.4 ? d1 - 0.2 : d0 + 0.14, ds < 0.4 ? d1 - 0.14 : d0 + 0.2, 0.8, 1.4), aw);
+  // ---- what is inside
+  vec3 wall = mix(vec3(0.6, 0.57, 0.52), vec3(0.72, 0.7, 0.66), hash(vec2(sd, 3.0)));
+  vec3 inside = wall * (0.75 + 0.25 * smoothstep(PL, TR0, v));
+  inside = mix(inside, vec3(0.42, 0.36, 0.3), smoothstep(0.62, 0.55, v));                 // floor
+  if (kind == 1.0) {
+    // clothes: mannequins, a rail of garments behind
+    float c = floor(u / 0.95), cx = (c + 0.5) * 0.95 + (hash(vec2(c, sd)) - 0.5) * 0.2, x = u - cx;
+    vec3 cloth = vec3(hash(vec2(c, sd + 4.0)), hash(vec2(c, sd + 5.0)), hash(vec2(c, sd + 6.0)));
+    cloth = mix(vec3(0.15), cloth, 0.75);
+    float rail = box(vec2(fract(u / 0.32), v), vec4(0.1, 0.9, 1.15, 1.75), vec2(0.02, aw.y));
+    vec3 rc = vec3(hash(vec2(floor(u / 0.32), sd + 9.0)), hash(vec2(floor(u / 0.32), sd + 2.0)), 0.5) * 0.7;
+    inside = mix(inside, rc, rail * 0.8);
+    float show = step(0.25, hash(vec2(c, sd + 8.0)));
+    float head = 1.0 - smoothstep(0.1, 0.1 + aw.x * 2.0, length(vec2(x, (v - 1.78) * 0.85)));
+    float torso = box(vec2(x, v), vec4(-0.19, 0.19, 1.02, 1.64), aw);
+    float legs = box(vec2(abs(x), v), vec4(0.03, 0.13, 0.6, 1.04), aw);
+    inside = mix(inside, vec3(0.92, 0.9, 0.86), head * show);
+    inside = mix(inside, cloth, torso * show);
+    inside = mix(inside, cloth * 0.45, legs * show);
+  } else if (kind == 2.0 || kind == 0.0) {
+    // shelves full of goods: fresh colours for food, more muted for other shops
+    float sh = floor((v - 0.6) / 0.42), fy = fract((v - 0.6) / 0.42);
+    float cellX = floor(u / (kind == 2.0 ? 0.16 : 0.24));
+    float h = hash(vec2(cellX, sh + sd * 7.0));
+    vec3 goods = kind == 2.0 ? mix(vec3(0.85, 0.55, 0.2), vec3(0.55, 0.75, 0.25), h) : vec3(hash(vec2(cellX, sh + 2.0)), hash(vec2(cellX + 3.0, sh)), hash(vec2(cellX, sh + 5.0))) * 0.6 + 0.25;
+    if (kind == 2.0 && h > 0.7) goods = vec3(0.8, 0.2, 0.15);
+    float item = step(0.12, fy) * step(fy, 0.25 + 0.55 * h) * step(0.08, fract(u / (kind == 2.0 ? 0.16 : 0.24))) * step(0.0, sh) * step(sh, 3.0);
+    float plank = step(fy, 0.1) * step(0.0, sh) * step(sh, 3.5);
+    inside = mix(inside, goods, item);
+    inside = mix(inside, vec3(0.5, 0.45, 0.4), plank);
+  } else if (kind == 3.0) {
+    // café or restaurant: warm and dim, tables with chairs, lamps over them
+    inside = vec3(0.32, 0.22, 0.14) * (0.8 + 0.4 * smoothstep(PL, TR0, v));
+    float c = floor(u / 1.35), x = u - (c + 0.5) * 1.35;
+    float table = box(vec2(x, v), vec4(-0.38, 0.38, 0.86, 0.92), aw) + box(vec2(x, v), vec4(-0.04, 0.04, 0.4, 0.88), aw);
+    float chair = box(vec2(abs(x), v), vec4(0.44, 0.6, 0.62, 0.66), aw) + box(vec2(abs(x), v), vec4(0.56, 0.6, 0.62, 1.05), aw);
+    float lamp = 1.0 - smoothstep(0.09, 0.14, length(vec2(x, (v - 1.95) * 1.4)));
+    float cord = box(vec2(x, v), vec4(-0.008, 0.008, 1.95, 2.3), aw);
+    inside = mix(inside, vec3(0.18, 0.11, 0.07), clamp(table + chair + cord, 0.0, 1.0));
+    inside += vec3(1.0, 0.8, 0.45) * lamp * 1.2;
+    inside += vec3(0.25, 0.15, 0.05) * (1.0 - smoothstep(0.0, 0.7, abs(v - 1.6)));
+  } else {
+    // services: a counter and big posters
+    float counter = box(p, vec4(0.0, 1e3, PL, 1.05), aw);
+    inside = mix(inside, mix(vec3(0.3), vColor * 1.5, 0.5), counter);
+    float c = floor(u / 1.7), x = u - (c + 0.5) * 1.7;
+    vec3 pc = mix(vColor * 1.8 + 0.1, vec3(0.95), step(0.5, hash(vec2(c, sd + 1.0))));
+    inside = mix(inside, pc, box(vec2(x, v), vec4(-0.4, 0.4, 1.2, 1.95), aw) * step(0.3, hash(vec2(c, sd))));
+  }
+  // a sale sticker on some windows
+  float sale = step(0.72, hash(vec2(floor((u - wl) / pw), sd + 11.0))) * box(vec2(fract((u - wl) / pw) * pw, v), vec4(0.15, 0.75, 1.55, 1.85), aw) * step(kind, 2.5);
+  // ---- glass: the interior, dimmer than the street by day, lit at night, with reflections
+  float bright = mix(0.62, 1.6, night);
+  vec3 glassCol = inside * inside * bright * (0.55 + 0.45 * (amb.r + amb.g + amb.b) / 3.0);   // squared: the colours were picked in sRGB
+  float streak = smoothstep(0.35, 0.5, fract((u * 0.45 + v * 0.3) + sd)) * smoothstep(0.65, 0.5, fract((u * 0.45 + v * 0.3) + sd));
+  vec3 refl = skyCol * (0.55 + 0.35 * smoothstep(PL, H, v)) + vec3(0.25) * streak;
+  glassCol = mix(glassCol, refl * refl, mix(0.3, 0.08, night));
+  glassCol = mix(glassCol, vec3(0.85, 0.1, 0.1) * mix(light, vec3(1.2), night), sale);
+  // ---- the frame, plinth and door
+  vec3 frameCol = mix(vColor, vec3(0.12, 0.12, 0.13), 0.45) * light * 1.3;
+  vec3 col = frameCol;
+  col = mix(col, vec3(0.3, 0.29, 0.28) * light, step(v, PL) * (1.0 - inDoor));            // stone plinth
+  col = mix(col, glassCol, inWin);
+  col = mix(col, glassCol * 0.85, fan * mix(0.6, 1.0, night));
+  col = mix(col, vec3(0.1, 0.1, 0.11) * light * 1.4, inDoor);
+  col = mix(col, glassCol * 0.9, inDoor * doorGlass);
+  col = mix(col, vec3(0.75, 0.75, 0.72) * light, inDoor * handle);
+  gl_FragColor = vec4(col, 1.0);
+  #include <colorspace_fragment>
+  #include <fog_fragment>
+}`;
+export function makeShopMaterial(wallMat) {
+  const u = wallMat.uniforms;
+  return new THREE.ShaderMaterial({
+    vertexShader: shopVert, fragmentShader: shopFrag, vertexColors: true, fog: true, side: THREE.DoubleSide,
+    polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2,
+    uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), sunDir: u.sunDir, sunCol: u.sunCol, skyCol: u.skyCol, gndCol: u.gndCol, night: u.night },
+  });
+}
+// the city's best-loved pubs get the full treatment
+export const FAV_CAFES = new Set(['Café Jos', 'Camelot', 'Blonde Pater', 'Samson']);
+const SHOP_KIND = {
+  clothes: 1, shoes: 1, boutique: 1, fashion: 1, bag: 1, fashion_accessories: 1, jewelry: 1, sports: 1,
+  bakery: 2, butcher: 2, greengrocer: 2, supermarket: 2, convenience: 2, deli: 2, cheese: 2, confectionery: 2, chocolate: 2, wine: 2, alcohol: 2, tobacco: 2, florist: 2, pastry: 2, seafood: 2, coffee: 2, tea: 2,
+  restaurant: 3, cafe: 3, bar: 3, pub: 3, fast_food: 3, ice_cream: 3, biergarten: 3,
+  bank: 4, hairdresser: 4, beauty: 4, optician: 4, pharmacy: 4, chemist: 4, travel_agency: 4, estate_agent: 4, mobile_phone: 4, copyshop: 4, cinema: 4, theatre: 4,
+};
 
 function makeGlowTexture() {
   const c = document.createElement('canvas');
@@ -442,9 +662,15 @@ const flatRoofTexture = () => canvasTexture(256, (g, n) => {
 const FLAT_COLORS = ['#8f8c86', '#5a5c60', '#3f4044', '#a7a196', '#d8d7d1', '#6f8a4a', '#7c7a74', '#4d4f53'];
 const ROOF_COLORS = ['#a5543a', '#8e432f', '#7a3b2c', '#3a3d42', '#4a4d52', '#2e2f33', '#9b5b3f', '#5b4a44'];
 
-const ROAD_COLORS = ['#4b4e53', '#55585c', '#606266', '#6c6b68', '#9a4f45', '#b8ad92', '#47494c', '#6b5f55'];
+const ROAD_COLORS = ['#4b4e53', '#55585c', '#606266', '#6c6b68', '#8c4a41', '#b8ad92', '#47494c', '#6b5f55'];
 const WALL_BRICK = ['#8a4a36', '#9b5a40', '#7a4232', '#a2654a', '#6e3b2c', '#b07a5a', '#8c5a48', '#c9b79c'];
 const WALL_FLAT = ['#c8c2b6', '#b5b0a6', '#d8d2c4', '#9c968c', '#bfb4a0', '#8f8a84', '#a85d45', '#e0dcd2'];
+// buildings drawn in their own style: Museum Het Valkhof and the Stedelijk Gymnasium
+const STYLE_ZONES = [
+  { x0: 12330, x1: 12400, z0: 10170, z1: 10265, hMin: 3, hMax: 30, kind: 5, color: '#dfe9ee' },
+  { x0: 11205, x1: 11300, z0: 10112, z1: 10252, hMin: 6, hMax: 25, kind: 6, color: '#d6c49c' },
+];
+const WALL_TOWN = ['#8a4a36', '#9b5a40', '#7a4232', '#a2654a', '#6e3b2c', '#e9e3d6', '#ddd3c0', '#f1ede4', '#c9b79c', '#b3563e', '#8e7a68', '#d8cdb8'];
 const WALL_IND = ['#8d9399', '#a3a7aa', '#6f7b85', '#b8b1a2', '#7d8a7a', '#c0c4c6'];
 
 function mergeSimple(geos) {
@@ -486,6 +712,8 @@ export class World {
     this.signMats = [];
     this.shopGlassMat = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x000000, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
     this.shopsByTile = new Map();
+    this.shopFrontMat = makeShopMaterial(this.wallMat);
+    this.shopPropMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
     this.treeTrunkMat = new THREE.MeshLambertMaterial({ color: 0x5a4330 });
     this.roadMat = new THREE.MeshLambertMaterial({ vertexColors: true, map: asphaltTexture(), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6 });
     this.walkMat = new THREE.MeshLambertMaterial({ color: 0xb9b4aa, map: paverTexture(), side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6 });
@@ -649,6 +877,8 @@ export class World {
       const dx = Math.max(Math.abs(px - t.cx) - TILE / 2, 0), dz = Math.max(Math.abs(pz - t.cz) - TILE / 2, 0);
       const d = Math.hypot(dx, dz);
       t.dist = d;
+      // terraces and pavement clutter only close by
+      if (t.build) for (const m of t.build) if (m.userData.near) m.visible = d < 260;
       const want = {
         terrain: d < R.terrain ? 10 : (d < R.terrain * 2.2 ? 25 : 50),
         tex: d < R.tex, build: d < R.build, trees: d < R.trees, roads: d < R.roads, data: d < Math.max(R.build, R.roads, 600) + 200,
@@ -769,6 +999,34 @@ export class World {
           t.data.decks.push({ ax: p[q], ay: Math.max(p[q + 1], this.terrain.heightAt(p[q], p[q + 2])), az: p[q + 2], bx: p[q + 3], by: Math.max(p[q + 4], this.terrain.heightAt(p[q + 3], p[q + 5])), bz: p[q + 5], hw: r.width / 2 + 0.5 });
         }
       }
+      // where a street or path runs through a building (a gateway, a passage, a bridge abutment), let it through
+      for (const r of t.data.roads) {
+        if (r.kind > 5) continue;
+        const p = r.pts, n = p.length / 3;
+        for (let q = 0; q + 1 < n; q++) {
+          const ax = p[q * 3], az = p[q * 3 + 2], bx = p[q * 3 + 3], bz = p[q * 3 + 5];
+          const steps = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 1.5));
+          const hit = new Set();
+          for (let k = 0; k <= steps; k++) {
+            const x = ax + (bx - ax) * k / steps, z = az + (bz - az) * k / steps;
+            for (const idx of t.data.grid.get(Math.floor(x / 50) * 1000 + Math.floor(z / 50)) || []) {
+              if (hit.has(idx) || !pointInBuilding(t.data.buildings[idx], x, z)) continue;
+              hit.add(idx);
+              (t.data.buildings[idx].pass ||= []).push([ax, az, bx, bz, Math.max(1.6, r.width / 2 + 0.6)]);
+            }
+          }
+        }
+      }
+      // a long bridge is stored with the tile of its middle: lend its far pieces to the tiles they lie in
+      this.foreign ||= new Map();
+      for (const [k, list] of this.foreign) this.foreign.set(k, list.filter(e => e.t !== t));
+      for (const d of t.data.decks) {
+        const o = this.tileAt((d.ax + d.bx) / 2, (d.az + d.bz) / 2);
+        if (!o || o === t) continue;
+        const k = o.j * NT + o.i;
+        let list = this.foreign.get(k); if (!list) this.foreign.set(k, list = []);
+        list.push({ t, data: t.data, d });
+      }
     } catch (e) {
       console.warn(e);
       t.data = null;
@@ -863,10 +1121,19 @@ export class World {
       const height = b.top - b.ground;
       const area = (b.maxx - b.minx) * (b.maxz - b.minz);
       let kind, pal;
-      if (b.flags & 2) { kind = 3; pal = WALL_IND; }
+      const bcx = (b.minx + b.maxx) / 2, bcz = (b.minz + b.maxz) / 2;
+      const zone = STYLE_ZONES.find(zn => bcx > zn.x0 && bcx < zn.x1 && bcz > zn.z0 && bcz < zn.z1 && height > zn.hMin && height < zn.hMax);
+      if (zone) { kind = zone.kind; pal = [zone.color]; }
+      else if (b.flags & 2) { kind = 3; pal = WALL_IND; }
       else if (b.flags & 1 || (height < 11 && area < 260)) { kind = 0; pal = WALL_BRICK; }
       else if (height < 12 && area > 900) { kind = 2; pal = WALL_IND; }
-      else { kind = 1; pal = WALL_FLAT; }
+      else {
+        // old town houses: most of the inner city and the odd one elsewhere (Nijmegen, Elst, Wijchen centres)
+        const cx = (b.minx + b.maxx) / 2, cz = (b.minz + b.maxz) / 2;
+        const old = height > 6 && height < 21 && area < 1200 && hash(seed + 5) < (
+          Math.hypot(cx - 11800, cz - 10150) < 950 ? 0.8 : Math.hypot(cx - 10700, cz - 2150) < 400 || Math.hypot(cx - 2350, cz - 14450) < 450 ? 0.5 : 0.15);
+        if (old) { kind = 4; pal = WALL_TOWN; } else { kind = 1; pal = WALL_FLAT; }
+      }
       c.set(pal[Math.floor(hash(seed) * pal.length)]);
       c.offsetHSL(0, 0, (hash(seed + 1) - 0.5) * 0.06);
       if (b.flags & 1) {
@@ -1108,10 +1375,38 @@ export class World {
     const white = new THREE.Color('#e8e6df');
     const yellowish = new THREE.Color('#d8c88a');
     const quad = (arr, ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz) => arr.push(ax, ay, az, cx, cy, cz, bx, by, bz, ax, ay, az, dx, dy, dz, cx, cy, cz);
+    // cycle path points on a 10 m grid: a street gets no sidewalk on a side where a cycle path runs alongside
+    const bikeGrid = new Map();
+    for (const r of t.data.roads) {
+      if (r.kind !== 4) continue;
+      const p = r.pts;
+      for (let q = 0; q + 5 < p.length; q += 3) {
+        const l = Math.hypot(p[q + 3] - p[q], p[q + 5] - p[q + 2]), m = Math.max(1, Math.ceil(l / 3));
+        for (let k = 0; k < m; k++) {
+          const x = p[q] + (p[q + 3] - p[q]) * k / m, z = p[q + 2] + (p[q + 5] - p[q + 2]) * k / m;
+          const key = Math.floor(x / 10) * 100000 + Math.floor(z / 10);
+          let c = bikeGrid.get(key); if (!c) bikeGrid.set(key, c = []);
+          c.push(x, z);
+        }
+      }
+    }
+    const bikeBeside = (x, z, nx, nz, lo, hi) => {
+      let best = 0;
+      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+        const c = bikeGrid.get((Math.floor(x / 10) + a) * 100000 + Math.floor(z / 10) + b);
+        if (!c) continue;
+        for (let k = 0; k < c.length; k += 2) {
+          const rx = c[k] - x, rz = c[k + 1] - z, s = rx * nx + rz * nz;
+          if (s > lo && s < hi && Math.abs(rx * nz - rz * nx) < 5 && (!best || s < best)) best = s;
+        }
+      }
+      return best;
+    };
     for (const r of t.data.roads) {
       const p = r.pts, n = p.length / 3;
       if (n < 2) continue;
-      const lift = r.kind === 7 ? 0.25 : 0.18;
+      // car roads draw over cycle paths, cycle paths over footpaths, so overlaps never flicker
+      const lift = r.kind === 7 ? 0.25 : r.kind === 4 ? 0.13 : r.kind === 5 ? 0.09 : r.kind === 6 ? 0.18 : 0.2 - r.kind * 0.005;
       const ys = new Float32Array(n);
       // the stored heights come from the 2.5 m ground model and keep dikes and ramps that the 10 m terrain flattens
       const tg = new Float32Array(n);
@@ -1130,10 +1425,66 @@ export class World {
         L.push([x - dz * hw, Math.max(yl, ys[k] - 0.5) + lift, z + dx * hw, -dz, dx]);
         Rr.push([x + dz * hw, Math.max(yr, ys[k] - 0.5) + lift, z - dx * hw, dz, -dx]);
       }
+      // in town, pave under the street from facade to facade: pedestrian streets, squares and corners
+      if (!r.bridge && ((r.kind >= 1 && r.kind <= 3) || r.kind === 5)) {
+        let raised = false;
+        for (let k = 0; k < n; k++) if (ys[k] > tg[k] + 0.35) raised = true;
+        const mx = p[Math.floor(n / 2) * 3], mz = p[Math.floor(n / 2) * 3 + 2];
+        let dens = 0;
+        const gx = Math.floor(mx / 50), gz = Math.floor(mz / 50);
+        for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) dens += (t.data.grid.get((gx + a) * 1000 + gz + b) || []).length;
+        if (!raised && dens >= 10) {
+          const ext = Math.max(4, hw + 2), maxD = 11, fb = [];
+          const facade = (x, z, nx, nz) => {
+            for (let d = hw + 0.4; d < hw + maxD; d += 0.8) {
+              const qx = x + nx * d, qz = z + nz * d;
+              for (const b of this.buildingsNear(qx, qz, fb)) if (b.top - b.ground > 2 && pointInBuilding(b, qx, qz)) return d + 0.4;
+            }
+            return hw + (r.kind === 5 ? 1.6 : 2.4);
+          };
+          const E = [];
+          for (let k = 0; k < n; k++) {
+            const x = p[k * 3], z = p[k * 3 + 2];
+            const dl = facade(x, z, L[k][3], L[k][4]), dr = facade(x, z, Rr[k][3], Rr[k][4]);
+            E.push([x + L[k][3] * dl, z + L[k][4] * dl, x + Rr[k][3] * dr, z + Rr[k][4] * dr]);
+          }
+          // carry the paving a little past both ends, into the junctions
+          for (const [k, sgn] of [[0, -1], [n - 1, 1]]) {
+            const tx = -L[k][4] * sgn, tz = L[k][3] * sgn, e = E[k];
+            const f = [e[0] + tx * ext, e[1] + tz * ext, e[2] + tx * ext, e[3] + tz * ext];
+            if (sgn < 0) E.unshift(f); else E.push(f);
+          }
+          const yAt = (x, z) => T.heightAt(x, z) + 0.1;
+          for (let k = 0; k < E.length - 1; k++) {
+            const a = E[k], b = E[k + 1];
+            quad(SW, a[0], yAt(a[0], a[1]), a[1], a[2], yAt(a[2], a[3]), a[3], b[2], yAt(b[2], b[3]), b[3], b[0], yAt(b[0], b[1]), b[1]);
+            for (let q = 0; q < 6; q++) SWN.push(0, 1, 0);
+          }
+          if (r.kind === 5) continue;      // the paving is the street
+        }
+      }
       for (let k = 0; k < n - 1; k++) {
         const a = L[k], b = Rr[k], c = Rr[k + 1], d = L[k + 1];
         quad(P, a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2], d[0], d[1], d[2]);
         for (let q = 0; q < 6; q++) { N.push(0, 1, 0); C.push(col.r, col.g, col.b); }
+      }
+      // rounded ends, so paths and side streets meet without square corners sticking out
+      if (!r.bridge && r.kind >= 2 && r.kind <= 5) {
+        for (const [k, s] of [[0, -1], [n - 1, 1]]) {
+          const a = L[k], b = Rr[k], cx = (a[0] + b[0]) / 2, cz = (a[2] + b[2]) / 2, cy = (a[1] + b[1]) / 2;
+          const tx = -a[4] * s, tz = a[3] * s; // along the road, pointing out of this end
+          const SEG = 6;
+          for (let q = 0; q < SEG; q++) {
+            const a0 = Math.PI * q / SEG, a1 = Math.PI * (q + 1) / SEG;
+            const p0 = [cx + (a[3] * Math.cos(a0) + tx * Math.sin(a0)) * hw, cz + (a[4] * Math.cos(a0) + tz * Math.sin(a0)) * hw];
+            const p1 = [cx + (a[3] * Math.cos(a1) + tx * Math.sin(a1)) * hw, cz + (a[4] * Math.cos(a1) + tz * Math.sin(a1)) * hw];
+            // keep the winding counter-clockwise seen from above
+            const cr = (p0[0] - cx) * (p1[1] - cz) - (p0[1] - cz) * (p1[0] - cx);
+            if (cr < 0) P.push(cx, cy, cz, p0[0], cy, p0[1], p1[0], cy, p1[1]);
+            else P.push(cx, cy, cz, p1[0], cy, p1[1], p0[0], cy, p0[1]);
+            for (let v = 0; v < 3; v++) { N.push(0, 1, 0); C.push(col.r, col.g, col.b); }
+          }
+        }
       }
       // a grass slope under roads on a dike or ramp, down to the terrain
       if (!r.bridge) {
@@ -1160,14 +1511,15 @@ export class World {
           if (r.kind <= 2 && r.width >= 5.5) lines.push([0, false]);
           if (r.kind <= 1 && r.width >= 6) lines.push([-(hw - 0.4), true], [hw - 0.4, true]);
           if (r.kind === 0 && r.width >= 10) lines.push([-hw / 3, false], [hw / 3, false]);
+          if (r.kind === 4 && r.width >= 2.4) lines.push([0, false]);
         }
         for (const [off, solid] of lines) {
           const cl = r.kind === 7 ? new THREE.Color('#9da0a3') : (r.kind === 0 || solid ? white : yellowish.clone().lerp(white, 0.7));
           for (let k = 0; k < n - 1; k++) {
             const x1 = p[k * 3], z1 = p[k * 3 + 2], x2 = p[k * 3 + 3], z2 = p[k * 3 + 5];
             let dx = x2 - x1, dz = z2 - z1; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
-            const frac = solid ? 1 : Math.min(1, 3 / l);
-            const w = r.kind === 7 ? 0.09 : (solid ? 0.1 : 0.12);
+            const frac = solid ? 1 : Math.min(1, (r.kind === 4 ? 1.2 : 3) / l);
+            const w = r.kind === 7 ? 0.09 : r.kind === 4 ? 0.06 : (solid ? 0.1 : 0.12);
             const ox = -dz * off, oz = dx * off;
             const ex = x1 + dx * l * frac, ez = z1 + dz * l * frac;
             const y1 = (L[k][1] + Rr[k][1]) / 2 + 0.03, y2 = y1 + ((L[k + 1][1] + Rr[k + 1][1]) / 2 - y1) * frac + 0.03;
@@ -1192,6 +1544,18 @@ export class World {
             for (let k = 0; k < n - 1; k++) {
               if (cum[k] < 7 || total - cum[k + 1] < 7) continue;
               const a = side[k], b = side[k + 1];
+              const bs = bikeBeside((a[0] + b[0]) / 2, (a[2] + b[2]) / 2, a[3], a[4], -1.2, 4.5);
+              if (bs) {
+                // a grass verge between the street and the cycle path next to it
+                const vw = Math.min(3.5, bs - 1.2);
+                if (vw > 0.3) {
+                  const oa = [a[0] + a[3] * vw, a[1] - 0.06, a[2] + a[4] * vw], ob = [b[0] + b[3] * vw, b[1] - 0.06, b[2] + b[4] * vw];
+                  if (sgn < 0) quad(P, ...oa, a[0], a[1] - 0.06, a[2], b[0], b[1] - 0.06, b[2], ...ob);
+                  else quad(P, a[0], a[1] - 0.06, a[2], ...oa, ...ob, b[0], b[1] - 0.06, b[2]);
+                  for (let q = 0; q < 6; q++) { N.push(0, 1, 0); C.push(0.36, 0.45, 0.24); }
+                }
+                continue;
+              }
               const ia = [a[0], a[1] + kerb, a[2]], ib = [b[0], b[1] + kerb, b[2]];
               const oa = [a[0] + a[3] * sw, a[1] + kerb, a[2] + a[4] * sw], ob = [b[0] + b[3] * sw, b[1] + kerb, b[2] + b[4] * sw];
               if (sgn < 0) quad(SW, ...oa, ...ia, ...ib, ...ob); else quad(SW, ...ia, ...oa, ...ob, ...ib);
@@ -1353,8 +1717,10 @@ export class World {
       c.width = 1024; c.height = THREE.MathUtils.ceilPowerOfTwo(rows * 64);
       const g = c.getContext('2d');
       const S = [], SU = [], F = [], FN = [], FC = [];
+      const SP = [], SA = [], SK = [], SN = [], SC = [], FL = [];
       const col = new THREE.Color();
       chunk.forEach(([x, z, nx, nz, len, gr, cat, name], k) => {
+        const fav = FAV_CAFES.has(name);
         const ground = gr > 0 ? Math.min(gr, this.terrain.heightAt(x + nx * 2, z + nz * 2) + 0.4) : this.terrain.heightAt(x + nx * 2, z + nz * 2);
         const base = Math.max(ground, this.terrain.heightAt(x + nx * 1.5, z + nz * 1.5)) + 0.05;
         const w = Math.min(len * 0.9, Math.max(3, Math.min(8, name.length * 0.33 + 1.4)));
@@ -1376,12 +1742,100 @@ export class World {
         // seen from outside, left is -t... build both triangles so the text reads correctly from the street
         S.push(R[0], yb, R[1], L[0], yb, L[1], L[0], yt, L[1], R[0], yb, R[1], L[0], yt, L[1], R[0], yt, R[1]);
         SU.push(u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1);
-        // glass front
-        col.set('#3c4a55');
-        const gw = w * 0.95, o2 = 0.08;
-        const GL = [x - tx * gw / 2 + nx * o2, z - tz * gw / 2 + nz * o2], GR = [x + tx * gw / 2 + nx * o2, z + tz * gw / 2 + nz * o2];
-        F.push(GR[0], base + 0.25, GR[1], GL[0], base + 0.25, GL[1], GL[0], base + 2.6, GL[1], GR[0], base + 0.25, GR[1], GL[0], base + 2.6, GL[1], GR[0], base + 2.6, GR[1]);
-        for (let q = 0; q < 6; q++) { FN.push(nx, 0, nz); FC.push(col.r, col.g, col.b); }
+        if (fav) {
+          // a sign sticking out from the wall, readable from along the street, on both sides
+          const ex = x + tx * (w / 2 + 0.4), ez = z + tz * (w / 2 + 0.4);
+          const P0 = [ex + nx * 0.15, ez + nz * 0.15], P1 = [ex + nx * 1.75, ez + nz * 1.75];
+          const y0 = base + 3.75, y1 = base + 4.15;
+          S.push(P0[0], y0, P0[1], P1[0], y0, P1[1], P1[0], y1, P1[1], P0[0], y0, P0[1], P1[0], y1, P1[1], P0[0], y1, P0[1]);
+          SU.push(u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1);
+          S.push(P1[0], y0, P1[1], P0[0], y0, P0[1], P0[0], y1, P0[1], P1[0], y0, P1[1], P0[0], y1, P0[1], P1[0], y1, P1[1]);
+          SU.push(u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1);
+        }
+        // the shop front: frame, door and display windows, drawn by the shop shader
+        {
+          const fw = Math.min(len * 0.96, Math.max(5, w + 3.5)), o2 = 0.07, seed = hash(x * 0.37 + z * 0.11);
+          const GL = [x - tx * fw / 2 + nx * o2, z - tz * fw / 2 + nz * o2], GR = [x + tx * fw / 2 + nx * o2, z + tz * fw / 2 + nz * o2];
+          const y0 = base - 0.05, y1 = base + 2.75;
+          // u runs from the left edge as seen from the street
+          SP.push(GR[0], y0, GR[1], GL[0], y0, GL[1], GL[0], y1, GL[1], GR[0], y0, GR[1], GL[0], y1, GL[1], GR[0], y1, GR[1]);
+          const k = SHOP_KIND[cat] ?? 0;
+          for (const [uu, vv] of [[0, 0], [fw, 0], [fw, 2.8], [0, 0], [fw, 2.8], [0, 2.8]]) { SA.push(uu, vv, fw, seed); SK.push(k); SN.push(nx, 0, nz); }
+          col.set(bg);
+          for (let q = 0; q < 6; q++) SC.push(col.r, col.g, col.b);
+          // things on the pavement: an A-board, a café terrace, flower buckets
+          const out = (d, s) => [x + nx * d + tx * s, z + nz * d + tz * s];
+          const ground0 = base + 0.12;
+          const blk = (cx, cz, wdt, dep, y0b, y1b, c3) => {
+            const ax = tx * wdt / 2, az = tz * wdt / 2, bx = nx * dep / 2, bz = nz * dep / 2;
+            const P4 = [[cx - ax - bx, cz - az - bz], [cx + ax - bx, cz + az - bz], [cx + ax + bx, cz + az + bz], [cx - ax + bx, cz - az + bz]];
+            col.set(c3);
+            for (let e = 0; e < 4; e++) {
+              const A = P4[e], B = P4[(e + 1) % 4];
+              F.push(A[0], y0b, A[1], B[0], y0b, B[1], B[0], y1b, B[1], A[0], y0b, A[1], B[0], y1b, B[1], A[0], y1b, A[1]);
+              const ex = B[1] - A[1], ez = -(B[0] - A[0]), el = Math.hypot(ex, ez) || 1;
+              for (let q = 0; q < 6; q++) { FN.push(-ex / el, 0, -ez / el); FC.push(col.r * 0.85, col.g * 0.85, col.b * 0.85); }
+            }
+            F.push(P4[0][0], y1b, P4[0][1], P4[2][0], y1b, P4[2][1], P4[1][0], y1b, P4[1][1], P4[0][0], y1b, P4[0][1], P4[3][0], y1b, P4[3][1], P4[2][0], y1b, P4[2][1]);
+            for (let q = 0; q < 6; q++) { FN.push(0, 1, 0); FC.push(col.r, col.g, col.b); }
+          };
+          const r1 = hash(seed * 91.7);
+          if ((k === 3 && len > 2.5) || fav) {
+            // a terrace: tables with chairs, a parasol each, glasses of beer and people having a drink
+            const nT = Math.min(this.lite ? 3 : 6, fav ? Math.max(4, Math.min(6, Math.floor(fw / 1.8))) : Math.max(2, Math.min(5, Math.floor(fw / 2.2))));
+            if (fav) {
+              // strings of lights over the terrace, lit at night
+              const span = Math.max(fw, 7);
+              for (let q = 0; q <= 24; q++) {
+                const a = q / 24, sag = Math.sin(a * Math.PI * 3) ** 2 * 0.35;
+                const [lx, lz] = out(4.3, (a - 0.5) * span);
+                FL.push(lx, ground0 + 2.95 - sag, lz);
+                const [mx2, mz2] = out(0.3 + a * 4, (a - 0.5) * span * 0.3);
+                FL.push(mx2, ground0 + 3.2 - sag * 0.5, mz2);
+              }
+            }
+            const pal = ['#2d3440', '#7a2a2a', '#1e2a44', '#3b3b3b', '#5a7a3a', '#a0522d', '#c0c0c0', '#24303d', '#8a6a2a'];
+            for (let ti = 0; ti < nT; ti++) {
+              const along = (ti - (nT - 1) / 2) * Math.min(2.4, fw / nT);
+              const row = ti % 2 ? 3.4 : 2.2;
+              const [cx, cz] = out(row, along);
+              const rs = hash(seed * 13.1 + ti * 7.7);
+              blk(cx, cz, 0.7, 0.7, ground0 + 0.72, ground0 + 0.76, rs < 0.5 ? '#d8d4cc' : '#5a4632');
+              blk(cx, cz, 0.08, 0.08, ground0, ground0 + 0.72, '#333');
+              // glasses of beer (and the odd coffee)
+              blk(cx + tx * 0.15, cz + tz * 0.15, 0.08, 0.08, ground0 + 0.76, ground0 + 0.92, rs < 0.75 ? '#e0a020' : '#f2efe6');
+              for (const d of [-0.65, 0.65]) {
+                const [chx, chz] = [cx + nx * d, cz + nz * d];
+                blk(chx, chz, 0.42, 0.42, ground0 + 0.42, ground0 + 0.46, '#4a3a2a');
+                blk(chx + nx * Math.sign(d) * 0.2, chz + nz * Math.sign(d) * 0.2, 0.42, 0.05, ground0 + 0.46, ground0 + 0.9, '#4a3a2a');
+                if (hash(rs * 31 + d) < (this.lite ? 0.35 : 0.6)) {
+                  // someone on the chair: legs, body and head, facing the table
+                  const shirt = pal[Math.floor(hash(rs * 17 + d) * pal.length)];
+                  blk(chx - nx * Math.sign(d) * 0.12, chz - nz * Math.sign(d) * 0.12, 0.34, 0.3, ground0, ground0 + 0.6, '#2d3440');
+                  blk(chx + nx * Math.sign(d) * 0.05, chz + nz * Math.sign(d) * 0.05, 0.42, 0.24, ground0 + 0.6, ground0 + 1.18, shirt);
+                  blk(chx + nx * Math.sign(d) * 0.05, chz + nz * Math.sign(d) * 0.05, 0.22, 0.22, ground0 + 1.2, ground0 + 1.44, ['#e0b08f', '#c68e6a', '#8d5a3b', '#f0c8a8'][Math.floor(rs * 4)]);
+                }
+              }
+              blk(cx, cz, 0.05, 0.05, ground0 + 0.76, ground0 + 2.3, '#cfcfcf');
+              col.set(ti % 2 ? '#f4f1ea' : bg).offsetHSL(0, 0, ti % 2 ? 0 : 0.12);
+              const R = 1.3, top = ground0 + 2.55, rim = ground0 + 2.15;
+              const cs = [[R, 0], [0, R], [-R, 0], [0, -R]].map(([a, b]) => [cx + tx * a + nx * b, cz + tz * a + nz * b]);
+              for (let e = 0; e < 4; e++) { const A = cs[e], B = cs[(e + 1) % 4]; F.push(cx, top, cz, A[0], rim, A[1], B[0], rim, B[1]); for (let q = 0; q < 3; q++) { FN.push(0, 1, 0); FC.push(col.r, col.g, col.b); } }
+            }
+          } else if (r1 < 0.45) {
+            // an A-board on the pavement
+            const [cx, cz] = out(1.3, (r1 - 0.22) * fw);
+            blk(cx, cz, 0.55, 0.35, ground0, ground0 + 0.9, r1 < 0.2 ? '#1c1c1c' : bg);
+            blk(cx, cz, 0.45, 0.37, ground0 + 0.2, ground0 + 0.8, '#efece4');
+          }
+          if (cat === 'florist' || cat === 'greengrocer') {
+            for (let b = 0; b < 4; b++) {
+              const [cx, cz] = out(0.6, (b - 1.5) * 0.6);
+              blk(cx, cz, 0.45, 0.4, ground0, ground0 + 0.35, '#6b4a2a');
+              blk(cx, cz, 0.4, 0.35, ground0 + 0.35, ground0 + 0.6, ['#d23a5a', '#f2c230', '#e86a2a', '#7ab648', '#c94ad0'][(b + Math.floor(r1 * 5)) % 5]);
+            }
+          }
+        }
         if (AWNING.has(cat)) {
           col.set(bg).offsetHSL(0, 0.05, 0.05);
           const d = 1.4, yA = base + 2.75, yB = base + 2.3;
@@ -1400,6 +1854,15 @@ export class World {
       sg.setAttribute('position', new THREE.Float32BufferAttribute(S, 3));
       sg.setAttribute('uv', new THREE.Float32BufferAttribute(SU, 2));
       sg.computeBoundingSphere();
+      if (FL.length) {
+        const lg = new THREE.BufferGeometry();
+        lg.setAttribute('position', new THREE.Float32BufferAttribute(FL, 3));
+        lg.computeBoundingSphere();
+        const lights = new THREE.Points(lg, this.stringLightMat ||= new THREE.PointsMaterial({ size: 0.45, map: makeGlowTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: 0xffd890 }));
+        lights.userData.lamps = true;
+        lights.visible = (this.night || 0) > 0.3;
+        meshes.push(lights);
+      }
       const signs = new THREE.Mesh(sg, sm);
       signs.userData.ownMat = true;
       meshes.push(signs);
@@ -1408,9 +1871,19 @@ export class World {
       fg.setAttribute('normal', new THREE.Float32BufferAttribute(FN, 3));
       fg.setAttribute('color', new THREE.Float32BufferAttribute(FC, 3));
       fg.computeBoundingSphere();
-      const fm = new THREE.Mesh(fg, this.shopGlassMat);
-      fm.material.side = THREE.DoubleSide;
-      meshes.push(fm);
+      if (F.length) {
+        const fm = new THREE.Mesh(fg, this.shopPropMat);
+        fm.userData.near = true;
+        meshes.push(fm);
+      }
+      const pg = new THREE.BufferGeometry();
+      pg.setAttribute('position', new THREE.Float32BufferAttribute(SP, 3));
+      pg.setAttribute('normal', new THREE.Float32BufferAttribute(SN, 3));
+      pg.setAttribute('color', new THREE.Float32BufferAttribute(SC, 3));
+      pg.setAttribute('aShop', new THREE.Float32BufferAttribute(SA, 4));
+      pg.setAttribute('aKind', new THREE.Float32BufferAttribute(SK, 1));
+      pg.computeBoundingSphere();
+      meshes.push(new THREE.Mesh(pg, this.shopFrontMat));
     }
   }
 
@@ -1418,7 +1891,7 @@ export class World {
     this.night = v;
     this.shopGlassMat.emissive.setRGB(v * 0.75, v * 0.55, v * 0.3);
     this.wallMat.uniforms.night.value = v;
-    for (const t of this.tiles) for (const m of t.roads || []) if (m.userData.lamps) m.visible = v > 0.3;
+    for (const t of this.tiles) for (const m of [...(t.roads || []), ...(t.build || [])]) if (m.userData.lamps) m.visible = v > 0.3;
   }
 
   // ---------------------------------------------------------- arches of the Waalbrug and De Oversteek
@@ -1544,12 +2017,12 @@ export class World {
   }
 
   // Nearest road point (kinds 0-3) in loaded tiles, for spawning the car.
-  roadNear(x, z, maxD = 400) {
+  roadNear(x, z, maxD = 400, kinds = null) {
     let best = maxD * maxD, out = null;
     for (const t of this.tiles) {
       if (!t.data || t.data === 'loading' || t.dist > maxD) continue;
       for (const r of t.data.roads) {
-        if (r.kind > 3 || r.bridge) continue;
+        if (kinds ? !kinds.includes(r.kind) : r.kind > 3 || r.bridge) continue;
         const p = r.pts;
         for (let q = 0; q + 5 < p.length; q += 3) {
           const d = (p[q] - x) ** 2 + (p[q + 2] - z) ** 2;
@@ -1570,28 +2043,44 @@ export class World {
 
   // ---------------------------------------------------------- queries for physics
   // Highest drivable surface at or below yMax (terrain or bridge deck).
+  // keeps something on a bridge deck: a step off the side that would drop it more than 1.5 m
+  // becomes a slide along the edge (only while on the deck; jumping off still works)
+  holdDeck(ox, oz, pos) {
+    const here = this.surfaceAt(ox, oz, pos.y + 1);
+    if (pos.y - here > 0.4 || here - this.terrain.heightAt(ox, oz) < 2) return false;
+    const drop = (x, z) => here - this.surfaceAt(x, z, here + 1) > 1.5;
+    if (!drop(pos.x, pos.z)) return false;
+    if (!drop(pos.x, oz)) pos.z = oz;
+    else if (!drop(ox, pos.z)) pos.x = ox;
+    else { pos.x = ox; pos.z = oz; }
+    return true;
+  }
+
   surfaceAt(x, z, yMax = Infinity) {
     let y = this.terrain.heightAt(x, z);
     // where decks overlap (a bridge, its cycle paths, a square), keep to the one closest to where you are
     const ref = yMax - 1.5;
     let near = Infinity, nearY = null;
     const t = this.tileAt(x, z);
+    const test = (d) => {
+      const abx = d.bx - d.ax, abz = d.bz - d.az;
+      const l2 = abx * abx + abz * abz || 1;
+      let s = ((x - d.ax) * abx + (z - d.az) * abz) / l2;
+      if (s < -0.05 || s > 1.05) return;
+      s = Math.min(1, Math.max(0, s));
+      const px = d.ax + abx * s - x, pz = d.az + abz * s - z;
+      if (px * px + pz * pz > d.hw * d.hw) return;
+      const dy = d.ay + (d.by - d.ay) * s + 0.2;
+      if (dy > yMax) return;
+      if (dy > y) y = dy;
+      const dd = Math.abs(dy - ref);
+      if (dd < 0.9 && dd < near) { near = dd; nearY = dy; }
+    };
     const check = (tile) => {
-      if (!tile || !tile.data || tile.data === 'loading') return;
-      for (const d of tile.data.decks) {
-        const abx = d.bx - d.ax, abz = d.bz - d.az;
-        const l2 = abx * abx + abz * abz || 1;
-        let s = ((x - d.ax) * abx + (z - d.az) * abz) / l2;
-        if (s < -0.05 || s > 1.05) continue;
-        s = Math.min(1, Math.max(0, s));
-        const px = d.ax + abx * s - x, pz = d.az + abz * s - z;
-        if (px * px + pz * pz > d.hw * d.hw) continue;
-        const dy = d.ay + (d.by - d.ay) * s + 0.2;
-        if (dy > yMax) continue;
-        if (dy > y) y = dy;
-        const dd = Math.abs(dy - ref);
-        if (dd < 0.9 && dd < near) { near = dd; nearY = dy; }
-      }
+      if (!tile) return;
+      if (tile.data && tile.data !== 'loading') for (const d of tile.data.decks) test(d);
+      const lent = this.foreign?.get(tile.j * NT + tile.i);
+      if (lent) for (const e of lent) if (e.t.data === e.data) test(e.d);
     };
     if (t) {
       check(t);
@@ -1666,6 +2155,16 @@ export function pushOut(b, x, z, rad) {
   return { nx, nz, push };
 }
 
+// true where a mapped street or path runs through the building at (x, z)
+export function passable(b, x, z) {
+  if (!b.pass) return false;
+  for (const [ax, az, bx, bz, hw] of b.pass) {
+    const ex = bx - ax, ez = bz - az, l2 = ex * ex + ez * ez || 1;
+    const s = Math.min(1, Math.max(0, ((x - ax) * ex + (z - az) * ez) / l2));
+    if ((ax + ex * s - x) ** 2 + (az + ez * s - z) ** 2 < hw * hw) return true;
+  }
+  return false;
+}
 export function pointInBuilding(b, x, z) {
   if (x < b.minx || x > b.maxx || z < b.minz || z > b.maxz) return false;
   const ring = b.rings[0];

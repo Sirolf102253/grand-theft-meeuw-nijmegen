@@ -63,7 +63,7 @@ select{font:16px Barlow,system-ui;background:#26313f;color:#fff;border:1px solid
 #jobBtn{margin-left:auto;background:var(--acc);color:#111;border-color:var(--acc);font-weight:800}
 #wallet{position:fixed;right:14px;top:calc(max(10px,env(safe-area-inset-top)) + 216px);z-index:4;text-align:right;text-shadow:0 1px 4px rgba(0,0,0,.9);pointer-events:none}
 #money{font:800 26px 'Barlow Condensed',system-ui;color:#8df07a}
-#fries{font:700 15px Barlow,system-ui;color:#ffd400}
+#fries,#crosses{font:700 15px Barlow,system-ui;color:#ffd400}
 #stars{font-size:22px;color:#ffd400;letter-spacing:2px}
 #mission{position:fixed;left:50%;top:calc(max(10px,env(safe-area-inset-top)) + 60px);transform:translateX(-50%);z-index:4;display:none;align-items:center;gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 14px;max-width:min(440px,60vw)}
 #mission.show{display:flex}
@@ -140,6 +140,7 @@ body.touch .kb{display:none}
     <button data-m="plane">Vliegtuig</button>
     <button data-m="boat">Boot</button>
     <button data-m="bird">Vogel</button>
+    <button data-m="bike">Fiets</button>
     <button data-m="foot">Lopen</button>
   </div>
   <button id="jobBtn" title="Koeriersklus (J)">Klus</button>
@@ -149,7 +150,7 @@ body.touch .kb{display:none}
 <canvas id="minimap" width="300" height="300" title="Open de kaart"></canvas>
 <div id="gauge"><span id="speed">0</span> <small>km/u</small><div id="alt"></div></div>
 <div id="toast"></div>
-<div id="wallet"><div id="money">€ 0</div><div id="fries"></div><div id="stars"></div></div>
+<div id="wallet"><div id="money">€ 0</div><div id="fries"></div><div id="crosses"></div><div id="stars"></div></div>
 <div id="mission"><span id="mArrow"></span><div><b id="mText"></b><small id="mInfo"></small></div></div>
 <div id="hint"></div>
 
@@ -184,7 +185,10 @@ body.touch .kb{display:none}
   <h2>Klussen</h2>
   <div class="jobs">
     <button id="jCourier"><b>Koerier</b><span>Haal een pakketje op en bezorg het op tijd in een andere wijk.</span></button>
+    <button id="jKroeg"><b>Kroegentocht</b><span>Vijf cafés in de buurt aflopen voor sluitingstijd. Proost!</span><small id="bestKroeg"></small></button>
+    <button id="jKlassiek"><b>Nijmeegse klassiekers</b><span>Op de fiets langs Blonde Pater, Samson, Camelot en Café Jos.</span><small id="bestKlassiek"></small></button>
     <button id="jRace"><b>Bruggenrace</b><span>Met de auto over de Waalbrug en De Oversteek en terug naar het Valkhof.</span><small id="bestRace"></small></button>
+    <button id="jBike"><b>Snelbinder-sprint</b><span>Op de fiets van Lent over de Snelbinder naar het station.</span><small id="bestBike"></small></button>
     <button id="jFries"><b>Patatroof</b><span>Als meeuw 5 zakken patat jatten binnen 2 minuten.</span><small id="bestFries"></small></button>
   </div>
   <button id="jStop" class="stop">Huidige klus stoppen</button>
@@ -197,7 +201,8 @@ body.touch .kb{display:none}
     <tr><td>Vliegtuig</td><td><span class="kb"><kbd>W</kbd> stijgen, <kbd>S</kbd> dalen, <kbd>A</kbd><kbd>D</kbd> bochten, <kbd>Shift</kbd> vol gas, <kbd>Ctrl</kbd> langzaam. </span>Rustig aan de grond zetten kan; te steil is neerstorten.</td></tr>
     <tr><td>Boot</td><td>Vaar over de Waal, het Maas-Waalkanaal en de plassen. Op het droge loop je vast.</td></tr>
     <tr><td>Vogel</td><td><span class="kb"><kbd>Spatie</kbd> flappen, </span>stuur als het vliegtuig. Je kunt landen op daken.</td></tr>
-    <tr><td>Overal</td><td><span class="kb"><kbd>1</kbd>–<kbd>4</kbd> voertuig, <kbd>M</kbd> kaart, <kbd>N</kbd> dag/nacht, <kbd>B</kbd> weer, <kbd>C</kbd> camera, <kbd>5</kbd> lopen, <kbd>F</kbd> in/uitstappen, <kbd>J</kbd> klussen, <kbd>R</kbd> terugzetten, <kbd>T</kbd> toeter, <kbd>V</kbd> geluid, <kbd>Esc</kbd> menu. </span>Sleep om rond te kijken, scroll of knijp om te zoomen.</td></tr>
+    <tr><td>Fiets</td><td><span class="kb"><kbd>W</kbd> trappen, <kbd>Shift</kbd> e-bike, <kbd>Spatie</kbd> remmen, <kbd>T</kbd> bel. </span>Lopend pak je met <kbd>F</kbd> (of In/Uit) een fiets uit een rek, of jat je er een van een fietser.</td></tr>
+    <tr><td>Overal</td><td><span class="kb"><kbd>1</kbd>–<kbd>4</kbd> voertuig, <kbd>6</kbd> fiets, <kbd>M</kbd> kaart, <kbd>N</kbd> dag/nacht, <kbd>B</kbd> weer, <kbd>C</kbd> camera, <kbd>5</kbd> lopen, <kbd>F</kbd> in/uitstappen, <kbd>J</kbd> klussen, <kbd>R</kbd> terugzetten, <kbd>T</kbd> toeter, <kbd>V</kbd> geluid, <kbd>Esc</kbd> menu. </span>Sleep om rond te kijken, scroll of knijp om te zoomen.</td></tr>
   </table>
   <p>Gebouwd met open data: AHN (hoogte en bomen), 3D BAG (gebouwen), BRT TOP10NL (wegen, spoor, water), CBS wijken en buurten, en PDOK luchtfoto's.</p>
 </div></div>

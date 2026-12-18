@@ -1,11 +1,12 @@
 // Open-world layer: walking, getting in and out of cars, traffic, pedestrians,
 // police with a wanted level, and courier jobs that pay.
 import * as THREE from 'three';
-import { pushOut, SIZE } from './world.js';
+import { pushOut, passable, SIZE, FAV_CAFES } from './world.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const rnd = (a, b) => a + Math.random() * (b - a);
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
+const HORECA = new Set(['cafe', 'pub', 'bar', 'biergarten']);
 const tmp = [];
 
 // ------------------------------------------------------------------ geometry helpers
@@ -209,7 +210,7 @@ export class Walker {
     this.pos.x += Math.sin(this.heading) * this.speed * dt;
     this.pos.z += Math.cos(this.heading) * this.speed * dt;
     for (const b of W.buildingsNear(this.pos.x, this.pos.z, tmp)) {
-      if (b.top < this.pos.y + 0.5 || b.ground > this.pos.y + 3) continue;
+      if (b.top < this.pos.y + 0.5 || b.ground > this.pos.y + 3 || passable(b, this.pos.x, this.pos.z)) continue;
       const po = pushOut(b, this.pos.x, this.pos.z, 0.4);
       if (po) { this.pos.x += po.nx * po.push; this.pos.z += po.nz * po.push; }
     }
@@ -237,6 +238,120 @@ export class Walker {
   }
 }
 
+// the player's bicycle: a black Dutch city bike with a rack, ridden upright
+function bikeFrame(color = '#1c1c1c') {
+  const g = new THREE.Group();
+  const wheel = new THREE.TorusGeometry(0.34, 0.035, 6, 18), wm = new THREE.MeshLambertMaterial({ color: 0x151515 });
+  g.userData.wheels = [];
+  for (const z of [-0.52, 0.52]) {
+    const w = new THREE.Group(); w.position.set(0, 0.36, z);
+    const t = new THREE.Mesh(wheel, wm); t.rotation.y = Math.PI / 2; w.add(t);
+    w.add(new THREE.Mesh(merge([coloredBox(0.02, 0.64, 0.02, 0, 0, 0, '#999'), coloredBox(0.02, 0.02, 0.64, 0, 0, 0, '#999')]), vcMat));
+    g.add(w); g.userData.wheels.push(w);
+  }
+  addTo(g, [coloredBox(0.05, 0.05, 1.0, 0, 0.66, 0, color), coloredBox(0.05, 0.5, 0.05, 0, 0.6, -0.2, color), coloredBox(0.05, 0.55, 0.05, 0, 0.62, 0.42, color),
+    coloredBox(0.56, 0.04, 0.04, 0, 0.94, 0.4, '#222'), coloredBox(0.18, 0.06, 0.26, 0, 0.9, -0.22, '#3a2a1a'), coloredBox(0.3, 0.04, 0.4, 0, 0.75, -0.62, '#333'),
+    coloredBox(0.16, 0.12, 0.08, 0, 0.82, 0.62, '#eee'), coloredBox(0.08, 0.05, 0.03, 0, 0.82, -0.84, '#d01818')]);
+  return g;
+}
+export class Bicycle {
+  constructor(world) {
+    this.world = world;
+    this.label = 'Fiets';
+    this.cam = { dist: 5.5, height: 2.3, look: 1.5 };
+    this.pos = new THREE.Vector3();
+    this.heading = 0; this.speed = 0; this.vy = 0; this.pitch = 0; this.bank = 0;
+    this.phase = 0; this.fallT = 0; this.safe = new THREE.Vector3(); this.safeT = 0;
+    this.message = null;
+    this.mesh = new THREE.Group();
+    this.lean = new THREE.Group(); this.mesh.add(this.lean);
+    this.frame = bikeFrame(); this.lean.add(this.frame);
+    this.setSkin('standaard');
+  }
+  setSkin(skin) {
+    if (this.rider) this.lean.remove(this.rider);
+    this.rider = skin === 'nec' ? necPerson() : personMesh('#f2b51c', '#24303d', '#e0b08f', '#2a1d14');
+    this.rider.position.set(0, 0.25, -0.12);
+    this.rider.userData.arms.forEach(a => { a.rotation.x = -1.05; });
+    this.lean.add(this.rider);
+  }
+  place(x, z, heading = this.heading) {
+    this.pos.set(x, this.world.surfaceAt(x, z, 1e4), z);
+    this.heading = heading; this.speed = 0; this.vy = 0; this.fallT = 0;
+    this.safe.copy(this.pos);
+  }
+  update(dt, inp) {
+    const W = this.world;
+    if (this.fallT > 0) {
+      // over the handlebars: lie there a moment, then get back on
+      this.fallT -= dt;
+      this.speed *= Math.exp(-dt * 4);
+      this.lean.rotation.z = approachA(this.lean.rotation.z, 1.45, dt * 8);
+    } else {
+      const maxV = inp.boost ? 12.5 : 7.5;          // 27 km/h on legs, 45 km/h on the e-bike
+      if (inp.y > 0.05) this.speed += (maxV - this.speed) * Math.min(1, dt * 0.9) * inp.y;
+      else if (inp.y < -0.05) this.speed = Math.max(-1.5, this.speed + inp.y * 6 * dt);
+      else this.speed -= Math.sign(this.speed) * Math.min(Math.abs(this.speed), 0.6 * dt);
+      if (inp.action) this.speed -= Math.sign(this.speed) * Math.min(Math.abs(this.speed), 9 * dt);
+      const steer = 2.4 / (1 + Math.abs(this.speed) / 6) * Math.min(1, 0.35 + Math.abs(this.speed) / 3);
+      this.heading -= inp.x * steer * dt;
+      this.lean.rotation.z = approachA(this.lean.rotation.z, -inp.x * Math.min(1, Math.abs(this.speed) / 6) * 0.38, dt * 6);
+    }
+    const ox = this.pos.x, oz = this.pos.z;
+    this.pos.x += Math.sin(this.heading) * this.speed * dt;
+    this.pos.z += Math.cos(this.heading) * this.speed * dt;
+    if (W.holdDeck(ox, oz, this.pos)) this.speed *= 1 - dt * 1.5;
+    for (const b of W.buildingsNear(this.pos.x, this.pos.z, tmp)) {
+      // viaducts and decks in the building data that a path runs along do not count as walls
+      if (b.top < this.pos.y + 1.6 || b.ground > this.pos.y + 3 || passable(b, this.pos.x, this.pos.z)) continue;
+      const po = pushOut(b, this.pos.x, this.pos.z, 0.45);
+      if (!po) continue;
+      this.pos.x += po.nx * po.push; this.pos.z += po.nz * po.push;
+      const hit = -(Math.sin(this.heading) * po.nx + Math.cos(this.heading) * po.nz);
+      if (hit > 0.5 && this.speed > 5 && this.fallT <= 0) this.crash(pick(['Au! Over het stuur', 'Tegen de gevel. Lekker bezig', 'Wie heeft die muur hier neergezet?']));
+      else this.speed *= 1 - Math.max(0, hit) * 0.5;
+    }
+    this.pos.x = clamp(this.pos.x, 20, SIZE - 20); this.pos.z = clamp(this.pos.z, 20, SIZE - 20);
+    const g = W.surfaceAt(this.pos.x, this.pos.z, this.pos.y + 0.9);
+    this.vy -= 12 * dt;
+    this.pos.y += this.vy * dt;
+    if (this.pos.y < g) {
+      if (this.vy < -9 && this.fallT <= 0) this.crash('Klap! Landing niet helemaal gelukt');
+      this.pos.y = g; this.vy = 0;
+    }
+    // a fiets in the river is a Dutch tradition
+    const wl = W.terrain.waterAt(this.pos.x, this.pos.z);
+    if (wl > 0 && this.pos.y < wl - 0.5) {
+      this.message = pick(['Plons! Weer een fiets in de Waal', 'Je fiets ligt nu bij de andere 15.000 op de bodem', 'Glub glub… nieuwe fiets gehaald']);
+      // back on dry land: the last safe spot, or else the nearest path or street
+      let sx = this.safe.x, sz = this.safe.z;
+      if (W.terrain.waterAt(sx, sz) > 0) { const r = W.roadNear(sx, sz, 400, [1, 2, 3, 4, 5]); if (r) { sx = r.x; sz = r.z; } }
+      this.place(sx, sz, this.heading);
+      return;
+    }
+    this.safeT += dt;
+    if (this.safeT > 1.5 && this.speed > 1.5 && !wl && this.fallT <= 0) { this.safeT = 0; this.safe.copy(this.pos); }
+    // pedal round and lean the rider into the climb when pushing hard
+    this.phase += this.speed * dt / 0.35;
+    const [l, r] = this.rider.userData.legs;
+    l.rotation.x = -1.0 + Math.sin(this.phase) * 0.55; r.rotation.x = -1.0 - Math.sin(this.phase) * 0.55;
+    for (const w of this.frame.userData.wheels) w.rotation.x += this.speed * dt / 0.34;
+    const yF = W.surfaceAt(this.pos.x + Math.sin(this.heading) * 0.6, this.pos.z + Math.cos(this.heading) * 0.6, this.pos.y + 0.9);
+    const yB = W.surfaceAt(this.pos.x - Math.sin(this.heading) * 0.6, this.pos.z - Math.cos(this.heading) * 0.6, this.pos.y + 0.9);
+    this.pitch = approachA(this.pitch, clamp(Math.atan2(yF - yB, 1.2), -0.35, 0.35), dt * 8);
+    this.mesh.position.copy(this.pos);
+    this.mesh.rotation.set(-this.pitch, this.heading, 0, 'YXZ');
+  }
+  crash(msg) {
+    this.fallT = 1.6; this.speed *= 0.2;
+    this.message = msg;
+    this.onCrash?.();
+  }
+  kmh() { return Math.abs(this.speed) * 3.6; }
+  setNight() {}
+}
+const approachA = (v, t, rate) => v + (t - v) * Math.min(1, rate);
+
 // red-and-green halved shirt, black shorts and socks
 function necPerson() {
   const m = personMesh('#c8102e', '#111111', '#e0b08f', '#2a1d14');
@@ -261,6 +376,7 @@ export class Game {
     this.graphT = 0;
     this.stars = 0; this.heat = 0; this.lostT = 0; this.bustT = 0;
     this.money = 0;
+    this.initCrosses();
     this.mission = null;
     this.maxCars = api.touch ? 9 : 16;
     this.maxPeds = api.touch ? 22 : 40;
@@ -423,6 +539,20 @@ export class Game {
       c.mesh.position.copy(c.pos);
       c.mesh.rotation.set(0, c.heading, 0);
     }
+    // cars knock the player off the bike
+    if (playerMode === 'bike' && player.fallT <= 0) {
+      for (const c of this.cars) {
+        const dx = player.pos.x - c.pos.x, dz = player.pos.z - c.pos.z, d = Math.hypot(dx, dz);
+        if (d < 2.3 && Math.abs(player.pos.y - c.pos.y) < 2.5 && Math.abs(c.speed) + Math.abs(player.speed) > 4) {
+          player.pos.x += dx / (d || 1) * 1.5; player.pos.z += dz / (d || 1) * 1.5;
+          player.vy = 5;
+          player.crash(pick(['Aangereden! Hij keek op zijn telefoon', 'Dodehoekongeluk, gelukkig niks gebroken', 'Fietsers hebben ook rechten!']));
+          this.sound.crash(0.6); this.sound.scream?.();
+          c.speed = 0; c.hit = 3;
+          break;
+        }
+      }
+    }
     // collisions with the player's car
     if (playerMode === 'car') {
       for (const c of this.cars) {
@@ -488,7 +618,8 @@ export class Game {
       for (const s of W.shopsByTile.get(j * 17 + i) || []) if (Math.hypot(s[0] - px, s[1] - pz) < 160) list.push(s);
     }
     if (!list.length) return null;
-    const [x, z, nx, nz, , , cat] = pick(list);
+    const horeca = list.filter(s => HORECA.has(s[6]));
+    const [x, z, nx, nz, , , cat] = horeca.length && Math.random() < 0.55 ? pick(horeca) : pick(list);
     const d = rnd(1.8, 3.6), o = rnd(-2, 2);
     const pos = new THREE.Vector3(x + nx * d - nz * o, 0, z + nz * d + nx * o);
     pos.y = W.surfaceAt(pos.x, pos.z, 1e4);
@@ -513,7 +644,7 @@ export class Game {
     while (this.peds.filter(p => p.type !== 'bike' && !p.idle).length < this.maxPeds && this.roads.length) if (!this.spawnPed(px, pz)) break;
     if (this.peds.filter(p => p.idle).length < this.maxIdle) this.spawnIdle(px, pz);
     if (this.peds.filter(p => p.type === 'bike').length < this.maxBikes && this.roads.some(r => r.kind === 4)) this.spawnPed(px, pz, true);
-    const threats = playerMode === 'car' ? [player, ...this.cars] : this.cars;
+    const threats = playerMode === 'car' || playerMode === 'bike' ? [player, ...this.cars] : this.cars;
     for (const p of [...this.peds]) {
       if (Math.hypot(p.pos.x - px, p.pos.z - pz) > (p.idle ? 220 : 260)) { this.scene.remove(p.mesh); this.peds.splice(this.peds.indexOf(p), 1); continue; }
       if (p.hopT > 0) p.hopT -= dt;
@@ -578,11 +709,19 @@ export class Game {
         }
       }
       // hit by the player's car
-      if (playerMode === 'car' && p.state !== 'down') {
+      if ((playerMode === 'car' || playerMode === 'bike') && p.state !== 'down') {
         const dx = p.pos.x - px, dz = p.pos.z - pz, d = Math.hypot(dx, dz);
-        if (d < 2.2 && Math.abs(player.speed) > 4 && Math.abs(p.pos.y - player.pos.y) < 2.5) {
+        const onBike = playerMode === 'bike';
+        if (d < (onBike ? 1.3 : 2.2) && Math.abs(player.speed) > 4 && Math.abs(p.pos.y - player.pos.y) < 2.5) {
           p.state = 'down'; p.t = 3.2; p.spin = rnd(6, 12);
-          const v = Math.abs(player.speed);
+          const v = Math.abs(player.speed) * (onBike ? 0.6 : 1);
+          if (onBike) {
+            p.vel.set(Math.sin(player.heading) * v + dx / d * 2, 4 + v * 0.4, Math.cos(player.heading) * v + dz / d * 2); p.yelled = false;
+            player.crash?.(pick(['Tring! Te laat…', 'Fietser 1, voetganger 0', 'Rinkelen had geholpen']));
+            this.sound.crash(0.3);
+            this.addHeat(0.25);
+            continue;
+          }
           p.vel.set(Math.sin(player.heading) * v * 0.9 + dx / d * 3, 6 + v * 0.45, Math.cos(player.heading) * v * 0.9 + dz / d * 3); p.yelled = false;
           player.speed *= 0.85;
           this.sound.crash(0.5);
@@ -676,6 +815,59 @@ export class Game {
       this.api.toast('Bruggenrace! Klaar voor de start…');
       return;
     }
+    if (type === 'kroeg') {
+      // five cafés within reach, each 80 to 450 m from the last
+      const all = [];
+      for (const list of this.world.shopsByTile.values()) for (const s of list) if (HORECA.has(s[6])) all.push(s);
+      const px = player.pos.x, pz = player.pos.z;
+      let cur = all.filter(s => Math.hypot(s[0] - px, s[1] - pz) < 1500).sort((a, b) => Math.hypot(a[0] - px, a[1] - pz) - Math.hypot(b[0] - px, b[1] - pz))[0];
+      if (!cur) { this.api.toast('Geen café in de buurt. Ga naar de binnenstad!'); return; }
+      const stops = [cur];
+      while (stops.length < 5) {
+        const c = stops[stops.length - 1];
+        const next = all.filter(s => !stops.includes(s) && s[7] !== c[7] && Math.hypot(s[0] - c[0], s[1] - c[1]) > 60 && Math.hypot(s[0] - c[0], s[1] - c[1]) < 450);
+        if (!next.length) break;
+        stops.push(pick(next));
+      }
+      if (stops.length < 3) { this.api.toast('Te weinig cafés hier. Probeer de binnenstad!'); return; }
+      // a proper crawl always takes in one of the classics
+      if (!stops.some(s => FAV_CAFES.has(s[7]))) {
+        const last = stops[stops.length - 1];
+        const fav = all.filter(s => FAV_CAFES.has(s[7])).sort((a, b) => Math.hypot(a[0] - last[0], a[1] - last[1]) - Math.hypot(b[0] - last[0], b[1] - last[1]))[0];
+        if (fav && Math.hypot(fav[0] - last[0], fav[1] - last[1]) < 2500) stops.push(fav);
+      }
+      const at = (s) => [s[0] + s[2] * 3, s[1] + s[3] * 3, s[7] || 'het café'];
+      const cps = stops.map(at);
+      this.tipsy = 0;
+      const extra = Math.hypot(cps[cps.length - 1][0] - cps[cps.length - 2][0], cps[cps.length - 1][1] - cps[cps.length - 2][1]) / 3;
+      this.mission = { type: 'kroeg', key: 'kroeg', title: 'Kroegentocht', cps, k: 0, x: cps[0][0], z: cps[0][1], t: 0, limit: 60 + cps.length * 55 + extra };
+      this.api.toast(`Kroegentocht! ${cps.length} cafés, eerste stop: ${cps[0][2]}`);
+      this.sound.ding();
+      return;
+    }
+    if (type === 'klassiek') {
+      // the four classics, by bike: Blonde Pater, Samson, Camelot, then out to Café Jos
+      const all = [];
+      for (const list of this.world.shopsByTile.values()) for (const s of list) if (FAV_CAFES.has(s[7])) all.push(s);
+      const cps = ['Blonde Pater', 'Samson', 'Camelot', 'Café Jos'].map(n => all.find(s => s[7] === n)).filter(Boolean).map(s => [s[0] + s[2] * 3, s[1] + s[3] * 3, s[7]]);
+      if (cps.length < 2) { this.api.toast('De klassiekers zijn nog niet geladen, probeer het zo nog eens'); return; }
+      this.api.startBike(cps[0][0] + 40, cps[0][1] + 30, cps[0]);
+      this.tipsy = 0;
+      this.mission = { type: 'kroeg', key: 'klassiek', title: 'Klassiekers', cps, k: 0, x: cps[0][0], z: cps[0][1], t: 0, limit: 480 };
+      this.api.toast('Nijmeegse klassiekers! Eerst naar de Blonde Pater');
+      this.sound.ding();
+      return;
+    }
+    if (type === 'bikerace') {
+      // over the Snelbinder, the cycle bridge along the railway, to the station
+      const line = (this.world.meta?.bridges || []).filter(b => b.n === 'Snelbinder').flatMap(b => b.p);
+      const cps = [[11560, 8904, 'Snelbinder op'], [11425, 9376, 'Boven de Waal'], [11308, 9759, 'Snelbinder af'], [11058, 10560, 'Finish bij het station']];
+      if (line.length > 5) this.api.startBike(line[1][0], line[1][2], [line[5][0], line[5][2]], true);
+      else this.api.startBike(11581, 8598, cps[0]);
+      this.mission = { type: 'race', key: 'bikerace', title: 'Snelbinder-sprint', cps, k: 0, x: cps[0][0], z: cps[0][1], t: 0, count: 3.5, prize: 80, r: 14 };
+      this.api.toast('Snelbinder-sprint! Klaar voor de start…');
+      return;
+    }
     if (type === 'fries') {
       this.api.startBird(11813, 10135);
       this.friesBoost = true;
@@ -698,24 +890,47 @@ export class Game {
       m.count -= dt;
       player.speed = 0;
       if (Math.ceil(m.count) !== before) { if (m.count > 0) { this.api.toast(String(Math.ceil(m.count))); this.sound.ding(); } else { this.api.toast('GO!'); this.sound.horn(); } }
-      m.text = 'Bruggenrace'; m.info = 'start over ' + Math.max(0, Math.ceil(m.count));
+      m.text = m.title || 'Bruggenrace'; m.info = 'start over ' + Math.max(0, Math.ceil(m.count));
       return;
     }
     m.t += dt;
     const cp = m.cps[m.k];
     m.text = `${m.k + 1}/${m.cps.length}: ${cp[2]}`;
     m.info = `${Math.floor(m.t / 60)}:${(m.t % 60).toFixed(1).padStart(4, '0')}`;
-    if (d < 22) {
+    if (d < (m.r || 22)) {
       m.k++;
       this.sound.ding();
       if (m.k >= m.cps.length) {
-        const rec = this.best('race', m.t);
-        const prize = 100 + (rec ? 150 : 0);
+        const rec = this.best(m.key || 'race', m.t);
+        const prize = (m.prize || 100) + (rec ? 150 : 0);
         this.money += prize; this.saveMoney();
         this.api.toast(`Finish in ${Math.floor(m.t / 60)}:${(m.t % 60).toFixed(1).padStart(4, '0')}${rec ? ' — nieuw record!' : ''}  + € ${prize}`);
         this.mission = null;
         return;
       }
+      m.x = m.cps[m.k][0]; m.z = m.cps[m.k][1];
+    }
+  }
+  updateKroeg(dt, player, d) {
+    const m = this.mission;
+    m.t += dt;
+    const left = m.limit - m.t;
+    m.text = `${m.title || 'Kroegentocht'} ${m.k + 1}/${m.cps.length}: ${m.cps[m.k][2]}`;
+    m.info = `nog ${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`;
+    if (left <= 0) { this.failMission(pick(['Sluitingstijd! De barman zet de stoelen op tafel', 'Te laat, de kroeg is dicht. Patat dan maar?'])); return; }
+    if (d < 9 && Math.abs(player.speed) < 6) {
+      m.k++;
+      this.tipsy = Math.min(5, (this.tipsy || 0) + 1);
+      this.sound.ding(); setTimeout(() => this.sound.ding(), 180);
+      if (m.k >= m.cps.length) {
+        const rec = this.best(m.key || 'kroeg', m.t);
+        const prize = (m.key === 'klassiek' ? 250 : 40 * m.cps.length) + (rec ? 100 : 0);
+        this.money += prize; this.saveMoney();
+        this.api.toast(`${m.title || 'Kroegentocht'} voltooid in ${Math.floor(m.t / 60)}:${String(Math.floor(m.t % 60)).padStart(2, '0')}${rec ? ' — record!' : ''}  + € ${prize}. Hik!`);
+        this.mission = null;
+        return;
+      }
+      this.api.toast(pick(['Proost!', 'Gezondheid!', 'Eentje dan. Nog eentje.', 'Een Vierdaagse-biertje!', 'Op Nijmegen!', 'Nog een rondje!']) + `  Volgende: ${m.cps[m.k][2]}`);
       m.x = m.cps[m.k][0]; m.z = m.cps[m.k][1];
     }
   }
@@ -747,6 +962,7 @@ export class Game {
     this.beacon.position.set(m.x, gy + 60, m.z);
     this.ring.position.set(m.x, gy + 1 + Math.sin(performance.now() / 300) * 0.4, m.z);
     if (m.type === 'race') return this.updateRace(dt, player, d);
+    if (m.type === 'kroeg') return this.updateKroeg(dt, player, d);
     if (m.type === 'fries') { this.beacon.visible = false; return this.updateFriesChallenge(dt, player); }
     m.text = m.stage === 'pickup' ? 'Haal het pakketje op' : `Bezorg in ${m.name}`;
     m.info = m.stage === 'deliver' ? `nog ${Math.floor(m.t / 60)}:${String(Math.floor(m.t % 60)).padStart(2, '0')} · € ${m.reward}` : '';
@@ -790,6 +1006,30 @@ export class Game {
     let best = null, bd = maxD;
     for (const c of this.cars) { const d = Math.hypot(c.pos.x - x, c.pos.z - z); if (d < bd) { bd = d; best = c; } }
     return best;
+  }
+  // a cyclist close by, whose bike the player can take
+  nearestCyclist(x, z, maxD) {
+    let best = null, bd = maxD;
+    for (const p of this.peds) { if (p.type !== 'bike' || p.state === 'down') continue; const d = Math.hypot(p.pos.x - x, p.pos.z - z); if (d < bd) { bd = d; best = p; } }
+    return best;
+  }
+  // the cyclist is left standing on the path, and chases you
+  takeBike(p) {
+    this.scene.remove(p.mesh);
+    this.peds.splice(this.peds.indexOf(p), 1);
+    const w = this.spawnPed(p.pos.x, p.pos.z);
+    if (w) { w.pos.copy(p.pos); w.state = 'flee'; w.chase = true; w.t = 6; }
+    this.addHeat(0.5);
+  }
+  // a bicycle rack (from OpenStreetMap) within reach
+  bikeRackNear(x, z, maxD) {
+    const W = this.world, T = 1000, NT = 17;
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+      const list = W.propsByTile?.get((Math.floor(z / T) + b) * NT + Math.floor(x / T) + a);
+      if (!list) continue;
+      for (const s of list) if (s[0] === 4 && Math.hypot(s[1] - x, s[2] - z) < maxD) return s;
+    }
+    return null;
   }
   // a driver gets out of a car that the player takes, and is not pleased
   ejectDriver(c) {
@@ -860,6 +1100,12 @@ export class Game {
       this.scene.add(m); cars.push(m);
     }
     const tr = { r: at.r, s: at.s, dir: Math.random() < 0.5 ? 1 : -1, speed: 0, target: rnd(24, 33), cars, trail: [], hornT: 0, stopT: 0, pos: new THREE.Vector3(), heading: 0 };
+    // waiting on a platform? send this one towards you
+    if (this.waitingAt) {
+      const q = this.sample(at.r, at.s, {});
+      const toward = (this.waitingAt.x - q.x) * q.dx + (this.waitingAt.z - q.z) * q.dz;
+      tr.dir = toward > 0 ? 1 : -1;
+    }
     // run it a little so the carriages have a trail to follow
     for (let k = 0; k < 130; k++) this.moveTrain(tr, 1);
     this.trains.push(tr);
@@ -875,14 +1121,62 @@ export class Game {
     const x = q.x - hz * off, z = q.z + hx * off;
     const last = tr.trail[tr.trail.length - 1];
     if (!last || Math.hypot(x - last[0], z - last[2]) > 1) { tr.trail.push([x, y, z]); if (tr.trail.length > 140) tr.trail.shift(); }
+    if (tr.pos.lengthSq()) { const mx = x - tr.pos.x, mz = z - tr.pos.z; if (mx * mx + mz * mz > 1e-4) tr.heading = Math.atan2(mx, mz); }
     tr.pos.set(x, y, z);
+  }
+  // the nearest station ahead of the train, along its direction of travel, within 450 m
+  stationAhead(tr) {
+    const list = this.api.stations?.() || [];
+    if (!list.length) return null;
+    const hx = Math.sin(tr.heading), hz = Math.cos(tr.heading);
+    let best = null;
+    for (const st of list) {
+      if (st.n === tr.leaving) continue;
+      const dx = st.x - tr.pos.x, dz = st.z - tr.pos.z, d = Math.hypot(dx, dz);
+      if (d > 450) continue;
+      const along = dx * hx + dz * hz, side = Math.abs(dx * hz - dz * hx);
+      if (along < -2 || side > 60) continue;
+      if (!best || along < best.d) best = { n: st.n, d: Math.max(0, along) };
+    }
+    if (!best) tr.leaving = tr.leaving && list.some(st => st.n === tr.leaving && Math.hypot(st.x - tr.pos.x, st.z - tr.pos.z) < 300) ? tr.leaving : null;
+    return best;
+  }
+  // a train standing still close by, to get on
+  trainNear(x, z, maxD) {
+    for (const tr of this.trains || []) {
+      if (tr.speed > 1.5) continue;
+      for (const m of tr.cars) if (Math.hypot(m.position.x - x, m.position.z - z) < maxD + 12) {
+        const fx = Math.sin(m.rotation.y), fz = Math.cos(m.rotation.y), dx = x - m.position.x, dz = z - m.position.z;
+        if (Math.abs(dx * fx + dz * fz) < 13 && Math.abs(dx * fz - dz * fx) < maxD) return tr;
+      }
+    }
+    return null;
   }
   updateTrains(dt, player, playerMode) {
     const px = player.pos.x, pz = player.pos.z;
-    if (this.trains.length < this.maxTrains && this.roads.some(r => r.kind === 7)) this.spawnTrain(px, pz);
+    // someone on foot near a station gets a train soon
+    const st = playerMode === 'foot' ? (this.api.stations?.() || []).find(q => Math.hypot(q.x - px, q.z - pz) < 160) : null;
+    this.waitingAt = st || null;
+    const nearTrain = this.trains.some(tr => Math.hypot(tr.pos.x - px, tr.pos.z - pz) < 900);
+    if ((this.trains.length < this.maxTrains || (st && !nearTrain && this.trains.length < this.maxTrains + 1)) && this.roads.some(r => r.kind === 7)) this.spawnTrain(px, pz);
     for (const tr of [...this.trains]) {
-      if (Math.hypot(tr.pos.x - px, tr.pos.z - pz) > 1600) { tr.cars.forEach(m => { this.scene.remove(m); m.geometry.dispose(); }); this.trains.splice(this.trains.indexOf(tr), 1); continue; }
-      tr.speed += Math.max(-4 * dt, Math.min(1.2 * dt, tr.target - tr.speed));
+      if (this.ride !== tr && Math.hypot(tr.pos.x - px, tr.pos.z - pz) > 1600) { tr.cars.forEach(m => { this.scene.remove(m); m.geometry.dispose(); }); this.trains.splice(this.trains.indexOf(tr), 1); continue; }
+      // stop at stations: brake towards the platform, wait, then pull away
+      let want = tr.target;
+      if (tr.stopT > 0) {
+        tr.stopT -= dt; want = 0;
+        if (tr.stopT <= 0) { tr.leaving = tr.atStation; tr.atStation = null; if (this.ride === tr) this.api.toast('De trein vertrekt. Volgende halte…'); this.sound.trainHorn?.(0.4); }
+      } else {
+        const st = this.stationAhead(tr);
+        if (st) {
+          want = Math.min(want, Math.sqrt(2 * 1.1 * Math.max(0, st.d - 4)) + 0.5);
+          if (st.d < 9 && tr.speed < 3) {
+            tr.stopT = this.ride === tr ? 14 : 10; tr.atStation = st.n; tr.speed = 0;
+            if (this.ride === tr) { this.api.toast(`Station ${st.n}. ${this.api.touch ? 'In/Uit' : 'F'}: uitstappen`); this.sound.ding(); }
+          }
+        }
+      }
+      tr.speed += Math.max(-4 * dt, Math.min(1.2 * dt, want - tr.speed));
       this.moveTrain(tr, tr.speed * dt);
       // place the carriages along the trail behind the front
       let need = 0, k = tr.trail.length - 1, acc = 0;
@@ -898,7 +1192,7 @@ export class Game {
       tr.hornT -= dt;
       if (d < 120 && tr.hornT < 0) { tr.hornT = 9; this.sound.trainHorn?.(1 - d / 140); }
       // anything on the track gets hit
-      if (playerMode === 'car' || playerMode === 'foot') {
+      if ((playerMode === 'car' || playerMode === 'foot' || playerMode === 'bike') && this.ride !== tr) {
         for (const m of tr.cars) {
           const dx = px - m.position.x, dz = pz - m.position.z;
           const fx = Math.sin(m.rotation.y), fz = Math.cos(m.rotation.y);
@@ -927,11 +1221,72 @@ export class Game {
     this.heat = 0; this.stars = 0; this.mission = null;
   }
 
+  // ---------------------------------------------------------- Vierdaagse crosses to collect
+  initCrosses() {
+    const pl = this.api.places?.() || [];
+    const towns = pl.filter(p => p.t === 'woonkern' || p.t === 'deelkern');
+    const wijken = pl.filter(p => p.t === 'wijk').sort((a, b) => a.n < b.n ? -1 : 1).filter((p, i) => i % 12 === 0);
+    const seen = new Set();
+    this.crosses = [];
+    for (const p of [...towns, ...wijken]) if (!seen.has(p.n)) { seen.add(p.n); this.crosses.push({ id: p.n, x: p.x, z: p.z, snap: true }); }
+    // three up high, for the gull or the plane
+    this.crosses.push({ id: 'Stevenstoren', x: 11735.7, z: 10070.3, h: 72.5 }, { id: 'Erasmustoren', x: 12020.8, z: 13274.4, y: 116 }, { id: 'Waalbrugboog', arch: true, x: 12300, z: 9700 });
+    try { this.got = new Set(JSON.parse(localStorage.getItem('nijmegen3d.kruisjes')) || []); } catch { this.got = new Set(); }
+    const gold = new THREE.MeshPhongMaterial({ color: 0xffc93c, emissive: 0x6a4600, shininess: 110, specular: 0xffffff });
+    const cg = merge([coloredBox(0.42, 1.7, 0.16, 0, 0, 0, '#fff'), coloredBox(1.3, 0.42, 0.16, 0, 0.25, 0, '#fff')]);
+    this.crossGeo = cg; this.crossMat = gold;
+    this.beamGeo = new THREE.CylinderGeometry(0.5, 0.5, 70, 8, 1, true); this.beamGeo.translate(0, 35, 0);
+    this.beamMat = new THREE.MeshBasicMaterial({ color: 0xffd65a, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending });
+    this.crossT = 0;
+  }
+  resetCrosses() {
+    this.got.clear();
+    try { localStorage.removeItem('nijmegen3d.kruisjes'); } catch {}
+  }
+  updateCrosses(dt, player) {
+    this.crossT += dt;
+    const px = player.pos.x, pz = player.pos.z;
+    for (const c of this.crosses) {
+      if (this.got.has(c.id)) { if (c.mesh) { this.scene.remove(c.mesh); c.mesh = null; } continue; }
+      const d = Math.hypot(c.x - px, c.z - pz);
+      if (d > 700) { if (c.mesh) { this.scene.remove(c.mesh); c.mesh = null; } continue; }
+      if (!c.mesh) {
+        if (c.snap && !c.snapped) { const r = this.world.roadNear(c.x, c.z, 150); if (!r) continue; c.x = r.x; c.z = r.z; c.snapped = true; }
+        if (c.arch) {
+          const A = this.world.archZones?.find(a => Math.hypot(a.mx - 12350, a.mz - 9750) < 500);
+          if (!A) continue;
+          const m = (A.a + A.b) / 2;
+          c.x = A.mx + A.ux * m; c.z = A.mz + A.uz * m;
+          c.cy = this.world.surfaceAt(c.x, c.z, 1e4) + 0.15 * 244 + 2;
+        } else c.cy = c.y ?? (c.h ? this.world.terrain.heightAt(c.x, c.z) + c.h : this.world.surfaceAt(c.x, c.z, 1e4) + 1.5);
+        c.mesh = new THREE.Group();
+        const cross = new THREE.Mesh(this.crossGeo, this.crossMat); c.mesh.add(cross); c.mesh.userData.cross = cross;
+        if (!c.h && !c.y && !c.arch) { const beam = new THREE.Mesh(this.beamGeo, this.beamMat); beam.position.y = -1.5; c.mesh.add(beam); }
+        c.mesh.position.set(c.x, c.cy, c.z);
+        this.scene.add(c.mesh);
+      }
+      c.mesh.userData.cross.rotation.y = this.crossT * 2.2;
+      c.mesh.userData.cross.position.y = Math.sin(this.crossT * 2 + c.x) * 0.2;
+      if (d < 4 && Math.abs(player.pos.y + 1 - c.cy) < 4.5) {
+        this.got.add(c.id);
+        try { localStorage.setItem('nijmegen3d.kruisjes', JSON.stringify([...this.got])); } catch {}
+        const n = this.got.size, all = this.crosses.length;
+        const prize = c.snap ? 25 : 100;
+        this.money += prize;
+        this.sound.ding(); this.sound.tambourine?.(0.8);
+        if (n === all) { this.money += 1000; this.api.toast(`Alle ${all} Vierdaagsekruisjes! Je bent officieel een Nijmegenaar  + € 1000`); this.sound.horn(); }
+        else this.api.toast(`Vierdaagsekruisje ${n}/${all}${c.snap ? '' : ' — die hing hoog!'}  + € ${prize}`);
+        this.saveMoney();
+      }
+    }
+  }
+  crossDots(px, pz, r) { return this.crosses.filter(c => !this.got.has(c.id) && Math.hypot(c.x - px, c.z - pz) < r); }
+
   update(dt, player, playerMode) {
     this.graphT -= dt;
     if (this.graphT <= 0) { this.graphT = 1.5; this.buildGraph(player.pos.x, player.pos.z); }
     if (!this.roads.length) return;
-    const ground = playerMode === 'car' || playerMode === 'foot';
+    const ground = playerMode === 'car' || playerMode === 'foot' || playerMode === 'bike';
     const low = player.pos.y - this.world.terrain.heightAt(player.pos.x, player.pos.z) < 90;
     if (ground || this.cars.length) this.updateTraffic(dt, player, playerMode);
     if (ground || low || this.peds.length) this.updatePeds(dt, player, playerMode);
@@ -941,6 +1296,8 @@ export class Game {
     this.updatePolice(dt, player, playerMode);
     this.updateTrains(dt, player, playerMode);
     this.updateMission(dt, player);
+    this.updateCrosses(dt, player);
+    if (this.tipsy > 0 && this.mission?.type !== 'kroeg') this.tipsy = Math.max(0, this.tipsy - dt / 25);
   }
 }
 const tmpS = {};

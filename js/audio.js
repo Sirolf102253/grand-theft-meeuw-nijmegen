@@ -80,6 +80,10 @@ export class Sound {
       lfoF = 18 + spd * 0.4; lfoA = 0.08; wind = 0.08 + spd / 300;
     } else if (mode === 'bird') {
       vol = 0; wind = 0.05 + spd / 60;
+    } else if (mode === 'train') {
+      f = 28 + spd * 1.4; vol = 0.05 + spd / 300; cut = 260 + spd * 12; lfoF = spd * 0.35; lfoA = 0.12; wind = spd / 200;
+    } else if (mode === 'bike') {
+      vol = 0; wind = spd / 90;
     } else if (mode === 'foot') {
       vol = 0; wind = 0;
     }
@@ -245,5 +249,6 @@ export class Sound {
     }
     this.rainN.gain.setTargetAtTime(level * 0.18, this.ctx.currentTime, 0.8);
   }
+  bell() { if (this.ok()) { for (const d of [0, 0.16]) { this.tone('sine', 2350, 2350, 0.35, 0.22, d); this.tone('sine', 3130, 3130, 0.25, 0.14, d); } } }
   ding() { if (this.ok()) { this.tone('sine', 1320, 1320, 0.25, 0.25); this.tone('sine', 1760, 1760, 0.4, 0.2, 0.12); } }
 }
