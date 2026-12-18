@@ -52,7 +52,7 @@ Het introscherm laat je in het centrum beginnen, of op een van de plekken onder 
 | Meeuw | Spatie flappen, sturen als het vliegtuig, landen op daken kan | joystick, Snel, Flap |
 | Slaan en wapens | G slaan of het wapen gebruiken, X wisselen | Slaan, tik op het wapen |
 | Eerste persoon | C tot "Eerste persoon", klik voor muisbesturing (Esc laat los), W/S lopen, A/D zijwaarts | sleep om rond te kijken |
-| Overal | F instappen, stelen, kopen of uitstappen; 4 of de knop Meeuw: meeuw worden en terug; J klussen; M kaart; N dag/avond/nacht; B weer; C camera; R terugzetten; T toeter; V geluid; H hulp; Esc menu | knoppen bovenin en rechts |
+| Overal | F instappen, stelen, kopen of uitstappen; 4 of de knop Meeuw: meeuw worden en terug; J klussen; M kaart; N naar het volgende dagdeel; B weer; C camera; R terugzetten; T toeter; V geluid; H hulp; Esc menu | knoppen bovenin en rechts |
 
 Slepen is rondkijken, scrollen of knijpen is zoomen.
 
@@ -137,7 +137,8 @@ De sterren kwijtraken kan in een spuiterij: rij langzaam naar binnen (🔧 op de
 - 50 Vierdaagsekruisjes, verspreid over de stad, sommige hoog. Wie alles vindt, krijgt € 1000.
 - Gejatte friet: als meeuw duik je op mensen met een zak friet.
 - De tamboerijnvrouw en de Romeinse legionair lopen soms rond; je krijgt pas een melding als je echt dichtbij bent.
-- Een reuzenbadeend op de Waal, zwermen meeuwen, dag en nacht, zon, bewolking en regen.
+- Een reuzenbadeend op de Waal, zwermen meeuwen, zon, bewolking en regen.
+- **Dag en nacht.** De klok loopt: een speldag duurt 24 minuten, de nacht gaat twee keer zo snel. De zon komt op in het oosten en gaat onder in het westen, met een roze ochtend en een oranje avond. 's Avonds gaan lantaarns, etalages en ramen aan, 's nachts zie je sterren. Rechts staat de klok. N springt naar het volgende dagdeel, en in het menu zet je de klok stil.
 
 ## Nijmegen in het spel
 
@@ -175,7 +176,7 @@ Gebouwen komen uit de 3D BAG en krijgen een gevelshader met ramen, deuren, winke
 
 **Bruggen:** de Waalbrug, De Oversteek, de Snelbinder (fietsbrug langs het spoor) en de spoorbrug. Je kunt erover rijden, fietsen en lopen.
 
-**Cafés:** alle horeca uit OpenStreetMap heeft een terras. Café Camelot aan de Grote Markt heeft een eigen gevel: een groen naambord met gouden letters, een gestreepte luifel, lantaarns en een zwaard in de steen op het terras. De klassiekers hebben uithangborden, lichtslingers en grotere terrassen: Café Jos, Camelot, De Blonde Pater, Samson en Grand Café Moenen.
+**Cafés:** alle horeca uit OpenStreetMap heeft een terras. Café Camelot aan de Grote Markt heeft een eigen gevel: een groen naambord met gouden letters, een gestreepte luifel, lantaarns en een zwaard in de steen op het terras. The Black Fox aan het Kelfkensbos, waar de keiharde menukaart ligt, heeft een zwart bord met een koperen vossenkop (en staat niet in OpenStreetMap, dus `SHOP_ADD` in `process.py` voegt hem toe). De klassiekers hebben uithangborden, lichtslingers en grotere terrassen: Café Jos, Camelot, De Blonde Pater, Samson, Grand Café Moenen en The Black Fox.
 
 **Ondergrond:**
 

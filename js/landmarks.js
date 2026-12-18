@@ -1308,30 +1308,22 @@ function stadhuis(scene, T) {
   scene.add(grp);
 }
 
-// Café Camelot on the Grote Markt: a green name board with gold letters over the serre, a striped
-// awning, two lanterns, and on the terrace a sword in the stone
-function camelot(scene, T) {
-  const P = [11888.59, 10126.19], n = [-0.235, 0.972], t = [-n[1], n[0]];
+// café fronts made by hand: a name board, a striped awning and two lanterns on the facade
+function cafeFront(scene, T, f) {
+  const P = f.at, n = f.n, t = [-n[1], n[0]];
   const y0 = T.heightAt(P[0] + n[0] * 1.5, P[1] + n[1] * 1.5);
   const at = (along, out) => [P[0] + t[0] * along + n[0] * out, P[1] + t[1] * along + n[1] * out];
   const rot = Math.atan2(n[0], n[1]);
   const grp = new THREE.Group();
-  // the name board
-  const sign = canvasTex(1024, 160, (g, w, h) => {
-    g.fillStyle = '#123b2a'; g.fillRect(0, 0, w, h);
-    g.strokeStyle = '#d8b04a'; g.lineWidth = 8; g.strokeRect(10, 10, w - 20, h - 20);
-    g.fillStyle = '#e7c35a'; g.font = '700 92px Georgia, "Times New Roman", serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText('CAFÉ CAMELOT', w / 2 + 34, h / 2 + 6);
-    // a little crown before the name
-    g.beginPath(); g.moveTo(70, 112); g.lineTo(70, 62); g.lineTo(92, 86); g.lineTo(112, 52); g.lineTo(132, 86); g.lineTo(154, 62); g.lineTo(154, 112); g.closePath(); g.fill();
-  }, false);
-  const green = new THREE.MeshLambertMaterial({ color: 0x123b2a });
-  const board = new THREE.Mesh(new THREE.BoxGeometry(5.4, 0.84, 0.12), [green, green, green, green, new THREE.MeshLambertMaterial({ map: sign }), green]);
+  const bw = f.board, H = f.height;
+  const sign = canvasTex(1024, 160, f.draw, false);
+  const plain = new THREE.MeshLambertMaterial({ color: f.color });
+  const board = new THREE.Mesh(new THREE.BoxGeometry(bw, 0.84, 0.12), [plain, plain, plain, plain, new THREE.MeshLambertMaterial({ map: sign }), plain]);
   const [bx, bz] = at(0, 0.16);
-  board.position.set(bx, y0 + 3.05, bz); board.rotation.y = rot; grp.add(board);
-  // a striped awning sloping out over the windows, with a short valance
-  const stripes = canvasTex(256, 32, (g, w, h) => { for (let x = 0; x < w; x += 32) { g.fillStyle = (x / 32) % 2 ? '#efe6d0' : '#7a1f2b'; g.fillRect(x, 0, 32, h); } });
-  stripes.repeat.set(5.8 / 1.2, 1);
+  board.position.set(bx, y0 + H, bz); board.rotation.y = rot; grp.add(board);
+  const stripes = canvasTex(256, 32, (g, w, h) => { for (let x = 0; x < w; x += 32) { g.fillStyle = (x / 32) % 2 ? f.stripes[1] : f.stripes[0]; g.fillRect(x, 0, 32, h); } });
+  const W = bw / 2 + 0.2, D = 1.5;
+  stripes.repeat.set(W * 2 / 1.2, 1);
   const awnMat = new THREE.MeshLambertMaterial({ map: stripes, side: THREE.DoubleSide });
   const quad = (a, b, c, d) => {
     const g = new THREE.BufferGeometry();
@@ -1340,29 +1332,61 @@ function camelot(scene, T) {
     g.computeVertexNormals();
     return new THREE.Mesh(g, awnMat);
   };
-  const W = 2.9, D = 1.5;
+  const top = y0 + H - 0.45, low = top - 0.45;
   const [l0x, l0z] = at(-W, 0.1), [r0x, r0z] = at(W, 0.1), [l1x, l1z] = at(-W, D), [r1x, r1z] = at(W, D);
-  grp.add(quad([l0x, y0 + 2.6, l0z], [r0x, y0 + 2.6, r0z], [r1x, y0 + 2.15, r1z], [l1x, y0 + 2.15, l1z]));
-  grp.add(quad([l1x, y0 + 2.15, l1z], [r1x, y0 + 2.15, r1z], [r1x, y0 + 1.9, r1z], [l1x, y0 + 1.9, l1z]));
-  // lanterns at both ends of the board
+  grp.add(quad([l0x, top, l0z], [r0x, top, r0z], [r1x, low, r1z], [l1x, low, l1z]));
+  grp.add(quad([l1x, low, l1z], [r1x, low, r1z], [r1x, low - 0.25, r1z], [l1x, low - 0.25, l1z]));
   const frame = new THREE.MeshLambertMaterial({ color: 0x1a1a1a }), glow = new THREE.MeshBasicMaterial({ color: 0xffd27a });
   for (const s of [-1, 1]) {
-    const [lx, lz] = at(s * 3.05, 0.35);
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.4), frame); arm.position.set(lx - n[0] * 0.15, y0 + 3.3, lz - n[1] * 0.15); arm.rotation.y = rot; grp.add(arm);
-    const cage = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.38, 0.26), frame); cage.position.set(lx, y0 + 3.1, lz); grp.add(cage);
-    const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.3, 0.2), glow); lamp.position.set(lx, y0 + 3.1, lz); grp.add(lamp);
+    const [lx, lz] = at(s * (bw / 2 + 0.35), 0.35);
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.4), frame); arm.position.set(lx - n[0] * 0.15, y0 + H + 0.25, lz - n[1] * 0.15); arm.rotation.y = rot; grp.add(arm);
+    const cage = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.38, 0.26), frame); cage.position.set(lx, y0 + H + 0.05, lz); grp.add(cage);
+    const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.3, 0.2), glow); lamp.position.set(lx, y0 + H + 0.05, lz); grp.add(lamp);
   }
-  // the sword in the stone, at the edge of the terrace
-  const [sx, sz] = at(3.6, 2.2);
-  const gy = T.heightAt(sx, sz);
-  const stone = new THREE.Mesh(new THREE.DodecahedronGeometry(0.55, 0), new THREE.MeshLambertMaterial({ color: 0x8d8a84, flatShading: true }));
-  stone.scale.set(1.2, 0.7, 1); stone.position.set(sx, gy + 0.3, sz); grp.add(stone);
-  const steel = new THREE.MeshPhongMaterial({ color: 0xcfd5d8, shininess: 120 }), gold = new THREE.MeshLambertMaterial({ color: 0xd4a73a });
-  const blade = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.9, 0.02), steel); blade.position.set(sx, gy + 1.0, sz); grp.add(blade);
-  const guard = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.05, 0.06), gold); guard.position.set(sx, gy + 1.47, sz); grp.add(guard);
-  const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.2, 6), new THREE.MeshLambertMaterial({ color: 0x4a2c16 })); grip.position.set(sx, gy + 1.6, sz); grp.add(grip);
-  const pommel = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 6), gold); pommel.position.set(sx, gy + 1.72, sz); grp.add(pommel);
+  f.extra?.(grp, at, y0);
   scene.add(grp);
+}
+
+// Café Camelot on the Grote Markt: green and gold, and a sword in the stone on the terrace
+function camelot(scene, T) {
+  cafeFront(scene, T, {
+    at: [11888.59, 10126.19], n: [-0.235, 0.972], board: 5.4, height: 3.05, color: 0x123b2a, stripes: ['#7a1f2b', '#efe6d0'],
+    draw: (g, w, h) => {
+      g.fillStyle = '#123b2a'; g.fillRect(0, 0, w, h);
+      g.strokeStyle = '#d8b04a'; g.lineWidth = 8; g.strokeRect(10, 10, w - 20, h - 20);
+      g.fillStyle = '#e7c35a'; g.font = '700 92px Georgia, "Times New Roman", serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText('CAFÉ CAMELOT', w / 2 + 34, h / 2 + 6);
+      g.beginPath(); g.moveTo(70, 112); g.lineTo(70, 62); g.lineTo(92, 86); g.lineTo(112, 52); g.lineTo(132, 86); g.lineTo(154, 62); g.lineTo(154, 112); g.closePath(); g.fill();
+    },
+    extra: (grp, at) => {
+      const [sx, sz] = at(3.6, 2.2), gy = T.heightAt(sx, sz);
+      const stone = new THREE.Mesh(new THREE.DodecahedronGeometry(0.55, 0), new THREE.MeshLambertMaterial({ color: 0x8d8a84, flatShading: true }));
+      stone.scale.set(1.2, 0.7, 1); stone.position.set(sx, gy + 0.3, sz); grp.add(stone);
+      const steel = new THREE.MeshPhongMaterial({ color: 0xcfd5d8, shininess: 120 }), gold = new THREE.MeshLambertMaterial({ color: 0xd4a73a });
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.9, 0.02), steel); blade.position.set(sx, gy + 1.0, sz); grp.add(blade);
+      const guard = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.05, 0.06), gold); guard.position.set(sx, gy + 1.47, sz); grp.add(guard);
+      const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.2, 6), new THREE.MeshLambertMaterial({ color: 0x4a2c16 })); grip.position.set(sx, gy + 1.6, sz); grp.add(grip);
+      const pommel = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 6), gold); pommel.position.set(sx, gy + 1.72, sz); grp.add(pommel);
+    },
+  });
+}
+
+// The Black Fox on the Kelfkensbos, where the hard menu lies: a black board with a fox
+function blackFox(scene, T) {
+  cafeFront(scene, T, {
+    at: [12281.37, 10259.37], n: [0.349, -0.937], board: 4.6, height: 3.3, color: 0x0e0e10, stripes: ['#16161a', '#c9c2b2'],
+    draw: (g, w, h) => {
+      g.fillStyle = '#0e0e10'; g.fillRect(0, 0, w, h);
+      g.strokeStyle = '#c47a3a'; g.lineWidth = 6; g.strokeRect(12, 12, w - 24, h - 24);
+      // a fox head: ears, cheeks and a pointed snout, in copper
+      g.fillStyle = '#c47a3a';
+      g.beginPath(); g.moveTo(60, 50); g.lineTo(78, 26); g.lineTo(92, 56); g.lineTo(120, 56); g.lineTo(134, 26); g.lineTo(152, 50);
+      g.lineTo(150, 92); g.lineTo(106, 134); g.lineTo(62, 92); g.closePath(); g.fill();
+      g.fillStyle = '#0e0e10'; g.beginPath(); g.arc(88, 80, 6, 0, 7); g.arc(124, 80, 6, 0, 7); g.fill();
+      g.fillStyle = '#efe6d0'; g.font = '700 86px "Barlow Condensed", "Arial Narrow", Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText('THE BLACK FOX', w / 2 + 60, h / 2 + 4);
+    },
+  });
 }
 
 export function buildLandmarks(scene, terrain, lm = {}, world = null) {
@@ -1389,4 +1413,5 @@ export function buildLandmarks(scene, terrain, lm = {}, world = null) {
   kerkboog(scene, terrain);
   stadhuis(scene, terrain);
   camelot(scene, terrain);
+  blackFox(scene, terrain);
 }

@@ -659,7 +659,7 @@ export function makeShopMaterial(wallMat) {
   });
 }
 // the city's best-loved pubs get the full treatment
-export const FAV_CAFES = new Set(['Café Jos', 'Camelot', 'Blonde Pater', 'Samson', 'Grand Café Moenen']);
+export const FAV_CAFES = new Set(['Café Jos', 'Camelot', 'Blonde Pater', 'Samson', 'Grand Café Moenen', 'The Black Fox']);
 const SHOP_KIND = {
   clothes: 1, shoes: 1, boutique: 1, fashion: 1, bag: 1, fashion_accessories: 1, jewelry: 1, sports: 1,
   bakery: 2, butcher: 2, greengrocer: 2, supermarket: 2, convenience: 2, deli: 2, cheese: 2, confectionery: 2, chocolate: 2, wine: 2, alcohol: 2, tobacco: 2, florist: 2, pastry: 2, seafood: 2, coffee: 2, tea: 2,

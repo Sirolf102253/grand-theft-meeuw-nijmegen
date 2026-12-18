@@ -131,7 +131,7 @@ function updateRain(dt) {
 }
 function cycleWeather() {
   weather = { zon: 'bewolkt', bewolkt: 'regen', regen: 'zon' }[weather];
-  applyTime(timeName);
+  applyClock(true);
   sound.rain?.(weather === 'regen' ? 1 : 0);
   toast({ zon: 'De zon breekt door', bewolkt: 'Het betrekt…', regen: pick(['Typisch Nijmeegs weertje', 'Daar komt de bui', 'Fietsers, pak je poncho']) }[weather]);
   saveSettings();
@@ -142,8 +142,31 @@ const TIMES = {
   dag: { sun: [-0.45, 0.78, 0.5], sunC: '#fff3e0', sunI: 2.6, sky: '#bcd4ec', gnd: '#6b6455', hemiI: 2.2, top: '#3f7fcf', hor: '#c6dcec', fog: '#bdd2e2', glow: '#fff2d0', night: 0, stars: 0 },
   avond: { sun: [-0.8, 0.13, 0.58], sunC: '#ffad6a', sunI: 2.2, sky: '#b49aa6', gnd: '#5a4a40', hemiI: 1.2, top: '#36507f', hor: '#f0a878', fog: '#d6a184', glow: '#ffb070', night: 0.45, stars: 0 },
   nacht: { sun: [0.35, 0.55, -0.6], sunC: '#7d8fc4', sunI: 0.35, sky: '#2c3656', gnd: '#0d0d10', hemiI: 0.45, top: '#040814', hor: '#141c30', fog: '#0c1220', glow: '#203050', night: 1, stars: 1 },
+  ochtend: { sun: [0.85, 0.12, 0.45], sunC: '#ffc58a', sunI: 1.7, sky: '#b9bccf', gnd: '#575048', hemiI: 1.25, top: '#4a68a6', hor: '#f2c49a', fog: '#d8c3b0', glow: '#ffc890', night: 0.35, stars: 0 },
 };
 let timeName = 'dag';
+// the clock: 24 game hours in 24 real minutes, nights twice as fast; the sun rises in the east and sets in the west
+let clock = 13, cycleOn = true, clockT = 0, clockSaveT = 0;
+const DAY_KEYS = [[0, 'nacht'], [5.3, 'nacht'], [6.6, 'ochtend'], [8.4, 'dag'], [18.7, 'dag'], [20.4, 'avond'], [21.8, 'nacht'], [24, 'nacht']];
+const PHASE_HOUR = { ochtend: 7, dag: 13, avond: 20.4, nacht: 23.5 };
+const _c1 = new THREE.Color(), _c2 = new THREE.Color(), _sv = new THREE.Vector3(), _mv = new THREE.Vector3();
+function blendTime(h) {
+  let k = 0;
+  while (k < DAY_KEYS.length - 2 && DAY_KEYS[k + 1][0] <= h) k++;
+  const [h0, n0] = DAY_KEYS[k], [h1, n1] = DAY_KEYS[k + 1];
+  let f = h1 > h0 ? (h - h0) / (h1 - h0) : 0; f = f * f * (3 - 2 * f);
+  const A = TIMES[n0], B = TIMES[n1], out = {};
+  for (const key of ['sunC', 'sky', 'gnd', 'top', 'hor', 'fog', 'glow']) out[key] = '#' + _c1.set(A[key]).lerp(_c2.set(B[key]), f).getHexString();
+  for (const key of ['sunI', 'hemiI', 'night', 'stars']) out[key] = A[key] + (B[key] - A[key]) * f;
+  // the sun goes round from east (x+) over the south (z+) to west; at night the moonlight stays put
+  const a = Math.min(Math.PI, Math.max(0, (h - 6.2) / (20.9 - 6.2) * Math.PI));
+  _sv.set(Math.cos(a), 0.06 + Math.sin(a) * 0.82, 0.25 + Math.sin(a) * 0.4).normalize();
+  _mv.set(...TIMES.nacht.sun).normalize();
+  const m = Math.min(1, Math.max(0, (out.night - 0.75) / 0.25));
+  out.sun = _sv.lerp(_mv, m).normalize().toArray();
+  return out;
+}
+const clockText = () => `${String(Math.floor(clock)).padStart(2, '0')}:${String(Math.floor((clock % 1) * 60)).padStart(2, '0')}`;
 
 let world, terrain, meta;
 const vehicles = {};
@@ -152,9 +175,14 @@ let mode = 'car', veh;
 // weather on top of the time of day: 0 sun, 0.6 clouds, 1 rain
 const WEATHER = { zon: 0, bewolkt: 0.6, regen: 1 };
 let weather = 'zon', weatherFog = 1;
+// jump to a part of the day (dag, avond, nacht, ochtend)
 function applyTime(name) {
-  timeName = name;
-  const t0 = TIMES[name], w = WEATHER[weather];
+  clock = PHASE_HOUR[name] ?? 13;
+  applyClock(true);
+}
+function applyClock(save = false) {
+  const t0 = blendTime(clock), w = WEATHER[weather];
+  timeName = t0.night > 0.75 ? 'nacht' : t0.night > 0.3 ? 'avond' : 'dag';
   const night = t0.night > 0.9;
   const grey = (c, g) => '#' + new THREE.Color(c).lerp(new THREE.Color(night ? '#141820' : g), w * 0.85).getHexString();
   const t = { ...t0, sunI: t0.sunI * (1 - 0.65 * w), hemiI: t0.hemiI * (1 + 0.15 * w), top: grey(t0.top, '#7d868f'), hor: grey(t0.hor, '#a7aeb4'),
@@ -177,12 +205,22 @@ function applyTime(name) {
     u.gndCol.value.set(t.gnd).multiplyScalar(t.hemiI / Math.PI);
     world.setNight(t.night);
     if (game) game.night = t.night > 0.5;
-    world.waterMat.color.set(name === 'nacht' ? 0x0b1624 : (name === 'avond' ? 0x40506a : 0x2e5a6e));
+    const nv = t0.night;
+    world.waterMat.color.set(nv < 0.45 ? _c1.set(0x2e5a6e).lerp(_c2.set(0x40506a), nv / 0.45) : _c1.set(0x40506a).lerp(_c2.set(0x0b1624), (nv - 0.45) / 0.55));
     for (const v of Object.values(vehicles)) v.setNight(t.night);
   }
-  $('time').textContent = 'Tijd: ' + { dag: 'dag', avond: 'avond', nacht: 'nacht' }[name];
+  $('time').textContent = 'Tijd: ' + clockText();
+  $('clock').textContent = (t0.night > 0.75 ? '🌙 ' : '☀️ ') + clockText();
+  $('cycleBtn').textContent = 'Dag/nacht: ' + (cycleOn ? 'loopt' : 'staat stil');
   $('weatherBtn').textContent = 'Weer: ' + weather;
-  saveSettings();
+  if (save) saveSettings();
+}
+// the clock runs: four times a second the light follows it
+function tickClock(dt) {
+  if (!cycleOn) return;
+  clock = (clock + dt / 60 * (timeName === 'nacht' ? 2 : 1)) % 24;
+  clockT -= dt; clockSaveT -= dt;
+  if (clockT <= 0) { clockT = 0.25; applyClock(clockSaveT <= 0); if (clockSaveT <= 0) clockSaveT = 20; }
 }
 
 // ------------------------------------------------------------------ input
@@ -927,7 +965,7 @@ const SKEY = 'nijmegen3d';
 function loadSettings() { try { return JSON.parse(localStorage.getItem(SKEY)) || {}; } catch { return {}; } }
 function saveSettings() {
   if (!world) return;
-  try { localStorage.setItem(SKEY, JSON.stringify({ time: timeName, quality: world.quality, sound: sound.on, skin, weather })); } catch {}
+  try { localStorage.setItem(SKEY, JSON.stringify({ time: timeName, clock: Math.round(clock * 100) / 100, cycle: cycleOn, quality: world.quality, sound: sound.on, skin, weather })); } catch {}
 }
 // soundtrack: off, an own chiptune, or a music file the player picks
 let musicEl = null, musicMode = 'uit', skin = 'standaard';
@@ -993,7 +1031,7 @@ function busted({ fine, stars, fries, count }) {
     if (mode === 'heli' && heliShow) { heliShow.visible = true; HELIPAD.y = null; }
     if (mode === 'plane' && airPlane) airPlane.visible = true;
     setMode('foot', POLICE_HQ.x, POLICE_HQ.z);
-    if (timeName === 'nacht' || timeName === 'avond') applyTime('dag');
+    if (timeName === 'nacht' || timeName === 'avond') applyTime('ochtend');
     o.classList.remove('show'); paused = false;
     toast('Na een nacht in de cel sta je weer buiten. Gedraag je!');
   }, 3200);
@@ -1076,7 +1114,13 @@ if ('serviceWorker' in navigator && !window.claude && (location.protocol === 'ht
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 
-function cycleTime() { applyTime({ dag: 'avond', avond: 'nacht', nacht: 'dag' }[timeName]); }
+function cycleTime() {
+  const order = [['ochtend', 7], ['dag', 13], ['avond', 20.4], ['nacht', 23.5]];
+  const next = order.find(([, h]) => h > clock + 0.01) || order[0];
+  applyTime(next[0]);
+  toast({ ochtend: 'Ochtend', dag: 'Middag', avond: 'Avond', nacht: 'Nacht' }[next[0]] + ' · ' + clockText());
+}
+function toggleCycle() { cycleOn = !cycleOn; applyClock(true); toast(cycleOn ? 'De klok loopt: een dag duurt 24 minuten' : 'De tijd staat stil'); }
 
 function buildMenus() {
   const g = $('gotoList');
@@ -1124,6 +1168,7 @@ function buildMenus() {
   };
   $('minimap').onclick = toggleMap;
   $('time').onclick = cycleTime;
+  $('cycleBtn').onclick = toggleCycle;
   $('weatherBtn').onclick = cycleWeather;
   $('camBtn').onclick = () => { closePanels(); cycleCam(); };
   $('helpBtn').onclick = () => openPanel('help');
@@ -1230,7 +1275,9 @@ async function boot(saved) {
     world.quality = settings.quality || (isTouch ? 0.8 : 1);
     $('quality').value = String(world.quality);
     if (WEATHER[settings.weather] !== undefined) weather = settings.weather;
-    applyTime(saved.time || settings.time || 'dag');
+    cycleOn = settings.cycle !== false;
+    if (typeof settings.clock === 'number' && !saved.time) { clock = settings.clock % 24; applyClock(); }
+    else applyTime(saved.time || settings.time || 'dag');
     sound.on = settings.sound !== false;
     $('soundBtn').textContent = 'Geluid: ' + (sound.on ? 'aan' : 'uit');
     const sx = saved.x ?? 12080, sz = saved.z ?? 10180;
@@ -1290,6 +1337,7 @@ function loop(now) {
   if (!paused) { veh.update(dt, input); game.update(dt, veh, mode); weapons.update(dt, veh, mode); quests.tick(dt, veh, mode); effects.update(dt); }
   mp?.update(dt, veh, mode);
   if (!paused) { heliT -= dt; if (heliT < 0) { heliT = 1; updateHelipad(); } }
+  if (!paused) tickClock(dt);
   if (mode === 'bird' && birdFromJob && !game.mission && !paused) { birdFromJob = false; const b = veh; setMode('foot', b.pos.x, b.pos.z); toast('Terug op twee benen'); }
   updateRain(dt);
   sound.update(dt, paused ? 'foot' : mode, veh, input);
