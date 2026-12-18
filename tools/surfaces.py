@@ -23,7 +23,11 @@ AREAS = [                                        # x0, z0, x1, z1 in game metres
     (9900, 1700, 11100, 2800),                   # Elst
     (1800, 13900, 3000, 15000),                  # Wijchen
     (4600, 8500, 5600, 9500),                    # Beuningen
+    (3800, 9300, 4900, 10200),                   # Beuningen: around the Valerianuslaan
+    (10100, 2700, 11300, 3500),                  # Elst: De Brienenshof
 ]
+# python3 tools/surfaces.py web/data 5,6  fetches only those areas and adds them to the existing files
+ONLY = [int(k) for k in sys.argv[2].split(',')] if len(sys.argv) > 2 else None
 to_rd = Transformer.from_crs(4326, 28992, always_xy=True)
 to_ll = Transformer.from_crs(28992, 4326, always_xy=True)
 API = 'https://api.pdok.nl/lv/bgt/ogc/v1/collections/{}/items?f=json&limit=200'
@@ -83,7 +87,8 @@ def dp(pts, tol):
     return dp(pts[:bi + 1], tol)[:-1] + dp(pts[bi:], tol) if best > tol else [pts[0], pts[-1]]
 
 jobs = []
-for A in AREAS:
+for ai, A in enumerate(AREAS):
+    if ONLY is not None and ai not in ONLY: continue
     corners = [to_ll.transform(x + 176000, 439000 - z) for x in (A[0], A[2]) for z in (A[1], A[3])]
     W, S = min(c[0] for c in corners), min(c[1] for c in corners)
     E, N = max(c[0] for c in corners), max(c[1] for c in corners)
@@ -144,21 +149,35 @@ def centroid(r):
     return sum(r[0::2]) / (len(r) / 2) / 10, sum(r[1::2]) / (len(r) / 2) / 10
 
 # keep the pedestrian areas outside the areas
-def inside(r):
+def inside(r, areas=AREAS):
     cx, cz = centroid(r)
-    return any(A[0] < cx < A[2] and A[1] < cz < A[3] for A in AREAS)
-try:
-    old = json.loads(gzip.decompress(base64.b64decode(open(os.path.join(DATA, 'squares.txt'), 'rb').read())))
-    out += [q for q in old if not inside(q[1])]
-except FileNotFoundError:
-    pass
-# one file per 1 km tile, by the centroid of the outer ring
+    return any(A[0] < cx < A[2] and A[1] < cz < A[3] for A in areas)
 tiles = {}
-for q in out:
+def add(q):
     cx, cz = centroid(q[1])
-    tiles.setdefault((int(cx // 1000), int(cz // 1000)), []).append(q)
+    tiles.setdefault(f'{int(cx // 1000)}_{int(cz // 1000)}', []).append(q)
+if ONLY is None:
+    try:
+        old = json.loads(gzip.decompress(base64.b64decode(open(os.path.join(DATA, 'squares.txt'), 'rb').read())))
+        out += [q for q in old if not inside(q[1])]
+    except FileNotFoundError:
+        pass
+    for q in out: add(q)
+else:
+    # add to what is there: the areas fetched before stay, squares inside the new areas are replaced
+    new_areas = [AREAS[k] for k in ONLY]
+    old_areas = [A for k, A in enumerate(AREAS) if k not in ONLY]
+    idx = json.load(open(os.path.join(DATA, 'surf', 'index.json')))
+    bundles = {}
+    for key, name in idx['tiles'].items():
+        if name not in bundles: bundles[name] = json.load(open(os.path.join(DATA, 'surf', name + '.json')))
+        for q in json.loads(gzip.decompress(base64.b64decode(bundles[name][key]))):
+            if inside(q[1], new_areas) and not inside(q[1], old_areas): continue
+            add(q)
+    for q in out:
+        if not inside(q[1], old_areas): add(q)
 dst = os.path.join(DATA, 'surf')
 os.makedirs(dst, exist_ok=True)
 for f in os.listdir(dst): os.remove(os.path.join(dst, f))
-pack(dst, {f'{i}_{j}': qs for (i, j), qs in tiles.items()})
-print(len(out), 'surfaces in', len(tiles), 'tiles')
+pack(dst, tiles)
+print(sum(len(v) for v in tiles.values()), 'surfaces in', len(tiles), 'tiles')

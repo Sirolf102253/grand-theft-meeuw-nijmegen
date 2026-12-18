@@ -65,8 +65,14 @@ export class Terrain {
         this.w[r * T + c] = b / 10;
       }
     }
+    // the ground the player sees is a mesh of triangles on the corners of the cells: keep the
+    // heights at those corners, so heightAt follows exactly the same triangles (on slopes too)
+    const N = this.N = T + 1;
+    this.g = new Float32Array(N * N);
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) this.g[r * N + c] = this.rawHeightAt(c * this.cell, r * this.cell);
   }
-  heightAt(x, z) {
+  // smooth (bilinear) height between the cell centres of the elevation model
+  rawHeightAt(x, z) {
     const T = this.T;
     let fx = x / this.cell - 0.5, fz = z / this.cell - 0.5;
     if (fx < 0) fx = 0; if (fz < 0) fz = 0;
@@ -74,6 +80,25 @@ export class Terrain {
     const c = fx | 0, r = fz | 0, tx = fx - c, tz = fz - r;
     const h = this.h, i = r * T + c;
     return (h[i] * (1 - tx) + h[i + 1] * tx) * (1 - tz) + (h[i + T] * (1 - tx) + h[i + T + 1] * tx) * tz;
+  }
+  // the height of the ground mesh: two triangles per cell, split from the top right to the bottom left corner
+  heightAt(x, z) {
+    const N = this.N, H = this.g;
+    let gx = x / this.cell, gz = z / this.cell;
+    if (gx < 0) gx = 0; if (gz < 0) gz = 0;
+    if (gx > N - 1.000001) gx = N - 1.000001; if (gz > N - 1.000001) gz = N - 1.000001;
+    const c = gx | 0, r = gz | 0, u = gx - c, v = gz - r, i = r * N + c;
+    if (u + v <= 1) return H[i] + (H[i + 1] - H[i]) * u + (H[i + N] - H[i]) * v;
+    return H[i + N + 1] + (H[i + N] - H[i + N + 1]) * (1 - u) + (H[i + 1] - H[i + N + 1]) * (1 - v);
+  }
+  // is the ground mesh one flat plane over this box? (then nothing on it needs cutting)
+  planarOver(minx, minz, maxx, maxz, tol = 0.03) {
+    const N = this.N, H = this.g, s = this.cell;
+    const c0 = Math.max(0, Math.floor(minx / s)), c1 = Math.min(N - 1, Math.ceil(maxx / s));
+    const r0 = Math.max(0, Math.floor(minz / s)), r1 = Math.min(N - 1, Math.ceil(maxz / s));
+    const h0 = H[r0 * N + c0], bx = c1 > c0 ? (H[r0 * N + c1] - h0) / (c1 - c0) : 0, bz = r1 > r0 ? (H[r1 * N + c0] - h0) / (r1 - r0) : 0;
+    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) if (Math.abs(H[r * N + c] - (h0 + bx * (c - c0) + bz * (r - r0))) > tol) return false;
+    return true;
   }
   waterAt(x, z) {
     const c = Math.floor(x / this.cell), r = Math.floor(z / this.cell);
@@ -758,6 +783,49 @@ const STYLE_ZONES = [
   // the Stadhuis on the Burchtstraat: Renaissance brick with stone cross windows, pediments and emperors between them
   { x0: 11952, x1: 12025, z0: 10163, z1: 10254, hMin: 9, hMax: 30, kind: 11, color: '#8a4232' },
 ];
+// cut a convex polygon ([[x, z], ...]) along the edges of the ground mesh, so each piece lies on one
+// flat triangle of the terrain: along x = k * cell, z = k * cell and the diagonals (x + z) = k * cell
+function splitAt(poly, f, k) {
+  const A = [], B = [];
+  for (let i = 0; i < poly.length; i++) {
+    const p = poly[i], q = poly[(i + 1) % poly.length], fp = f(p) - k, fq = f(q) - k;
+    if (fp <= 0) A.push(p);
+    if (fp >= 0) B.push(p);
+    if ((fp < 0 && fq > 0) || (fp > 0 && fq < 0)) { const t = fp / (fp - fq), m = [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]; A.push(m); B.push(m); }
+  }
+  return [A, B];
+}
+function sliceFamily(polys, f) {
+  const out = [];
+  for (let cur of polys) {
+    let lo = Infinity, hi = -Infinity;
+    for (const p of cur) { const v = f(p); if (v < lo) lo = v; if (v > hi) hi = v; }
+    for (let k = Math.floor(lo + 1e-7) + 1; k < hi - 1e-7; k++) {
+      const [a, b] = splitAt(cur, f, k);
+      if (a.length >= 3) out.push(a);
+      cur = b;
+      if (cur.length < 3) break;
+    }
+    if (cur.length >= 3) out.push(cur);
+  }
+  return out;
+}
+function sliceToMesh(poly, cell) {
+  let pieces = [poly];
+  pieces = sliceFamily(pieces, (p) => p[0] / cell);
+  pieces = sliceFamily(pieces, (p) => p[1] / cell);
+  return sliceFamily(pieces, (p) => (p[0] + p[1]) / cell);
+}
+// the points where a segment crosses the ground mesh edges, as fractions along it
+function meshCuts(ax, az, bx, bz, cell) {
+  const ts = [0, 1];
+  for (const f of [(x, z) => x / cell, (x, z) => z / cell, (x, z) => (x + z) / cell]) {
+    const fa = f(ax, az), fb = f(bx, bz);
+    if (Math.abs(fb - fa) < 1e-9) continue;
+    for (let k = Math.floor(Math.min(fa, fb)) + 1; k < Math.max(fa, fb); k++) ts.push((k - fa) / (fb - fa));
+  }
+  return ts.sort((a, b) => a - b);
+}
 const nearLine = (line, x, z) => {
   let best = Infinity;
   for (let k = 0; k + 1 < line.length; k++) {
@@ -1011,7 +1079,7 @@ export class World {
       if (t.build) for (const m of t.build) { if (m.userData.near) m.visible = d < 260; else if (m.userData.maxD) m.visible = d < m.userData.maxD; }
       if (t.roads) for (const m of t.roads) if (m.userData.maxD) m.visible = d < m.userData.maxD;
       const want = {
-        terrain: d < R.terrain ? 10 : (d < R.terrain * 2.2 ? 25 : 50),
+        terrain: d < R.terrain || (d < R.roads && this.squaresByTile.has(t.j * NT + t.i)) ? 10 : (d < R.terrain * 2.2 ? 25 : 50),
         tex: d < R.tex, build: d < R.build, trees: d < R.trees, roads: d < R.roads, data: d < Math.max(R.build, R.roads, 600) + 200,
       };
       t.want = want;
@@ -1979,29 +2047,21 @@ export class World {
     const T = this.terrain, out = this.squareMats.map(() => []), K = [];
     // pavements and squares lie a kerb higher than the street; green and yards a little
     const LIFT = [0.22, 0.22, 0.1, 0.1, 0.1, 0.1, 0.13, 0.13, 0.1];
-    let lift = 0.1, flat = false;
+    let lift = 0.1, cut = 0.08;
     const yAt = (x, z) => T.heightAt(x, z) + lift;
-    const tri = (P, a, b, c, depth) => {
-      const l0 = (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2, l1 = (b[0] - c[0]) ** 2 + (b[1] - c[1]) ** 2, l2 = (c[0] - a[0]) ** 2 + (c[1] - a[1]) ** 2;
-      const m = Math.max(l0, l1, l2);
-      // split long triangles only where the ground bends under them (yards are flat enough as they are)
-      let bend = false;
-      if (m > 64 && depth < 7 && !flat) {
-        const ha = T.heightAt(a[0], a[1]), hb = T.heightAt(b[0], b[1]), hc = T.heightAt(c[0], c[1]);
-        const dev = (x, z, h) => Math.abs(T.heightAt(x, z) - h) > 0.04;
-        bend = dev((a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3, (ha + hb + hc) / 3) || dev((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (ha + hb) / 2) ||
-          dev((b[0] + c[0]) / 2, (b[1] + c[1]) / 2, (hb + hc) / 2) || dev((c[0] + a[0]) / 2, (c[1] + a[1]) / 2, (hc + ha) / 2) || m > 1600;
-      }
-      if (bend) {
-        if (m === l0) { const d = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; tri(P, a, d, c, depth + 1); tri(P, d, b, c, depth + 1); }
-        else if (m === l1) { const d = [(b[0] + c[0]) / 2, (b[1] + c[1]) / 2]; tri(P, a, b, d, depth + 1); tri(P, a, d, c, depth + 1); }
-        else { const d = [(c[0] + a[0]) / 2, (c[1] + a[1]) / 2]; tri(P, a, b, d, depth + 1); tri(P, d, b, c, depth + 1); }
-        return;
-      }
+    const push = (P, a, b, c) => {
       // counter-clockwise seen from above (y up, z towards the viewer)
       const cr = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+      if (Math.abs(cr) < 1e-5) return;
       const [p, q] = cr < 0 ? [b, c] : [c, b];
       P.push(a[0], yAt(a[0], a[1]), a[1], p[0], yAt(p[0], p[1]), p[1], q[0], yAt(q[0], q[1]), q[1]);
+    };
+    // on flat ground a triangle stays whole; on a slope it is cut along the terrain mesh, so it lies exactly on it
+    const tri = (P, a, b, c) => {
+      const minx = Math.min(a[0], b[0], c[0]), maxx = Math.max(a[0], b[0], c[0]), minz = Math.min(a[1], b[1], c[1]), maxz = Math.max(a[1], b[1], c[1]);
+      // a bump smaller than the lift of the surface stays hidden under it; yards are seldom seen
+      if (cut === 0 || T.planarOver(minx, minz, maxx, maxz, cut)) { push(P, a, b, c); return; }
+      for (const pc of sliceToMesh([a, b, c], T.cell)) for (let k = 1; k + 1 < pc.length; k++) push(P, pc[0], pc[k], pc[k + 1]);
     };
     for (const sq of list) {
       const [open, outer, ...holes] = sq;
@@ -2011,16 +2071,17 @@ export class World {
       try { faces = THREE.ShapeUtils.triangulateShape(contour, hs); } catch { continue; }
       const all = [...contour, ...hs.flat()];
       const cls = out[open] ? open : 1, P = out[cls];
-      lift = LIFT[cls]; flat = cls === 7;
-      for (const [i, j, k] of faces) tri(P, [all[i].x, all[i].y], [all[j].x, all[j].y], [all[k].x, all[k].y], 0);
+      lift = LIFT[cls]; cut = cls === 7 ? 0 : lift * (this.lite ? 1.6 : 0.8);
+      for (const [i, j, k] of faces) tri(P, [all[i].x, all[i].y], [all[j].x, all[j].y], [all[k].x, all[k].y]);
       // a kerb along the edge of a pavement, down to below the street
       if (cls <= 1) for (const ring of [contour, ...hs]) {
         for (let k = 0; k < ring.length; k++) {
           const a = ring[k], b = ring[(k + 1) % ring.length];
-          const steps = Math.max(1, Math.ceil(a.distanceTo(b) / 16));
-          for (let q = 0; q < steps; q++) {
-            const x0 = a.x + (b.x - a.x) * q / steps, z0 = a.y + (b.y - a.y) * q / steps;
-            const x1 = a.x + (b.x - a.x) * (q + 1) / steps, z1 = a.y + (b.y - a.y) * (q + 1) / steps;
+          const ts = T.planarOver(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.max(a.x, b.x), Math.max(a.y, b.y), 0.08) ? [0, 1] : meshCuts(a.x, a.y, b.x, b.y, T.cell);
+          for (let q = 0; q + 1 < ts.length; q++) {
+            if (ts[q + 1] - ts[q] < 1e-4) continue;
+            const x0 = a.x + (b.x - a.x) * ts[q], z0 = a.y + (b.y - a.y) * ts[q];
+            const x1 = a.x + (b.x - a.x) * ts[q + 1], z1 = a.y + (b.y - a.y) * ts[q + 1];
             const g0 = T.heightAt(x0, z0), g1 = T.heightAt(x1, z1);
             K.push(x0, g0 + lift, z0, x0, g0 + 0.04, z0, x1, g1 + 0.04, z1, x0, g0 + lift, z0, x1, g1 + 0.04, z1, x1, g1 + lift, z1);
           }

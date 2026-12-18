@@ -179,7 +179,7 @@ Gebouwen komen uit de 3D BAG en krijgen een gevelshader met ramen, deuren, winke
 
 **Ondergrond:**
 
-- In heel Nijmegen tussen de Waalkade en de Goffert (van de Wolfskuil tot de Hunnerberg) en in de kernen van Lent, Elst, Wijchen en Beuningen komt alle ondergrond uit de BGT: rijbanen (asfalt of klinkers), rode fietspaden, stoepen, pleinen, bermen, groen en erven. Daar sluiten straten en gebouwen precies op elkaar aan.
+- In heel Nijmegen tussen de Waalkade en de Goffert (van de Wolfskuil tot de Hunnerberg), in de kernen van Lent, Elst, Wijchen en Beuningen, rond de Valerianuslaan in Beuningen en in De Brienenshof in Elst komt alle ondergrond uit de BGT: rijbanen (asfalt of klinkers), rode fietspaden, stoepen, pleinen, bermen, groen en erven. Daar sluiten straten en gebouwen precies op elkaar aan.
 - Stoepen en pleinen liggen een stoeprand hoger dan de straat. Wegmarkeringen staan daar alleen op de grote wegen.
 - Langs de voet van elk gebouw ligt een zachte contactschaduw op de grond.
 - Daarbuiten zijn wegen stroken langs hartlijnen; voetgangersgebieden en pleinen komen wel overal uit de BGT.
@@ -237,7 +237,7 @@ python3 tools/surfaces.py data           # BGT-ondergrond van de gebieden -> sur
 
 - `pack_aerial.py` pakt de luchtfototegels per 2 × 2 km in, voor hosts met een limiet op het aantal bestanden.
 - `squares.py` duurt 10–20 minuten, `surfaces.py` ruim een uur. PDOK geeft soms een 500-fout; de scripts splitsen dan het vak in vieren en proberen opnieuw.
-- `squares.py` kan met een tweede argument (`voetpad`) alleen die functie ophalen en toevoegen.
+- `squares.py` kan met een tweede argument (`voetpad`) alleen die functie ophalen en toevoegen. `surfaces.py data 5,6` haalt alleen die gebieden uit `AREAS` op en voegt ze toe aan de bestaande bundels.
 
 ## Dataformaten
 
@@ -285,6 +285,7 @@ Een paar dingen die handig zijn om te weten:
   - 4 oud stadshuis, 5 Museum Het Valkhof, 6 Gymnasium, 7 Marikenstraat;
   - 8 Lindenberg, 9 stationshallen, 10 politiebureau, 11 stadhuis.
 - **`STYLE_ZONES`** (`world.js`) wijst een vlak of lijn een gevelsoort en kleur toe. **`LANDMARK_ZONES`** (`landmarks.js`) verbergt BAG-gebouwen waar een handgemaakt model staat.
+- **Terreinhoogte.** Het zichtbare terrein is een raster van driehoeken op 10 m. `Terrain.heightAt` volgt precies die driehoeken, zodat lopen, rijden en alles wat op de grond ligt ook op hellingen en taluds exact aansluit. `rawHeightAt` is de vloeiende interpolatie van het hoogtemodel. BGT-vlakken en stoepranden worden op hellingen langs de randen van de terreindriehoeken geknipt (`sliceToMesh`, `meshCuts`); op vlak terrein blijven ze heel (`planarOver`).
 - **Hoogte en natuurkunde.** `World.surfaceAt(x, z, yMax)` geeft het hoogste rijdbare oppervlak onder `yMax`. Dat is het terrein of een brugdek; waar decks overlappen wint het dek dat het dichtst bij je hoogte ligt. Extra vloeren, zoals de galerij van de Marikenstraat, voeg je toe met `World.addDeck`.
 - **BGT-ondergrond.** Binnen de gebieden uit `surf/index.json` tekent `buildRoads` geen wegstroken, stoepen en bermen voor wegen op maaiveldniveau. De BGT-vlakken (`buildSquares`) nemen het over, met stoepranden. De hartlijnen blijven voor verkeer, voetgangers en de markeringen op grote wegen.
 - **Opslag.** Geld, records, wapens, klussen, instellingen en je naam staan in `localStorage` onder `nijmegen3d.*`.
