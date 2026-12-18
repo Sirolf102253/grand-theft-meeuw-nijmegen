@@ -595,10 +595,6 @@ export class Game {
     const side = bike || at.r.kind === 5 ? 0 : (Math.random() < 0.5 ? -1 : 1) * (at.r.width / 2 + 1.1);
     const speed = bike ? rnd(4, 6) : type === 'roman' ? 1.25 : rnd(1.1, 1.6) * (mesh.scale.x < 0.9 ? 1.2 : 1);
     const p = { type, kinds: bike ? [4, 2, 3] : [2, 3, 5], r: at.r, s: at.s, dir: Math.random() < 0.5 ? 1 : -1, side, speed, mesh, pos: new THREE.Vector3(at.q.x, at.q.y, at.q.z), heading: 0, phase: Math.random() * 6, state: 'walk', t: 0, vel: new THREE.Vector3(), talkT: 0 };
-    if ((type === 'tamb' || type === 'roman') && !this.seen?.[type]) {
-      (this.seen ||= {})[type] = true;
-      setTimeout(() => this.api.toast(type === 'roman' ? 'Er loopt een Romeinse legionair door de straat. Noviomagus leeft!' : 'Hoor je dat? Ergens speelt iemand tamboerijn'), 1500);
-    }
     this.scene.add(mesh);
     this.peds.push(p);
     if (type === 'walk' && Math.random() < (this.friesBoost ? 0.4 : 0.12)) this.giveFries(p);
@@ -709,6 +705,11 @@ export class Game {
         } else p.turned = false;
         // the musician plays, the legionary greets
         const dpl = Math.hypot(p.pos.x - px, p.pos.z - pz);
+        // only say so when you actually come across them, close by and at street level
+        if ((p.type === 'tamb' || p.type === 'roman') && !p.announced && dpl < 20 && Math.abs(p.pos.y - player.pos.y) < 6) {
+          p.announced = true;
+          this.api.toast(p.type === 'roman' ? 'Een Romeinse legionair! Noviomagus leeft' : 'Daar staat de tamboerijnvrouw te spelen!');
+        }
         if (p.type === 'tamb') {
           p.talkT -= dt;
           const tmb = p.mesh.userData.tambourine;
