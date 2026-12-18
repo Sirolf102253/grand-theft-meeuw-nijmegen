@@ -695,6 +695,10 @@ const slabTexture = () => canvasTexture(128, (g, n) => {
   for (let y = 0; y < n; y += 32) for (let x = 0; x < n; x += 32) { const v = 196 + Math.random() * 20 | 0; g.fillStyle = `rgb(${v},${v - 2},${v - 6})`; g.fillRect(x + 1, y + 1, 30, 30); }
   for (let i = 0; i < 400; i++) { g.fillStyle = 'rgba(90,90,90,.12)'; g.fillRect(Math.random() * n, Math.random() * n, 1.5, 1.5); }
 });
+const noiseTexture = (base, spread) => canvasTexture(128, (g, n) => {
+  g.fillStyle = base; g.fillRect(0, 0, n, n);
+  for (let i = 0; i < 2600; i++) { const v = Math.random(); g.fillStyle = `rgba(${v < 0.5 ? '0,0,0' : '255,255,255'},${Math.random() * spread})`; g.fillRect(Math.random() * n, Math.random() * n, 2, 2); }
+});
 const roofTileTexture = () => canvasTexture(128, (g, n) => {
   g.fillStyle = '#777'; g.fillRect(0, 0, n, n);
   const rows = 4, cols = 6, rh = n / rows, cw = n / cols;
@@ -809,7 +813,12 @@ export class World {
     this.shopPropMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
     this.treeTrunkMat = new THREE.MeshLambertMaterial({ color: 0x5a4330 });
     this.roadMat = new THREE.MeshLambertMaterial({ vertexColors: true, map: asphaltTexture(), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6 });
-    this.squareMats = [slabTexture(), herringboneTexture()].map(map => new THREE.MeshLambertMaterial({ color: 0xc8c2b8, map, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -8 }));
+    // ground surfaces from the BGT: slabs, pavers, asphalt, brick road, red cycle path (asphalt and brick), green, yard, sand
+    const herring = herringboneTexture(), asph = asphaltTexture(), pav = paverTexture();
+    this.squareMats = [
+      [slabTexture(), 0xc8c2b8, 2.0], [herring, 0xc8c2b8, 2.4], [asph, 0x56595e, 5], [herring, 0x8e857c, 2.4], [asph, 0xa14a3c, 5],
+      [pav, 0xb0614d, 1.6], [noiseTexture('#7d9a52', 0.18), 0xffffff, 5], [pav, 0xa9a39a, 1.6], [noiseTexture('#cbb68c', 0.2), 0xffffff, 4],
+    ].map(([map, color, uvScale]) => { const m = new THREE.MeshLambertMaterial({ color, map, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -8 }); m.userData.uvScale = uvScale; return m; });
     this.squaresByTile = new Map();
     this.walkMat = new THREE.MeshLambertMaterial({ color: 0xb9b4aa, map: paverTexture(), side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6 });
     this.roofTileMat = new THREE.MeshLambertMaterial({ vertexColors: true, map: roofTileTexture(), side: THREE.DoubleSide });
@@ -1540,6 +1549,12 @@ export class World {
       const tg = new Float32Array(n);
       for (let k = 0; k < n; k++) { tg[k] = T.heightAt(p[k * 3], p[k * 3 + 2]); ys[k] = r.bridge ? p[k * 3 + 1] : Math.max(tg[k], p[k * 3 + 1] - (r.kind === 7 ? 0.6 : 0)); }
       col.set(ROAD_COLORS[r.kind]);
+      // in the centre the BGT surfaces are the streets: draw no strips, pavements or verges for roads on the ground
+      const SC = this.surfaceCentre;
+      const inC = (k) => SC && p[k * 3] > SC[0] + 15 && p[k * 3] < SC[2] - 15 && p[k * 3 + 2] > SC[1] + 15 && p[k * 3 + 2] < SC[3] - 15;
+      let onGround = !r.bridge;
+      for (let k = 0; k < n && onGround; k++) if (ys[k] > tg[k] + 0.35) onGround = false;
+      const bgt = SC && r.kind <= 5 && onGround && inC(0) && inC(n - 1) && inC(n >> 1);
       const hw = (r.kind === 5 ? Math.min(r.width, 2.4) : r.width) / 2;
       const L = [], Rr = [];
       for (let k = 0; k < n; k++) {
@@ -1554,7 +1569,7 @@ export class World {
         Rr.push([x + dz * hw, Math.max(yr, ys[k] - 0.5) + lift, z - dx * hw, dz, -dx]);
       }
       // in town, pave under the street from facade to facade: pedestrian streets, squares and corners
-      if (!r.bridge && ((r.kind >= 1 && r.kind <= 3) || r.kind === 5)) {
+      if (!bgt && !r.bridge && ((r.kind >= 1 && r.kind <= 3) || r.kind === 5)) {
         let raised = false;
         for (let k = 0; k < n; k++) if (ys[k] > tg[k] + 0.35) raised = true;
         const mx = p[Math.floor(n / 2) * 3], mz = p[Math.floor(n / 2) * 3 + 2];
@@ -1591,13 +1606,13 @@ export class World {
           if (r.kind === 5) continue;      // the paving is the street
         }
       }
-      for (let k = 0; k < n - 1; k++) {
+      if (!bgt) for (let k = 0; k < n - 1; k++) {
         const a = L[k], b = Rr[k], c = Rr[k + 1], d = L[k + 1];
         quad(P, a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2], d[0], d[1], d[2]);
         for (let q = 0; q < 6; q++) { N.push(0, 1, 0); C.push(col.r, col.g, col.b); }
       }
       // rounded ends, so paths and side streets meet without square corners sticking out
-      if (!r.bridge && r.kind >= 2 && r.kind <= 5) {
+      if (!bgt && !r.bridge && r.kind >= 2 && r.kind <= 5) {
         for (const [k, s] of [[0, -1], [n - 1, 1]]) {
           const a = L[k], b = Rr[k], cx = (a[0] + b[0]) / 2, cz = (a[2] + b[2]) / 2, cy = (a[1] + b[1]) / 2;
           const tx = -a[4] * s, tz = a[3] * s; // along the road, pointing out of this end
@@ -1615,7 +1630,7 @@ export class World {
         }
       }
       // a grass slope under roads on a dike or ramp, down to the terrain
-      if (!r.bridge) {
+      if (!r.bridge && !bgt) {
         const grass = new THREE.Color('#6b7a46');
         for (const side of [L, Rr]) {
           for (let k = 0; k < n - 1; k++) {
@@ -1639,7 +1654,7 @@ export class World {
           if (r.kind <= 2 && r.width >= 5.5) lines.push([0, false]);
           if (r.kind <= 1 && r.width >= 6) lines.push([-(hw - 0.4), true], [hw - 0.4, true]);
           if (r.kind === 0 && r.width >= 10) lines.push([-hw / 3, false], [hw / 3, false]);
-          if (r.kind === 4 && r.width >= 2.4) lines.push([0, false]);
+          if (r.kind === 4 && r.width >= 2.4 && !bgt) lines.push([0, false]);
         }
         for (const [off, solid] of lines) {
           const cl = r.kind === 7 ? new THREE.Color('#9da0a3') : (r.kind === 0 || solid ? white : yellowish.clone().lerp(white, 0.7));
@@ -1658,7 +1673,7 @@ export class World {
         }
       }
       // sidewalks with kerbs along streets in built-up areas
-      if (!r.bridge && r.kind >= 1 && r.kind <= 3 && r.width >= 3.5) {
+      if (!bgt && !r.bridge && r.kind >= 1 && r.kind <= 3 && r.width >= 3.5) {
         const mx = p[Math.floor(n / 2) * 3], mz = p[Math.floor(n / 2) * 3 + 2];
         let dens = 0;
         const gx = Math.floor(mx / 50), gz = Math.floor(mz / 50);
@@ -1903,7 +1918,8 @@ export class World {
   }
 
   // pedestrian areas from the BGT: [open paving?, outer ring, holes...], rings as flat decimetre lists
-  setSquares(list) {
+  setSquares(list, centre = null) {
+    this.surfaceCentre = centre;      // inside this rect the BGT surfaces replace the drawn road strips
     for (const q0 of list) {
       const q = [q0[0], ...q0.slice(1).map(r => { const a = []; for (let k = 0; k + 1 < r.length; k += 2) a.push([r[k] / 10, r[k + 1] / 10]); return a; })];
       const o = q[1];
@@ -1917,7 +1933,7 @@ export class World {
   buildSquares(t, meshes) {
     const list = this.squaresByTile.get(t.j * NT + t.i);
     if (!list) return;
-    const T = this.terrain, out = [[], []];
+    const T = this.terrain, out = this.squareMats.map(() => []);
     const yAt = (x, z) => T.heightAt(x, z) + 0.12;
     const tri = (P, a, b, c, depth) => {
       const l0 = (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2, l1 = (b[0] - c[0]) ** 2 + (b[1] - c[1]) ** 2, l2 = (c[0] - a[0]) ** 2 + (c[1] - a[1]) ** 2;
@@ -1940,7 +1956,8 @@ export class World {
       let faces;
       try { faces = THREE.ShapeUtils.triangulateShape(contour, hs); } catch { continue; }
       const all = [...contour, ...hs.flat()];
-      for (const [i, j, k] of faces) tri(out[open ? 1 : 0], [all[i].x, all[i].y], [all[j].x, all[j].y], [all[k].x, all[k].y], 0);
+      const P = out[open] || out[1];
+      for (const [i, j, k] of faces) tri(P, [all[i].x, all[i].y], [all[j].x, all[j].y], [all[k].x, all[k].y], 0);
     }
     out.forEach((P, kind) => {
       if (!P.length) return;
@@ -1948,7 +1965,7 @@ export class World {
       g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
       const nrm = new Float32Array(P.length); for (let k = 1; k < P.length; k += 3) nrm[k] = 1;
       g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
-      const uv = new Float32Array(P.length / 3 * 2), sc = kind ? 2.4 : 2.0;
+      const uv = new Float32Array(P.length / 3 * 2), sc = this.squareMats[kind].userData.uvScale;
       for (let k = 0; k < P.length / 3; k++) { uv[k * 2] = P[k * 3] / sc; uv[k * 2 + 1] = P[k * 3 + 2] / sc; }
       g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
       g.computeBoundingSphere();

@@ -1067,7 +1067,13 @@ async function boot(saved) {
     world = new World(scene, terrain, meta, BASE);
     await world.init(img, renderer);
     world.setShops(shops);
-    world.setSquares(await fetchBytes(BASE + 'squares.txt').then(b => gunzip(b)).then(buf => JSON.parse(new TextDecoder().decode(buf))).catch(() => []));
+    {
+      // ground surfaces from the BGT; in the centre they replace the drawn road strips
+      const load = (f) => fetchBytes(BASE + f).then(b => gunzip(b)).then(buf => JSON.parse(new TextDecoder().decode(buf)));
+      const surf = await load('surfaces.txt').catch(() => null);
+      if (surf) world.setSquares(surf, [10950, 9820, 12750, 10950]);
+      else world.setSquares(await load('squares.txt').catch(() => []));
+    }
     favCafes = shops.filter(s => FAV_CAFES.has(s[7])).map(s => ({ x: s[0] + s[2] * 4, z: s[1] + s[3] * 4, n: s[7] }));
     world.setProps(await fetch(BASE + 'props.json').then(r => r.ok ? r.json() : []).catch(() => []));
     world.sharp = new Set(await fetch(BASE + 'hires.json').then(r => r.ok ? r.json() : []).catch(() => []));
