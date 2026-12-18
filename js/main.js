@@ -445,10 +445,12 @@ function drawMinimap() {
   const dot = (x, z, color, r) => { mctx.fillStyle = color; mctx.beginPath(); mctx.arc(x * scale - px, z * scale - pz, r / s, 0, 7); mctx.fill(); };
   for (const c of game?.crossDots(veh.pos.x, veh.pos.z, 350) || []) dot(c.x, c.z, '#ffb000', 5);
   if (game?.mission) dot(game.mission.x, game.mission.z, '#ffd400', 9);
-  for (const c of favCafes) {
+  // wanted: garages that respray your car show up as spanners
+  const icons = (game?.stars ? game.garagesNear(veh.pos.x, veh.pos.z, viewM * 0.7).map(s => ({ x: s[0], z: s[1], i: '🔧' })) : []);
+  for (const c of [...favCafes.map(c => ({ ...c, i: '🍺' })), ...icons]) {
     if (Math.hypot(c.x - veh.pos.x, c.z - veh.pos.z) > viewM * 0.7) continue;
     mctx.save(); mctx.translate(c.x * scale - px, c.z * scale - pz); mctx.rotate(-(veh.heading + Math.PI)); mctx.scale(1 / s, 1 / s);
-    mctx.font = '15px system-ui'; mctx.textAlign = 'center'; mctx.textBaseline = 'middle'; mctx.fillText('🍺', 0, 0);
+    mctx.font = '15px system-ui'; mctx.textAlign = 'center'; mctx.textBaseline = 'middle'; mctx.fillText(c.i, 0, 0);
     mctx.restore();
   }
   for (const c of game?.police || []) dot(c.pos.x, c.pos.z, Math.floor(performance.now() / 250) % 2 ? '#3060ff' : '#ff3030', 6);
@@ -967,7 +969,7 @@ async function boot(saved) {
     setupMoorings(); setupAirfield();
     effects = new Effects(scene);
     vehicles.plane.onExplode = (p, s) => effects.explode(p, s);
-    game = new Game(scene, world, sound, { toast, touch: isTouch, areaAt, areas: () => meta.areas, startCar, startBird, startBike, startHeli, helipad: () => HELIPAD, places: () => meta.places, stations: () => (meta.pois || []).filter(p => p.t === 'treinstation') });
+    game = new Game(scene, world, sound, { toast, touch: isTouch, areaAt, areas: () => meta.areas, startCar, startBird, startBike, startHeli, repaint: (c) => vehicles.car.mesh.userData.paint.color.set(c), helipad: () => HELIPAD, places: () => meta.places, stations: () => (meta.pois || []).filter(p => p.t === 'treinstation') });
     const settings = loadSettings();
     world.quality = settings.quality || (isTouch ? 0.8 : 1);
     $('quality').value = String(world.quality);

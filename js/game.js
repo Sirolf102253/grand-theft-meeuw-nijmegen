@@ -1317,6 +1317,32 @@ export class Game {
       this.dealerCars.set(key, cars);
     }
   }
+  // garages (OpenStreetMap car_repair) where a quick respray loses the police
+  garagesNear(x, z, r) {
+    const out = [];
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+      for (const s of this.world.shopsByTile.get((Math.floor(z / 1000) + b) * 17 + Math.floor(x / 1000) + a) || []) {
+        if ((s[6] === 'car_repair' || s[6] === 'car_wash') && Math.hypot(s[0] - x, s[1] - z) < r) out.push(s);
+      }
+    }
+    return out;
+  }
+  updateSpray(dt, player, playerMode) {
+    this.sprayT = (this.sprayT || 0) - dt;
+    if (playerMode !== 'car' || this.sprayT > 0) return;
+    const g = this.garagesNear(player.pos.x, player.pos.z, 12)[0];
+    if (!g) return;
+    if (this.stars === 0) { if (Math.abs(player.speed) < 2 && !this.sprayHint) { this.sprayHint = true; this.api.toast(`Spuiterij ${g[7] || ''}: kom terug als de politie je zoekt`); } return; }
+    if (Math.abs(player.speed) > 4) return;
+    this.sprayT = 8;
+    if (this.money < 100) { this.api.toast('Overspuiten kost € 100. Eerst wat verdienen!'); return; }
+    this.money -= 100; this.saveMoney();
+    this.heat = 0; this.stars = 0;
+    const color = pick(['#1d6f3a', '#c8102e', '#1d3f8c', '#e8c21a', '#f2f2ee', '#6b2d5c', '#d46a1e', '#111111']);
+    this.api.repaint?.(color);
+    this.sound.ding(); this.sound.siren?.(0, 999);
+    this.api.toast(pick(['Overgespoten! De politie herkent je niet meer', 'Nieuw kleurtje, nieuwe ik. Sterren weg!', `${g[7] || 'De garage'}: "Wij hebben niks gezien." − € 100`]));
+  }
   removeParked(c) {
     this.scene.remove(c.mesh); c.mesh.geometry.dispose();
     const i = this.parked.indexOf(c); if (i >= 0) this.parked.splice(i, 1);
@@ -1411,6 +1437,7 @@ export class Game {
     this.updateMission(dt, player);
     this.updateCrosses(dt, player);
     this.updateParked(dt, player);
+    this.updateSpray(dt, player, playerMode);
     if (this.tipsy > 0 && this.mission?.type !== 'kroeg') this.tipsy = Math.max(0, this.tipsy - dt / 25);
   }
 }

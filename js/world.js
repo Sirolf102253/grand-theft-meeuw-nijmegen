@@ -1071,6 +1071,11 @@ export class World {
           }
         }
       }
+      // gateways modelled as landmarks: walk through the Kerkboog to the Stevenskerk
+      for (const b of t.data.buildings) {
+        const cx = (b.minx + b.maxx) / 2, cz = (b.minz + b.maxz) / 2;
+        if (Math.hypot(cx - 11807, cz - 10095) < 5) (b.pass ||= []).push([11819, 10100.5, 11795, 10091.5, 4.2]);
+      }
       // a long bridge is stored with the tile of its middle: lend its far pieces to the tiles they lie in
       this.foreign ||= new Map();
       for (const [k, list] of this.foreign) this.foreign.set(k, list.filter(e => e.t !== t));

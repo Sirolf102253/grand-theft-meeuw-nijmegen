@@ -9,6 +9,7 @@ export const LANDMARK_ZONES = [
   { x0: 12298, x1: 12311, z0: 10106, z1: 10121 },   // Barbarossa-ruïne
   { x0: 12434, x1: 12448, z0: 10120, z1: 10135 },   // Belvédère
   { x0: 11404, x1: 11421, z0: 10122, z1: 10139 },   // Kruittoren (Kronenburgertoren)
+  { x0: 11826, x1: 11850, z0: 10076, z1: 10100 },   // De Waag (Boterwaag)
 ];
 
 export function inLandmark(x, z) {
@@ -850,6 +851,180 @@ function mariken(scene, T) {
   scene.add(grp);
 }
 
+// a facade drawn on canvas, mapped onto one wall from (ax,az) to (bx,bz), facing out of the building
+function facadePlane(ax, az, bx, bz, y0, h, tex, out) {
+  const len = Math.hypot(bx - ax, bz - az);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(len, h), new THREE.MeshLambertMaterial({ map: tex, transparent: true, alphaTest: 0.5, side: THREE.DoubleSide }));
+  m.position.set((ax + bx) / 2 + out[0] * 0.06, y0 + h / 2, (az + bz) / 2 + out[1] * 0.06);
+  m.lookAt(m.position.x + out[0], m.position.y, m.position.z + out[1]);
+  return m;
+}
+// red brick with light stone bands (speklagen), as on the Waag and the Kerkboog
+function bandBrick(g, x, y, w, h, scale = 1) {
+  g.fillStyle = '#9a4a34'; g.fillRect(x, y, w, h);
+  for (let yy = y; yy < y + h; yy += 3 * scale) for (let xx = x + ((yy / (3 * scale)) % 2) * 4 * scale; xx < x + w; xx += 8 * scale) {
+    g.fillStyle = `hsl(12,${40 + Math.random() * 12}%,${33 + Math.random() * 8}%)`; g.fillRect(xx, yy, 7 * scale, 2.2 * scale);
+  }
+  for (let yy = y + 10 * scale; yy < y + h; yy += 18 * scale) { g.fillStyle = '#c4b49a'; g.fillRect(x, yy, w, 2.4 * scale); }
+}
+function crossWindow(g, x, y, w, h, shutters = true) {
+  g.fillStyle = '#e8e2d4'; g.fillRect(x - 3, y - 3, w + 6, h + 6);
+  g.fillStyle = '#2a3138'; g.fillRect(x, y, w, h);
+  g.fillStyle = 'rgba(150,170,180,.35)'; for (let k = 0; k < 6; k++) g.fillRect(x + 2, y + 2 + k * h / 6, w - 4, 1);
+  g.fillStyle = '#e8e2d4'; g.fillRect(x + w / 2 - 2, y, 4, h); g.fillRect(x, y + h * 0.4, w, 4);
+  if (shutters) { g.fillStyle = '#a3162a'; g.fillRect(x - w * 0.45 - 4, y, w * 0.42, h * 0.4); g.fillRect(x + w + 4, y, w * 0.42, h * 0.4); }
+}
+function stepGable(g, cx, base, w, h) {
+  // a Renaissance gable with scrolls, finials and a round window
+  g.fillStyle = '#9a4a34';
+  g.beginPath(); g.moveTo(cx - w / 2, base); g.lineTo(cx - w / 2, base - h * 0.35);
+  g.quadraticCurveTo(cx - w * 0.5, base - h * 0.55, cx - w * 0.3, base - h * 0.55); g.lineTo(cx - w * 0.3, base - h * 0.8);
+  g.quadraticCurveTo(cx - w * 0.3, base - h * 0.95, cx - w * 0.12, base - h * 0.95); g.lineTo(cx - w * 0.12, base - h);
+  g.lineTo(cx + w * 0.12, base - h); g.lineTo(cx + w * 0.12, base - h * 0.95);
+  g.quadraticCurveTo(cx + w * 0.3, base - h * 0.95, cx + w * 0.3, base - h * 0.8); g.lineTo(cx + w * 0.3, base - h * 0.55);
+  g.quadraticCurveTo(cx + w * 0.5, base - h * 0.55, cx + w / 2, base - h * 0.35); g.lineTo(cx + w / 2, base); g.closePath(); g.fill();
+  g.save(); g.clip(); bandBrick(g, cx - w / 2, base - h, w, h); g.restore();
+  g.fillStyle = '#d9cdb6';
+  for (const [dx, dy] of [[-0.5, 0.35], [0.5, 0.35], [-0.3, 0.8], [0.3, 0.8], [0, 1]]) { g.fillRect(cx + dx * w - 3, base - dy * h - 14, 6, 14); g.beginPath(); g.arc(cx + dx * w, base - dy * h - 16, 4, 0, 7); g.fill(); }
+  g.fillStyle = '#2a3138'; g.beginPath(); g.arc(cx, base - h * 0.78, w * 0.07, 0, 7); g.fill();
+  g.strokeStyle = '#d9cdb6'; g.lineWidth = 3; g.stroke();
+  crossWindow(g, cx - w * 0.12, base - h * 0.5, w * 0.24, h * 0.3);
+}
+
+// De Waag (Boterwaag, 1612) on the Grote Markt: brick with stone bands, a steep slate hipped roof with
+// dormers and two ornate gables, a double flight of steps to the first floor, red shutters, café umbrellas
+function waag(scene, T) {
+  const A = [11823.2, 10084.1], B = [11845.3, 10102.5], C = [11852.0, 10095.6], D = [11833.9, 10074.0];
+  const L = Math.hypot(B[0] - A[0], B[1] - A[1]), ux = (B[0] - A[0]) / L, uz = (B[1] - A[1]) / L;
+  const nx = -uz, nz = ux;   // out of the front, towards the market
+  const Dp = 14, g0 = T.heightAt((A[0] + C[0]) / 2, (A[1] + C[1]) / 2) - 0.3, E = 9.6, R = 19;
+  const grp = new THREE.Group();
+  const P = (a, d, y = 0) => [A[0] + ux * a - nx * d, g0 + y, A[1] + uz * a - nz * d];
+  const front = canvasTex(1024, 352, (g, w, h) => {
+    bandBrick(g, 0, 0, w, h, 2.2);
+    g.fillStyle = '#b8ae9c'; g.fillRect(0, h - 30, w, 30);                       // stone plinth
+    // ground floor: arched windows and the big arched door on the right
+    for (let k = 0; k < 6; k++) {
+      const x = 70 + k * 120, y = h - 125;
+      g.fillStyle = '#d9cdb6'; g.beginPath(); g.arc(x + 30, y + 8, 38, Math.PI, 0); g.fill();
+      g.fillStyle = '#2a3138'; g.fillRect(x, y, 60, 90); g.beginPath(); g.arc(x + 30, y + 2, 30, Math.PI, 0); g.fill();
+    }
+    g.fillStyle = '#d9cdb6'; g.beginPath(); g.arc(850, h - 150, 72, Math.PI, 0); g.fill();
+    g.fillStyle = '#e0781f'; g.beginPath(); g.arc(850, h - 150, 62, Math.PI, 0); g.fill();
+    g.fillStyle = '#3a2418'; g.fillRect(790, h - 150, 120, 120);
+    g.fillStyle = '#fff'; g.font = '700 22px Georgia, serif'; g.textAlign = 'center'; g.fillText('De Waagh', 850, h - 175);
+    // first floor: cross windows with red shutters, coats of arms
+    for (let k = 0; k < 7; k++) crossWindow(g, 60 + k * 132 + (k > 3 ? 20 : 0), 92, 56, 92);
+    g.fillStyle = '#d8b24a'; for (const x of [300, 560]) { g.beginPath(); g.arc(x, 150, 18, 0, 7); g.fill(); }
+    g.fillStyle = '#d9cdb6'; g.fillRect(0, 0, w, 14); g.fillRect(0, 196, w, 8);   // cornice and string course
+  }, false);
+  const side = canvasTex(512, 352, (g, w, h) => {
+    bandBrick(g, 0, 0, w, h, 2.2); g.fillStyle = '#b8ae9c'; g.fillRect(0, h - 30, w, 30);
+    for (let k = 0; k < 3; k++) { crossWindow(g, 60 + k * 150, 92, 56, 92); crossWindow(g, 60 + k * 150, 230, 56, 80, false); }
+    g.fillStyle = '#d9cdb6'; g.fillRect(0, 0, w, 14);
+  }, false);
+  const corners = [P(0, 0), P(L, 0), P(L, Dp), P(0, Dp)];
+  const out = [[nx, nz], [ux, uz], [-nx, -nz], [-ux, -uz]];
+  corners.forEach((c, k) => {
+    const d = corners[(k + 1) % 4];
+    grp.add(facadePlane(c[0], c[2], d[0], d[2], g0, E, k % 2 ? side : front, out[k]));
+  });
+  // hipped slate roof
+  const roofMat = new THREE.MeshLambertMaterial({ map: slateTex(), side: THREE.DoubleSide });
+  const r0 = P(Dp / 2, Dp / 2, R), r1 = P(L - Dp / 2, Dp / 2, R);
+  const e = corners.map(c => [c[0], g0 + E, c[2]]);
+  const tri = [e[0], e[1], r1, e[0], r1, r0, e[1], e[2], r1, e[2], e[3], r0, e[2], r0, r1, e[3], e[0], r0].flat();
+  const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.Float32BufferAttribute(tri, 3));
+  rg.setAttribute('uv', new THREE.Float32BufferAttribute(tri.flatMap((v, i) => i % 3 === 0 ? [v / 3] : i % 3 === 1 ? [v / 3] : []), 2));
+  rg.computeVertexNormals(); grp.add(new THREE.Mesh(rg, roofMat));
+  // two ornate gables standing up from the front eaves, and small dormers with red shutters
+  const gableTex = canvasTex(256, 384, (g, w, h) => { g.clearRect(0, 0, w, h); stepGable(g, w / 2, h, w, h); }, false);
+  for (const a of [0.24, 0.6]) {
+    const c0 = P(L * a - 2.6, -0.1, E), c1 = P(L * a + 2.6, -0.1, E);
+    const gp = facadePlane(c0[0], c0[2], c1[0], c1[2], g0 + E - 0.2, 7.8, gableTex, [nx, nz]); grp.add(gp);
+    const back = new THREE.Mesh(new THREE.BoxGeometry(5.2, 5, 4), new THREE.MeshLambertMaterial({ color: 0x8c4532 }));
+    const p = P(L * a, 2.2, E + 2.4); back.position.set(p[0], p[1], p[2]); back.rotation.y = Math.atan2(ux, uz) + Math.PI / 2; grp.add(back);
+  }
+  const dormer = canvasTex(64, 64, (g, w, h) => { g.fillStyle = '#e8e2d4'; g.fillRect(0, 0, w, h); crossWindow(g, 18, 10, 28, 44); }, false);
+  for (const a of [0.08, 0.42, 0.8, 0.93]) {
+    const p = P(L * a, 2.4, E + 2.6);
+    const dm = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.9, 1.6), new THREE.MeshLambertMaterial({ map: dormer }));
+    dm.position.set(p[0], p[1], p[2]); dm.rotation.y = Math.atan2(ux, uz) + Math.PI / 2; grp.add(dm);
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(1.25, 1.6, 4), roofMat); cap.position.set(p[0], p[1] + 1.75, p[2]); cap.rotation.y = Math.atan2(ux, uz) + Math.PI / 4; grp.add(cap);
+  }
+  // the double flight of steps up to the first floor, with a balustrade
+  const stone = new THREE.MeshLambertMaterial({ color: 0xb8ae9c });
+  for (const [a0, dir] of [[0.08, 1], [0.42, -1]]) {
+    for (let k = 0; k < 10; k++) {
+      const a = L * a0 + dir * k * 0.55, p = P(a, -1.3, 0);
+      const st = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.36 * (k + 1), 1.9), stone);
+      st.position.set(p[0], g0 + 0.18 * (k + 1), p[2]); st.rotation.y = Math.atan2(ux, uz) + Math.PI / 2; grp.add(st);
+    }
+  }
+  const land = P(L * 0.25, -1.3, 3.6);
+  const landing = new THREE.Mesh(new THREE.BoxGeometry(L * 0.12, 0.3, 2.2), stone); landing.position.set(land[0], land[1], land[2]); landing.rotation.y = Math.atan2(ux, uz) + Math.PI / 2; grp.add(landing);
+  const bal = new THREE.Mesh(new THREE.BoxGeometry(L * 0.36, 0.9, 0.15), stone);
+  const bp = P(L * 0.25, -2.3, 4.1); bal.position.set(bp[0], bp[1], bp[2]); bal.rotation.y = Math.atan2(ux, uz) + Math.PI / 2; grp.add(bal);
+  // the terrace: red umbrellas over tables
+  const red = new THREE.MeshLambertMaterial({ color: 0xa8141c, side: THREE.DoubleSide }), dark = new THREE.MeshLambertMaterial({ color: 0x2b2b2b });
+  for (let k = 0; k < 6; k++) {
+    const p = P(2.5 + k * (L - 5) / 5, -6.5, 0);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.6, 5), dark); pole.position.set(p[0], g0 + 1.3, p[2]); grp.add(pole);
+    const top = new THREE.Mesh(new THREE.ConeGeometry(2.4, 0.7, 4, 1, true), red); top.position.set(p[0], g0 + 2.65, p[2]); top.rotation.y = Math.atan2(ux, uz) + Math.PI / 4; grp.add(top);
+    const tb = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.05, 0.8), new THREE.MeshLambertMaterial({ color: 0x8a6a48 })); tb.position.set(p[0] + 0.6, g0 + 0.75, p[2]); grp.add(tb);
+  }
+  scene.add(grp);
+}
+
+// Kerkboog: the gate from the Grote Markt to the Stevenskerk, two pointed arches on a column in grey stone,
+// golden plaques, brick above with red-shuttered windows and a Renaissance gable
+function kerkboog(scene, T) {
+  // the gate faces east onto the market, with the church behind it to the west (3D BAG outline)
+  const A = [11810.1, 10103.1], B = [11814.5, 10092.2], Bk = [11803.2, 10087.7], Ak = [11798.8, 10098.5];
+  const g0 = T.heightAt((A[0] + Bk[0]) / 2, (A[1] + Bk[1]) / 2) - 0.3, E = 12.5;
+  const grp = new THREE.Group();
+  const L = Math.hypot(B[0] - A[0], B[1] - A[1]), ux = (B[0] - A[0]) / L, uz = (B[1] - A[1]) / L;
+  const nx = (A[0] + B[0]) / 2 - (Ak[0] + Bk[0]) / 2, nz = (A[1] + B[1]) / 2 - (Ak[1] + Bk[1]) / 2, nl = Math.hypot(nx, nz);
+  const front = canvasTex(512, 1024, (g, w, h) => {
+    g.clearRect(0, 0, w, h);
+    const gy = h * 0.4;                                     // top of the walls, gable above
+    bandBrick(g, 0, gy, w, h * 0.6, 2);
+    g.fillStyle = '#8e8a82'; g.fillRect(0, h * 0.62, w, h * 0.38);
+    for (let k = 0; k < 40; k++) { g.fillStyle = `rgba(0,0,0,${Math.random() * 0.08})`; g.fillRect(Math.random() * w, h * 0.62 + Math.random() * h * 0.38, 30, 12); }
+    // two pointed arches with a column between: cut out, so you can walk through
+    const arch = (cx, r, top) => { g.beginPath(); g.moveTo(cx - r, h); g.lineTo(cx - r, h * 0.82); g.quadraticCurveTo(cx - r, top + 30, cx, top); g.quadraticCurveTo(cx + r, top + 30, cx + r, h * 0.82); g.lineTo(cx + r, h); g.fill(); };
+    // moulded stone frames around the two pointed arches, then the openings themselves
+    g.fillStyle = '#b9b2a2'; for (const cx of [w * 0.29, w * 0.71]) arch(cx, 92, h * 0.665);
+    g.fillStyle = '#6e6a62'; for (const cx of [w * 0.29, w * 0.71]) arch(cx, 84, h * 0.68);
+    g.globalCompositeOperation = 'destination-out';
+    for (const cx of [w * 0.29, w * 0.71]) arch(cx, 76, h * 0.695);
+    g.globalCompositeOperation = 'source-over';
+    g.fillStyle = '#c9c2b2'; g.fillRect(w / 2 - 18, h * 0.72, 36, h * 0.28); g.fillStyle = '#d8d0bf'; g.fillRect(w / 2 - 26, h * 0.715, 52, 14);
+    // golden plaques and the windows with red shutters
+    g.fillStyle = '#c8a23a'; g.fillRect(w * 0.12, h * 0.6, w * 0.22, 26); g.fillRect(w * 0.66, h * 0.6, w * 0.22, 26);
+    for (let k = 0; k < 3; k++) crossWindow(g, w * 0.14 + k * w * 0.3, h * 0.45, 70, 110);
+    g.fillStyle = '#d9cdb6'; g.fillRect(0, h * 0.42, w, 6); g.fillRect(0, h * 0.58, w, 6);
+    stepGable(g, w / 2, gy + 4, w * 0.92, gy - 10);
+  }, false);
+  const out = [nx / nl, nz / nl];
+  const plane = facadePlane(A[0], A[1], B[0], B[1], g0, E * 1.75, front, out); grp.add(plane);
+  const back = facadePlane(Ak[0], Ak[1], Bk[0], Bk[1], g0, E * 1.75, front, [-out[0], -out[1]]); grp.add(back);
+  // side walls above the passage, and the roof between the two gables
+  const brick = new THREE.MeshLambertMaterial({ map: brickTex('#8f4a36'), side: THREE.DoubleSide });
+  for (const [p, q] of [[A, Ak], [B, Bk]]) grp.add(prism([p, q, [q[0] + 0.01, q[1] + 0.01], [p[0] + 0.01, p[1] + 0.01]], g0, g0 + E, brick, 3, 3));
+  const roofMat = new THREE.MeshLambertMaterial({ map: slateTex(), side: THREE.DoubleSide });
+  const ridge = (p, q) => [(p[0] + q[0]) / 2, g0 + E + 6.5, (p[1] + q[1]) / 2];
+  const r0 = ridge(A, B), r1 = ridge(Ak, Bk);
+  const tri = [[A[0], g0 + E, A[1]], [Ak[0], g0 + E, Ak[1]], r1, [A[0], g0 + E, A[1]], r1, r0, [B[0], g0 + E, B[1]], r0, r1, [B[0], g0 + E, B[1]], r1, [Bk[0], g0 + E, Bk[1]]].flat();
+  const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.Float32BufferAttribute(tri, 3));
+  rg.setAttribute('uv', new THREE.Float32BufferAttribute(tri.flatMap((v, i) => i % 3 === 0 ? [v / 3] : i % 3 === 1 ? [v / 3] : []), 2));
+  rg.computeVertexNormals(); grp.add(new THREE.Mesh(rg, roofMat));
+  // the vault over the passage
+  const vault = prism([A, B, Bk, Ak], g0 + 7.1, g0 + 7.2, brick, 3, 3, new THREE.MeshLambertMaterial({ color: 0x3a3632, side: THREE.DoubleSide }));
+  grp.add(vault);
+  scene.add(grp);
+}
+
 export function buildLandmarks(scene, terrain, lm = {}, world = null) {
   faculties(scene, terrain, lm.faculties);
   elstChurch(scene, terrain, lm.church);
@@ -865,4 +1040,6 @@ export function buildLandmarks(scene, terrain, lm = {}, world = null) {
   zweefvliegveld(scene, terrain);
   marikenstraat(scene, terrain, world);
   mariken(scene, terrain);
+  waag(scene, terrain);
+  kerkboog(scene, terrain);
 }
