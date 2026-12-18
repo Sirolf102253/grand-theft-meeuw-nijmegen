@@ -369,6 +369,15 @@ void main(){
     mull = win * (1.0 - step(0.03, min(fract(u / 2.0), 1.0 - fract(u / 2.0))));
     stoneM = 0.0;
     frame = clamp(band, 0.0, 1.0) * step(0.15, fract(u / 14.0)) * step(fract(u / 14.0), 0.85) * (smoothstep(0.26, 0.3, fy) * (1.0 - smoothstep(0.76, 0.8, fy))) * (1.0 - win);
+  } else if (kind > 8.5 && kind < 9.5) {   // station halls: tall round-arched windows in brick
+    vec2 c9 = vec2(u / 4.6, v / 7.0), aw = fwidth(c9) * 1.2;
+    cell = floor(c9); f = fract(c9);
+    float r = length(vec2((f.x - 0.5) * 4.6, (f.y - 0.66) * 7.0));
+    win = (aaBox(f, vec4(0.2, 0.8, 0.08, 0.66), aw) + (1.0 - smoothstep(1.38 - aw.x * 4.6, 1.38 + aw.x * 4.6, r)) * step(0.66, f.y)) * step(cell.y, 0.5);
+    win = clamp(win, 0.0, 1.0);
+    frame = clamp((1.0 - smoothstep(1.62 - aw.x * 4.6, 1.62 + aw.x * 4.6, r)) * step(0.66, f.y) + aaBox(f, vec4(0.16, 0.84, 0.05, 0.66), aw), 0.0, 1.0) * step(cell.y, 0.5) - win;
+    mull = win * (1.0 - step(0.02, abs(f.x - 0.5))) ;
+    shop = 0.0;
   } else if (kind > 3.5) {     // old town house: tall windows with sills and lintels over a shop or a door
     float bay = 2.3 + 0.8 * hash(vec2(sd, 21.0)), fh = 3.1 + 0.5 * hash(vec2(sd, 22.0));
     float g0 = 3.6;                                              // a taller ground floor
@@ -408,7 +417,7 @@ void main(){
     return;
   }
   // brick bond, visible up close and fading out with distance
-  if (kind < 0.5 || (kind > 3.5 && kind < 4.5 && dot(vColor, vec3(0.3, 0.59, 0.11)) < 0.6) || (kind > 5.5 && kind < 8.5) || (kind < 1.5 && hash(vec2(sd, 3.0)) < 0.35)) {
+  if (kind < 0.5 || (kind > 3.5 && kind < 4.5 && dot(vColor, vec3(0.3, 0.59, 0.11)) < 0.6) || (kind > 5.5 && kind < 9.5) || (kind < 1.5 && hash(vec2(sd, 3.0)) < 0.35)) {
     vec2 bb = vec2(u / 0.22 + 0.5 * mod(floor(v / 0.075), 2.0), v / 0.075);
     vec2 fb = fract(bb), wb = fwidth(bb);
     float fade = clamp(1.0 - max(wb.x, wb.y) * 1.6, 0.0, 1.0);
@@ -687,9 +696,11 @@ const STYLE_ZONES = [
   { x0: 12330, x1: 12400, z0: 10170, z1: 10265, hMin: 3, hMax: 30, kind: 5, color: '#dfe9ee' },
   { x0: 11205, x1: 11300, z0: 10112, z1: 10252, hMin: 6, hMax: 25, kind: 6, color: '#d6c49c' },
   // Marikenstraat: orange brick with narrow upright windows over the shops, along both sides of the street
-  { line: [[11998.7, 10360.1], [12011.2, 10332.6], [12023.9, 10305.8], [12037.0, 10273.0], [12045.0, 10248.1], [12050.1, 10225.4], [12054.9, 10201.0]], d: 30, hMin: 6, hMax: 30, kind: 7, color: '#c4693f' },
+  { line: [[11998.7, 10360.1], [12011.2, 10332.6], [12023.9, 10305.8], [12037.0, 10273.0], [12045.0, 10248.1], [12050.1, 10225.4], [12054.9, 10201.0]], d: 24, hMin: 6, hMax: 30, kind: 7, color: '#c4693f' },
   // De Lindenberg, Ridderstraat: brown brick, ribbon windows in orange frames, figures on the roof
   { x0: 12115, x1: 12185, z0: 10090, z1: 10160, hMin: 5, hMax: 25, kind: 8, color: '#7d5a48', sculpt: true },
+  // Station Nijmegen: the low brick halls with tall round-arched windows
+  { x0: 11080, x1: 11110, z0: 10570, z1: 10620, hMin: 3, hMax: 16, kind: 9, color: '#8a4532' },
 ];
 const nearLine = (line, x, z) => {
   let best = Infinity;

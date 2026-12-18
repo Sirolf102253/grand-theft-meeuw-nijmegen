@@ -10,6 +10,8 @@ export const LANDMARK_ZONES = [
   { x0: 12434, x1: 12448, z0: 10120, z1: 10135 },   // Belvédère
   { x0: 11404, x1: 11421, z0: 10122, z1: 10139 },   // Kruittoren (Kronenburgertoren)
   { x0: 11826, x1: 11850, z0: 10076, z1: 10100 },   // De Waag (Boterwaag)
+  { x0: 12012, x1: 12036, z0: 10372, z1: 10384 },   // Mariënburgkapel
+  { x0: 11080, x1: 11089, z0: 10605, z1: 10615 },   // a sliver of the station tower in the building data
 ];
 
 export function inLandmark(x, z) {
@@ -792,11 +794,13 @@ function marikenstraat(scene, T, W) {
       st.position.set(ex + ux * LEN * (t0 + 0.5 / steps), (y + bot) / 2, ez + uz * LEN * (t0 + 0.5 / steps));
       st.rotation.y = Math.atan2(ux, uz); grp.add(st);
     }
+    const RS = [], RSU = [];
     for (const sd of [-1, 1]) {
-      const rail = new THREE.Mesh(new THREE.PlaneGeometry(LEN * 1.06, 1.0), railMat);
-      rail.position.set(ex + ux * LEN / 2 + uz * 1.3 * sd, (top + bot) / 2 + 0.9, ez + uz * LEN / 2 - ux * 1.3 * sd);
-      rail.rotation.set(0, Math.atan2(ux, uz) - Math.PI / 2, 0); rail.rotateZ(Math.atan2(top - bot, LEN) * (1)); grp.add(rail);
+      const ox = uz * 1.3 * sd, oz = -ux * 1.3 * sd;
+      quad(RS, [ex + ox, top, ez + oz], [fx + ox, bot, fz + oz], [fx + ox, bot + 1.0, fz + oz], [ex + ox, top + 1.0, ez + oz]);
+      RSU.push(0, 0, LEN / 4, 0, LEN / 4, 1, 0, 0, LEN / 4, 1, 0, 1);
     }
+    mesh(RS, RSU, railMat);
   }
   // footbridges across the street to the east side, level with the gallery, with blue sides
   for (const [[ax, az], [bx, bz]] of [[[12031.6, 10261.3], [12039.7, 10264.8]], [[12015.5, 10302.1], [12023.9, 10305.8]], [[11997.4, 10340.1], [12004.8, 10343.7]]]) {
@@ -806,12 +810,17 @@ function marikenstraat(scene, T, W) {
     W?.addDeck({ ax: sx, ay: y - 0.2, az: sz, bx: ex, by: y - 0.2, bz: ez, hw: 1.2 });
     const deck = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.35, len), concrete); deck.position.set(mx, y - 0.18, mz); deck.rotation.y = rot; grp.add(deck);
     const top = new THREE.Mesh(new THREE.PlaneGeometry(2.5, len), paving); top.rotation.set(-Math.PI / 2, 0, rot); top.position.set(mx, y + 0.005, mz); grp.add(top);
+    const BR = [], BRU = [];
     for (const s of [-1, 1]) {
-      const side = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.1, len), blue);
-      side.position.set(mx + Math.cos(rot) * 1.3 * s, y + 0.55, mz - Math.sin(rot) * 1.3 * s); side.rotation.y = rot; grp.add(side);
-      const beam = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.45, len), blue);
-      beam.position.set(mx + Math.cos(rot) * 1.3 * s, y - 0.55, mz - Math.sin(rot) * 1.3 * s); beam.rotation.y = rot; grp.add(beam);
+      const ox = Math.cos(rot) * 1.28 * s, oz = -Math.sin(rot) * 1.28 * s;
+      quad(BR, [sx + ox, y, sz + oz], [ex + ox, y, ez + oz], [ex + ox, y + 1.05, ez + oz], [sx + ox, y + 1.05, sz + oz]);
+      BRU.push(0, 0, len / 4, 0, len / 4, 1, 0, 0, len / 4, 1, 0, 1);
+      const hand = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, len), blue);
+      hand.position.set(mx + ox, y + 1.08, mz + oz); hand.rotation.y = rot; grp.add(hand);
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.4, len), blue);
+      beam.position.set(mx + ox, y - 0.2, mz + oz); beam.rotation.y = rot; grp.add(beam);
     }
+    mesh(BR, BRU, railMat);
   }
   // light columns: white, with a glowing slot
   const white = new THREE.MeshLambertMaterial({ color: 0xf1f1ee });
@@ -1025,6 +1034,143 @@ function kerkboog(scene, T) {
   scene.add(grp);
 }
 
+// Mariënburgkapel (1431), next to the library: a slender Gothic brick chapel with buttresses,
+// tall pointed windows, a steep slate roof and a small spire on the ridge
+function marienburgkapel(scene, T) {
+  const p0 = [12008.95, 10372.15], p1 = [12037.6, 10387.05];
+  const L = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]), ux = (p1[0] - p0[0]) / L, uz = (p1[1] - p0[1]) / L, W = 9.4;
+  const g0 = T.heightAt((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2) - 0.3, E = 11, R = 21;
+  const grp = new THREE.Group();
+  const wall = new THREE.MeshLambertMaterial({ map: gothicTex('#94523c', '#252b31') });
+  const plain = new THREE.MeshLambertMaterial({ map: brickTex('#8d4c38'), side: THREE.DoubleSide });
+  const roof = new THREE.MeshLambertMaterial({ map: slateTex(), side: THREE.DoubleSide });
+  // the nave, a five-sided east end, and the roof (built along the local x axis, then turned into place)
+  const apse = [[L - 2.6, -W / 2], [L, -W / 4], [L + 0.4, 0], [L, W / 4], [L - 2.6, W / 2]];
+  grp.add(prism([[0, -W / 2], ...apse, [0, W / 2]], g0, g0 + E, wall, 4.6, 11));
+  grp.add(gable(0, -W / 2, L - 2.6, W / 2, g0 + E, g0 + R, true, roof, plain));
+  const cone = new THREE.Mesh(new THREE.ConeGeometry(W * 0.58, R - E, 5, 1, true), roof);
+  cone.rotation.y = Math.PI / 2; cone.scale.set(1, 1, 1); cone.position.set(L - 2.6, g0 + (E + R) / 2, 0); grp.add(cone);
+  // buttresses between the windows
+  for (let a = 2.3; a < L - 1; a += 4.6) for (const s of [-1, 1]) {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(0.9, E - 1, 1.2), plain);
+    b.position.set(a, g0 + (E - 1) / 2, s * (W / 2 + 0.5)); grp.add(b);
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.3, 1.3), new THREE.MeshLambertMaterial({ color: 0xc9c0ae }));
+    cap.position.set(a, g0 + E - 0.85, s * (W / 2 + 0.5)); cap.rotation.x = s * 0.5; grp.add(cap);
+  }
+  // a slender spire on the ridge, towards the west end
+  const lead = new THREE.MeshLambertMaterial({ color: 0x4f5960 });
+  const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 2.2, 8), lead); drum.position.set(L * 0.22, g0 + R + 0.4, 0); grp.add(drum);
+  const spire = new THREE.Mesh(new THREE.ConeGeometry(1.0, 7, 8), lead); spire.position.set(L * 0.22, g0 + R + 5, 0); grp.add(spire);
+  const gold = new THREE.MeshPhongMaterial({ color: 0xd4a73a, shininess: 90 });
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.25, 8, 6), gold); ball.position.set(L * 0.22, g0 + R + 8.7, 0); grp.add(ball);
+  grp.position.set(p0[0], 0, p0[1]);
+  grp.rotation.y = Math.atan2(-uz, ux);
+  scene.add(grp);
+}
+
+// Station Nijmegen (1954, Van Ravesteyn): the tall brick clock tower and the new entrance under a wide,
+// curved canopy with the name of the town on top
+function station(scene, T) {
+  const grp = new THREE.Group();
+  const tx = 11103.5, tz = 10640.5, g0 = T.heightAt(tx, tz) - 0.3, H = 32, S = 7;
+  const brick = new THREE.MeshLambertMaterial({ map: canvasTex(128, 256, (g, w, h) => {
+    g.fillStyle = '#6e3626'; g.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y += 4) for (let x = (y / 4) % 2 ? -5 : 0; x < w; x += 10) { g.fillStyle = `hsl(10,${38 + Math.random() * 10}%,${24 + Math.random() * 7}%)`; g.fillRect(x + 1, y + 1, 8, 2.5); }
+    g.fillStyle = 'rgba(0,0,0,.35)'; for (const x of [30, 62, 94]) g.fillRect(x, 40, 6, 170);
+  }) });
+  // the shaft, a stone band under the clocks, the clock storey and a crown of ornaments
+  grp.add(prism(rect(tx - S / 2, tz - S / 2, tx + S / 2, tz + S / 2), g0, g0 + H - 6, brick, 7, 26));
+  const stone = new THREE.MeshLambertMaterial({ color: 0xcfc6b4 });
+  grp.add(prism(rect(tx - S / 2 - 0.25, tz - S / 2 - 0.25, tx + S / 2 + 0.25, tz + S / 2 + 0.25), g0 + H - 6, g0 + H - 5.6, stone, 3, 3));
+  const clockTex = canvasTex(256, 256, (g, w, h) => {
+    g.fillStyle = '#6e3626'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#e9e4d8'; g.fillRect(30, 30, 196, 196);
+    g.fillStyle = '#2d4d7a'; g.fillRect(44, 44, 168, 168);
+    g.fillStyle = '#f4f1ea'; g.beginPath(); g.arc(128, 128, 70, 0, 7); g.fill();
+    g.strokeStyle = '#1d2a3a'; g.lineWidth = 5;
+    for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2; g.beginPath(); g.moveTo(128 + Math.sin(a) * 58, 128 - Math.cos(a) * 58); g.lineTo(128 + Math.sin(a) * 68, 128 - Math.cos(a) * 68); g.stroke(); }
+    g.lineWidth = 7; g.beginPath(); g.moveTo(128, 128); g.lineTo(128 + 34, 128 - 20); g.moveTo(128, 128); g.lineTo(128 - 8, 128 - 56); g.stroke();
+  }, false);
+  grp.add(prism(rect(tx - S / 2, tz - S / 2, tx + S / 2, tz + S / 2), g0 + H - 5.6, g0 + H, new THREE.MeshLambertMaterial({ map: clockTex }), 7, 5.6));
+  grp.add(prism(rect(tx - S / 2 - 0.3, tz - S / 2 - 0.3, tx + S / 2 + 0.3, tz + S / 2 + 0.3), g0 + H, g0 + H + 0.6, stone, 3, 3, stone));
+  for (let k = 0; k < 16; k++) {
+    const side = Math.floor(k / 4), t = (k % 4 + 0.5) / 4 - 0.5;
+    const [ox, oz] = [[t * S, -S / 2], [S / 2, t * S], [-t * S, S / 2], [-S / 2, -t * S]][side];
+    const orn = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.1, 0.6), stone); orn.position.set(tx + ox, g0 + H + 1.1, tz + oz); grp.add(orn);
+    const top = new THREE.Mesh(new THREE.SphereGeometry(0.35, 8, 6), stone); top.position.set(tx + ox, g0 + H + 1.9, tz + oz); grp.add(top);
+  }
+  // the entrance: glass front under a wide canopy with a curved cream edge
+  const a = [11117.0, 10628.0], b = [11126.0, 10566.0];
+  const len = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / len, uz = (b[1] - a[1]) / len, nx = -uz, nz = ux;
+  const out = nx > 0 ? [nx, nz] : [-nx, -nz];
+  const gy = T.heightAt((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) - 0.2;
+  const glass = canvasTex(512, 128, (g, w, h) => {
+    g.fillStyle = '#2b3a46'; g.fillRect(0, 0, w, h);
+    const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(170,200,215,.45)'); gr.addColorStop(1, 'rgba(40,60,70,.1)'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#1b2227'; for (let x = 0; x < w; x += 32) g.fillRect(x, 0, 3, h); g.fillRect(0, 54, w, 3);
+    g.fillStyle = 'rgba(255,230,180,.35)'; for (let x = 8; x < w; x += 64) g.fillRect(x, 70, 18, 50);
+  });
+  glass.repeat.set(len / 16, 1);
+  const front = new THREE.Mesh(new THREE.PlaneGeometry(len, 6.5), new THREE.MeshLambertMaterial({ map: glass, side: THREE.DoubleSide }));
+  front.position.set((a[0] + b[0]) / 2 + out[0] * 0.3, gy + 3.25, (a[1] + b[1]) / 2 + out[1] * 0.3);
+  front.lookAt(front.position.x + out[0], front.position.y, front.position.z + out[1]); grp.add(front);
+  const cream = new THREE.MeshLambertMaterial({ color: 0xd8cfb5, side: THREE.DoubleSide });
+  const dark = new THREE.MeshLambertMaterial({ color: 0x3d3a36, side: THREE.DoubleSide });
+  const D = 11, cy = gy + 7;
+  const slab = new THREE.Mesh(new THREE.BoxGeometry(len + 6, 0.5, D), dark);
+  slab.position.set((a[0] + b[0]) / 2 + out[0] * D / 2, cy, (a[1] + b[1]) / 2 + out[1] * D / 2);
+  slab.rotation.y = Math.atan2(out[0], out[1]); grp.add(slab);
+  // the curved edge: a band that swoops up towards the ends
+  const P = [];
+  const n = 24;
+  for (let k = 0; k <= n; k++) {
+    const t = k / n - 0.5, x = (a[0] + b[0]) / 2 + ux * t * (len + 6) + out[0] * D, z = (a[1] + b[1]) / 2 + uz * t * (len + 6) + out[1] * D;
+    const lift = Math.pow(Math.abs(t) * 2, 3) * 1.6;
+    P.push([x, cy - 0.7 + lift, z, cy + 0.6 + lift]);
+  }
+  const E = [];
+  for (let k = 0; k < n; k++) {
+    const p = P[k], q = P[k + 1];
+    E.push(p[0], p[1], p[2], q[0], q[1], q[2], q[0], q[3], q[2], p[0], p[1], p[2], q[0], q[3], q[2], p[0], p[3], p[2]);
+  }
+  const eg = new THREE.BufferGeometry(); eg.setAttribute('position', new THREE.Float32BufferAttribute(E, 3)); eg.computeVertexNormals();
+  grp.add(new THREE.Mesh(eg, cream));
+  for (let k = 1; k < 6; k++) {
+    const t = k / 6 - 0.5, x = (a[0] + b[0]) / 2 + ux * t * len + out[0] * (D - 1.5), z = (a[1] + b[1]) / 2 + uz * t * len + out[1] * (D - 1.5);
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, cy - gy, 8), dark); col.position.set(x, (cy + gy) / 2, z); grp.add(col);
+  }
+  // the name of the town on the canopy
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(12, 2.2), new THREE.MeshLambertMaterial({ map: canvasTex(512, 96, (g, w, h) => {
+    g.clearRect(0, 0, w, h); g.fillStyle = '#26368a'; g.font = '700 80px Barlow, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('Nijmegen', w / 2, h / 2 + 4);
+  }, false), transparent: true, alphaTest: 0.4, side: THREE.DoubleSide, emissive: 0x0a1230 }));
+  const sp = [(a[0] + b[0]) / 2 + out[0] * 4 + ux * 6, cy + 1.6, (a[1] + b[1]) / 2 + out[1] * 4 + uz * 6];
+  sign.position.set(...sp); sign.lookAt(sp[0] + out[0], sp[1], sp[2] + out[1]); grp.add(sign);
+  scene.add(grp);
+}
+
+// Keizer Karelplein: the big roundabout with a fountain in the middle of its green island
+function keizerKarelplein(scene, T) {
+  const cx = 11551, cz = 10722, g0 = T.heightAt(cx, cz);
+  const grp = new THREE.Group();
+  const stone = new THREE.MeshLambertMaterial({ color: 0xbdb6a8 });
+  const rim = new THREE.Mesh(new THREE.CylinderGeometry(13, 13.4, 0.7, 40, 1, true), stone); rim.position.set(cx, g0 + 0.35, cz); grp.add(rim);
+  const top = new THREE.Mesh(new THREE.RingGeometry(12.4, 13.2, 40), stone); top.rotation.x = -Math.PI / 2; top.position.set(cx, g0 + 0.71, cz); grp.add(top);
+  const water = new THREE.Mesh(new THREE.CircleGeometry(12.5, 40), new THREE.MeshPhongMaterial({ color: 0x3f7f96, shininess: 90, specular: 0x99bbcc, transparent: true, opacity: 0.9 }));
+  water.rotation.x = -Math.PI / 2; water.position.set(cx, g0 + 0.5, cz); grp.add(water);
+  // jets: a ring of plumes around a tall one in the middle
+  const jetMat = new THREE.MeshLambertMaterial({ color: 0xeaf4f8, transparent: true, opacity: 0.65, depthWrite: false });
+  const jets = [];
+  const jet = (x, z, h, r) => { const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, 8, 1, true), jetMat); m.position.set(x, g0 + 0.5 + h / 2, z); m.rotation.x = Math.PI; grp.add(m); jets.push(m); };
+  jet(cx, cz, 9, 1.1);
+  for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2; jet(cx + Math.cos(a) * 7.5, cz + Math.sin(a) * 7.5, 3.5, 0.45); }
+  grp.userData.jets = jets;
+  grp.onBeforeRender = () => {};
+  const t0 = performance.now();
+  const anim = () => { const t = (performance.now() - t0) / 1000; jets.forEach((m, i) => { m.scale.y = 0.85 + 0.15 * Math.sin(t * 2.3 + i); }); requestAnimationFrame(anim); };
+  requestAnimationFrame(anim);
+  scene.add(grp);
+}
+
 export function buildLandmarks(scene, terrain, lm = {}, world = null) {
   faculties(scene, terrain, lm.faculties);
   elstChurch(scene, terrain, lm.church);
@@ -1041,5 +1187,8 @@ export function buildLandmarks(scene, terrain, lm = {}, world = null) {
   marikenstraat(scene, terrain, world);
   mariken(scene, terrain);
   waag(scene, terrain);
+  marienburgkapel(scene, terrain);
+  station(scene, terrain);
+  keizerKarelplein(scene, terrain);
   kerkboog(scene, terrain);
 }

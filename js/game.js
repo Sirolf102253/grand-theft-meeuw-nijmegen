@@ -200,7 +200,8 @@ export class Walker {
     this.message = null;
   }
   place(x, z, heading = this.heading) {
-    this.pos.set(x, this.world.surfaceAt(x, z, 1e4), z);
+    // on your feet at street level, not on top of a bridge or gallery overhead
+    this.pos.set(x, this.world.surfaceAt(x, z, this.world.terrain.heightAt(x, z) + 1.6), z);
     this.heading = heading; this.speed = 0; this.vy = 0;
   }
   update(dt, inp) {
@@ -568,6 +569,7 @@ export class Game {
           player.pos.x += dx * push * 0.7; player.pos.z += dz * push * 0.7;
           const impact = Math.abs(player.speed);
           if (impact > 6 && c.hit <= 0) {
+            player.damage?.(impact * 1.4);
             this.sound.crash(Math.min(1.2, impact / 25));
             this.api.toast(pick(['Boem! Blikschade', 'Krak! Dat wordt een schadeformulier', 'Au! Rij eens uit je spiegels']));
             this.addHeat(impact > 18 ? 1 : 0.4);
@@ -681,6 +683,10 @@ export class Game {
           const d = Math.hypot(p.pos.x - th.pos.x, p.pos.z - th.pos.z);
           if (d < 10 && Math.abs(th.speed) > 6) { p.state = 'flee'; p.t = 2.5; break; }
         }
+      } else if (p.fare) {
+        p.mesh.rotation.y = Math.atan2(px - p.pos.x, pz - p.pos.z);
+        p.mesh.position.copy(p.pos);
+        continue;
       } else {
         p.s += p.dir * p.speed * dt;
         if (p.s > p.r.len || p.s < 0) { this.next(p, p.kinds); p.side = p.type === 'bike' ? (p.r.kind === 4 ? 0 : -(p.r.width / 2 - 0.8)) : (p.r.kind === 5 ? 0 : Math.sign(p.side || 1) * (p.r.width / 2 + 1.1)); }
@@ -756,7 +762,7 @@ export class Game {
     const px = player.pos.x, pz = player.pos.z;
     const want = this.stars === 0 ? 0 : Math.min(5, this.stars + 1);
     if (this.police.length < want && this.roads.length) this.spawnCar(px, pz, true);
-    let seen = false, close = false;
+    let seen = false, close = false, nearest = Infinity;
     this.sirenT += dt;
     for (const c of [...this.police]) {
       const dx = px - c.pos.x, dz = pz - c.pos.z, d = Math.hypot(dx, dz);
@@ -780,7 +786,9 @@ export class Game {
         if (d > 500) { c.pos.set(px - Math.sin(player.heading) * 250, 0, pz - Math.cos(player.heading) * 250); c.pos.y = this.world.surfaceAt(c.pos.x, c.pos.z, 1e4); }
         if (d < 160) seen = true;
         if (d < 7) close = true;
-        if (d < 3.6 && playerMode === 'car') { player.speed *= 0.6; }
+        if (d < nearest) nearest = d;
+        // ramming: the police push your car about and dent it
+        if (d < 3.6 && playerMode === 'car') { player.speed *= 0.6; player.damage?.(dt * (6 + this.stars * 4)); }
       }
       const on = Math.floor(this.sirenT * 6) % 2;
       c.lights[0].visible = on === 0; c.lights[1].visible = on === 1;
@@ -791,14 +799,19 @@ export class Game {
       this.sound.siren?.(dt, this.police.length ? Math.min(...this.police.map(c => Math.hypot(c.pos.x - px, c.pos.z - pz))) : 999);
       if (seen) this.lostT = 0; else this.lostT += dt;
       if (this.lostT > 14) { this.heat = 0; this.stars = 0; this.api.toast('Je bent ontsnapt!'); this.sound.ding(); }
-      if (close && Math.abs(player.speed) < 2.5) this.bustT += dt; else this.bustT = Math.max(0, this.bustT - dt);
-      if (this.bustT > 2.2) {
-        const fine = Math.round(Math.min(this.money, 50 + this.money * 0.1));
+      // stopped next to a police car, or caught on foot by an officer who runs faster than you
+      const caught = (close && Math.abs(player.speed) < 2.5) || (playerMode === 'foot' && nearest < 3.5) || (playerMode === 'bike' && nearest < 3 && Math.abs(player.speed) < 6);
+      if (caught) this.bustT += dt; else this.bustT = Math.max(0, this.bustT - dt);
+      if (this.bustT > (playerMode === 'foot' ? 1.2 : 2.2)) {
+        const stars = this.stars;
+        const fine = Math.round(Math.min(this.money, 75 * stars + this.money * 0.2));
         this.money -= fine; this.saveMoney();
         this.heat = 0; this.stars = 0; this.bustT = 0;
-        this.api.toast(`Aangehouden! Boete: € ${fine}`);
-        this.sound.horn();
-        if (this.mission) this.failMission('Klus mislukt: je zat in de cel');
+        const fries = this.fries; this.fries = 0;
+        this.sound.horn(); this.sound.siren?.(dt, 999);
+        if (this.mission) { this.mission = null; this.friesBoost = false; }
+        this.busts = (this.busts || 0) + 1;
+        this.api.busted?.({ fine, stars, fries, count: this.busts });
       }
     } else this.sound.siren?.(dt, 999);
   }
@@ -849,6 +862,13 @@ export class Game {
       this.mission = { type: 'kroeg', key: 'kroeg', title: 'Kroegentocht', cps, k: 0, x: cps[0][0], z: cps[0][1], t: 0, limit: 60 + cps.length * 55 + extra };
       this.api.toast(`Kroegentocht! ${cps.length} cafés, eerste stop: ${cps[0][2]}`);
       this.sound.ding();
+      return;
+    }
+    if (type === 'taxi') {
+      // you need a car: drive people around town for the meter
+      if (this.api.mode() !== 'car') { this.api.toast('Taxi rijden? Zoek eerst een auto (koop, leen of… leen)'); return; }
+      this.mission = { type: 'taxi', stage: 'find', fares: 0, earned: 0, t: 0, x: player.pos.x, z: player.pos.z };
+      this.pickFare(player);
       return;
     }
     if (type === 'heli') {
@@ -934,6 +954,58 @@ export class Game {
       m.x = m.cps[m.k][0]; m.z = m.cps[m.k][1];
     }
   }
+  // someone on the pavement who waves you down
+  pickFare(player) {
+    const m = this.mission;
+    let p = null;
+    const cand = this.peds.filter(q => q.type === 'walk' && q.state === 'walk' && !q.fare && Math.hypot(q.pos.x - player.pos.x, q.pos.z - player.pos.z) > 60 && Math.hypot(q.pos.x - player.pos.x, q.pos.z - player.pos.z) < 400);
+    if (cand.length) p = pick(cand);
+    if (!p) p = this.spawnPed(player.pos.x, player.pos.z);
+    if (!p) { m.who = null; m.stage = 'find'; m.retry = 2; return; }   // nobody around yet: look again shortly
+    p.fare = true; p.speed = 0; m.who = p; m.stage = 'find';
+    p.mesh.userData.arms[1].rotation.x = -2.8;   // arm up: taxi!
+    m.x = p.pos.x; m.z = p.pos.z; m.t = 0;
+    this.api.toast(m.fares ? 'Volgende klant zwaait verderop' : 'Taxi! Iemand zwaait naar je, rij erheen');
+  }
+  updateTaxi(dt, player, d) {
+    const m = this.mission;
+    m.t += dt;
+    if (this.api.mode() !== 'car') { this.failMission(`Uit de taxi gestapt. Dienst voorbij: ${m.fares} ritten, € ${m.earned}`); return; }
+    if (m.stage === 'find') {
+      const p = m.who;
+      if (!p) { m.text = 'Taxi: rij rond, er zwaait vast zo iemand'; m.info = `${m.fares} ritten · € ${m.earned}`; m.retry -= dt; if (m.retry < 0) this.pickFare(player); return; }
+      if (!this.peds.includes(p)) { this.pickFare(player); return; }
+      m.x = p.pos.x; m.z = p.pos.z;
+      m.text = 'Taxi: haal je klant op'; m.info = `${m.fares} ritten · € ${m.earned}`;
+      if (d < 7 && Math.abs(player.speed) < 3) {
+        this.scene.remove(p.mesh); this.peds.splice(this.peds.indexOf(p), 1);
+        let dest = null;
+        for (let k = 0; k < 40 && !dest; k++) {
+          const a = pick(this.api.areas()), ring = a.r[0]; if (!ring) continue;
+          const cx = ring.reduce((t, q) => t + q[0], 0) / ring.length, cz = ring.reduce((t, q) => t + q[1], 0) / ring.length;
+          const dd = Math.hypot(cx - player.pos.x, cz - player.pos.z);
+          if (dd > 600 && dd < 2200) dest = { x: cx, z: cz, n: a.n, dd };
+        }
+        if (!dest) { this.pickFare(player); return; }
+        Object.assign(m, { stage: 'ride', x: dest.x, z: dest.z, name: dest.n, dd: dest.dd, limit: Math.round(dest.dd / 12 + 30), t: 0, snapped: false });
+        this.sound.ding();
+        this.api.toast(pick(['"Naar ', '"Breng me even naar ', '"Snel, naar ', '"Graag naar ']) + dest.n + pick(['", zegt de klant', '. En niet via de Waalbrug!"', ', ik heb haast!"', ', alstublieft."']));
+      }
+    } else {
+      const left = m.limit - m.t;
+      m.text = `Taxi naar ${m.name}`;
+      m.info = left > 0 ? `nog ${Math.ceil(left)} s voor fooi · € ${m.earned}` : `geen fooi meer · € ${m.earned}`;
+      if (d < 150 && !m.snapped) { const r = this.world.roadNear(m.x, m.z, 150); if (r) { m.x = r.x; m.z = r.z; m.snapped = true; } }
+      if (d < 12 && Math.abs(player.speed) < 3) {
+        const fare = Math.round(8 + m.dd / 60), tip = left > 0 ? Math.round(fare * 0.5) : 0;
+        m.fares++; m.earned += fare + tip;
+        this.money += fare + tip; this.saveMoney();
+        this.sound.ding(); setTimeout(() => this.sound.ding(), 180);
+        this.api.toast(`Ritprijs € ${fare}${tip ? ` + € ${tip} fooi` : ''}. ` + pick(['Dank je wel!', 'Hou het wisselgeld maar', 'Wat een rit!', 'Mijn maag…']));
+        this.pickFare(player);
+      }
+    }
+  }
   updateHeli(dt, player, d) {
     const m = this.mission;
     m.t += dt;
@@ -1013,6 +1085,7 @@ export class Game {
     if (m.type === 'race') return this.updateRace(dt, player, d);
     if (m.type === 'kroeg') return this.updateKroeg(dt, player, d);
     if (m.type === 'heli') return this.updateHeli(dt, player, d);
+    if (m.type === 'taxi') return this.updateTaxi(dt, player, d);
     if (m.type === 'fries') { this.beacon.visible = false; return this.updateFriesChallenge(dt, player); }
     m.text = m.stage === 'pickup' ? 'Haal het pakketje op' : `Bezorg in ${m.name}`;
     m.info = m.stage === 'deliver' ? `nog ${Math.floor(m.t / 60)}:${String(Math.floor(m.t % 60)).padStart(2, '0')} · € ${m.reward}` : '';

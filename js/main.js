@@ -363,7 +363,7 @@ function updateHud(dt) {
   }
   $('speed').textContent = Math.round(veh.kmh());
   const alt = veh.pos.y - terrain.heightAt(veh.pos.x, veh.pos.z);
-  $('alt').textContent = (mode === 'plane' || mode === 'bird') ? `${Math.max(0, Math.round(alt))} m hoog` : `${Math.round(veh.pos.y)} m +NAP`;
+  $('alt').textContent = (mode === 'plane' || mode === 'bird' || mode === 'heli') ? `${Math.max(0, Math.round(alt))} m hoog` : mode === 'car' && veh.health < 100 ? `schade ${100 - Math.round(veh.health)}%` : `${Math.round(veh.pos.y)} m +NAP`;
   hudT -= dt;
   if (hudT <= 0) {
     hudT = 0.4;
@@ -851,6 +851,25 @@ function startBike(x, z, toward, exact) {
   if (toward) veh.heading = Math.atan2(toward[0] - veh.pos.x, toward[1] - veh.pos.z);
   veh.speed = 0; cam.init = false;
 }
+// arrested: a night in the cell at the main police station, a fine, and the vehicle impounded
+const POLICE_HQ = { x: 11197.7, z: 10407.3, n: 'Politiebureau Stieltjesstraat' };
+function busted({ fine, stars, fries, count }) {
+  const o = $('busted');
+  $('bustedInfo').innerHTML = `${'★'.repeat(stars)}<br>Boete € ${fine}${mode !== 'foot' ? ' · voertuig in beslag genomen' : ''}${fries ? ` · ${fries} zakken patat in beslag` : ''}<br><small>${count}e keer opgepakt</small>`;
+  o.classList.add('show');
+  paused = true;
+  setTimeout(() => {
+    parked = false; bikeParked = false;
+    scene.remove(vehicles.car.mesh); scene.remove(vehicles.bike.mesh);
+    vehicles.car.repair();
+    if (mode === 'heli' && heliShow) { heliShow.visible = true; HELIPAD.y = null; }
+    if (mode === 'plane' && airPlane) airPlane.visible = true;
+    setMode('foot', POLICE_HQ.x + 6, POLICE_HQ.z + 10);
+    if (timeName === 'nacht' || timeName === 'avond') applyTime('dag');
+    o.classList.remove('show'); paused = false;
+    toast('Na een nacht in de cel sta je weer buiten. Gedraag je!');
+  }, 3200);
+}
 function startHeli() {
   updateHelipad();
   if (HELIPAD.y === null) { teleport(HELIPAD.x, HELIPAD.z + 40); return false; }
@@ -911,7 +930,7 @@ function buildMenus() {
     toast('Nu speelt: ' + f.name.replace(/\.[^.]+$/, ''));
   };
   $('jobBtn').onclick = openJobs;
-  for (const [id, type] of [['jCourier', 'courier'], ['jHeli', 'heli'], ['jKroeg', 'kroeg'], ['jKlassiek', 'klassiek'], ['jRace', 'race'], ['jBike', 'bikerace'], ['jFries', 'fries']]) $(id).onclick = () => { closePanels(); game.startMission(veh, type); };
+  for (const [id, type] of [['jCourier', 'courier'], ['jTaxi', 'taxi'], ['jHeli', 'heli'], ['jKroeg', 'kroeg'], ['jKlassiek', 'klassiek'], ['jRace', 'race'], ['jBike', 'bikerace'], ['jFries', 'fries']]) $(id).onclick = () => { closePanels(); game.startMission(veh, type); };
   $('jStop').onclick = () => { closePanels(); if (game.mission) game.failMission('Klus gestopt'); };
   $('bEnter').addEventListener('pointerdown', toggleEnter);
   $('soundBtn').onclick = toggleSound;
@@ -962,6 +981,13 @@ async function boot(saved) {
     buildAreaIndex();
     vehicles.car = new Car(world); vehicles.plane = new Plane(world); vehicles.boat = new Boat(world); vehicles.bird = new Bird(world);
     vehicles.foot = new Walker(world);
+    // a car that is a write-off goes up in flames and you climb out
+    vehicles.car.onWreck = () => {
+      const c = vehicles.car;
+      effects.explode(c.pos.clone(), 1.1); sound.explosion?.(1);
+      toast('Total loss! Snel weg hier');
+      setTimeout(() => { if (mode !== 'car') return; c.speed = 0; c.repair(); scene.remove(c.mesh); parked = false; setMode('foot', c.pos.x + 4, c.pos.z + 2); game.addHeat(0.5); }, 400);
+    };
     vehicles.bike = new Bicycle(world);
     vehicles.bike.onCrash = () => sound.crash(0.35);
     vehicles.heli = new Heli(world, isTouch);
@@ -969,7 +995,7 @@ async function boot(saved) {
     setupMoorings(); setupAirfield();
     effects = new Effects(scene);
     vehicles.plane.onExplode = (p, s) => effects.explode(p, s);
-    game = new Game(scene, world, sound, { toast, touch: isTouch, areaAt, areas: () => meta.areas, startCar, startBird, startBike, startHeli, repaint: (c) => vehicles.car.mesh.userData.paint.color.set(c), helipad: () => HELIPAD, places: () => meta.places, stations: () => (meta.pois || []).filter(p => p.t === 'treinstation') });
+    game = new Game(scene, world, sound, { toast, touch: isTouch, areaAt, areas: () => meta.areas, startCar, startBird, startBike, startHeli, busted, mode: () => mode, repaint: (c) => vehicles.car.mesh.userData.paint.color.set(c), helipad: () => HELIPAD, places: () => meta.places, stations: () => (meta.pois || []).filter(p => p.t === 'treinstation') });
     const settings = loadSettings();
     world.quality = settings.quality || (isTouch ? 0.8 : 1);
     $('quality').value = String(world.quality);

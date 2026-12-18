@@ -158,6 +158,7 @@ export class Car extends Vehicle {
     this.safe = new THREE.Vector3();
     this.safeHeading = 0;
     this.safeT = 0;
+    this.health = 100;
     this.light = new THREE.SpotLight(0xfff1d0, 0, 90, 0.55, 0.5, 1.2);
     this.light.position.set(0, 1, 2);
     this.light.target.position.set(0, -1, 20);
@@ -170,9 +171,18 @@ export class Car extends Vehicle {
     this.speed = 0; this.vy = 0;
     this.safe.copy(this.pos); this.safeHeading = heading;
   }
+  // dents and bumps: below 30 the engine smokes and loses power, at 0 the car is a write-off
+  damage(n) {
+    if (this.health <= 0) return;
+    const before = this.health;
+    this.health = Math.max(0, this.health - n);
+    if (before >= 30 && this.health < 30) this.message = 'De motor rookt! Nog even en hij is total loss';
+    if (this.health <= 0) this.onWreck?.();
+  }
+  repair() { this.health = 100; }
   update(dt, inp) {
     const W = this.world;
-    const maxV = inp.boost ? 62 : 42;
+    const maxV = (inp.boost ? 62 : 42) * (this.health < 30 ? 0.55 : 1);
     const thr = inp.y;
     if (thr > 0.05) this.speed += (this.speed < 0 ? 14 : 7.5 * (1 - this.speed / maxV)) * thr * dt;
     else if (thr < -0.05) this.speed += (this.speed > 0.5 ? 16 : 4.5 * (1 + this.speed / 12)) * thr * dt;
@@ -190,7 +200,12 @@ export class Car extends Vehicle {
     this.pos.z += Math.cos(this.heading) * this.speed * dt;
     if (grounded && W.holdDeck(ox, oz, this.pos)) this.speed *= 1 - dt * 1.2;
     const hit = this.collideBuildings(1.9, this.pos.y);
-    if (hit > 0.25) { this.speed *= Math.max(0, 1 - hit * 1.1); if (hit > 0.6 && Math.abs(this.speed) > 3) this.message = 'Boem! Tegen een gebouw'; }
+    if (hit > 0.25) {
+      const v = Math.abs(this.speed);
+      if (hit > 0.5 && v > 8) this.damage(hit * v * 0.9);
+      this.speed *= Math.max(0, 1 - hit * 1.1);
+      if (hit > 0.6 && Math.abs(this.speed) > 3) this.message = 'Boem! Tegen een gebouw';
+    }
     this.keepInWorld();
     const ground = W.surfaceAt(this.pos.x, this.pos.z, this.pos.y + 1.5);
     if (this.pos.y > ground + 0.4 || this.vy > 0) {

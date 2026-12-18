@@ -63,6 +63,7 @@ select{font:16px Barlow,system-ui;background:#26313f;color:#fff;border:1px solid
 #jobBtn{margin-left:auto;background:var(--acc);color:#111;border-color:var(--acc);font-weight:800}
 #wallet{position:fixed;right:14px;top:calc(max(10px,env(safe-area-inset-top)) + 216px);z-index:4;text-align:right;text-shadow:0 1px 4px rgba(0,0,0,.9);pointer-events:none}
 #money{font:800 26px 'Barlow Condensed',system-ui;color:#8df07a}
+#busted{position:fixed;inset:0;display:none;place-items:center;background:radial-gradient(rgba(10,20,60,.35),rgba(0,0,0,.75));z-index:30;text-align:center;color:#fff}#busted.show{display:grid}#busted b{font:800 clamp(48px,11vw,120px) 'Barlow Condensed',system-ui;color:#4d8bff;letter-spacing:.04em;text-shadow:0 4px 0 #0a1a40,0 0 40px rgba(60,120,255,.6)}#busted p{font:700 22px Barlow,system-ui;margin:6px 0 0;line-height:1.5}#busted p br+small,#busted small{font-weight:500;opacity:.8}
 #fries,#crosses{font:700 15px Barlow,system-ui;color:#ffd400}
 #stars{font-size:22px;color:#ffd400;letter-spacing:2px}
 #mission{position:fixed;left:50%;top:calc(max(10px,env(safe-area-inset-top)) + 60px);transform:translateX(-50%);z-index:4;display:none;align-items:center;gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 14px;max-width:min(440px,60vw)}
@@ -150,6 +151,7 @@ body.touch .kb{display:none}
 <canvas id="minimap" width="300" height="300" title="Open de kaart"></canvas>
 <div id="gauge"><span id="speed">0</span> <small>km/u</small><div id="alt"></div></div>
 <div id="toast"></div>
+<div id="busted"><div><b>AANGEHOUDEN</b><p id="bustedInfo"></p></div></div>
 <div id="wallet"><div id="money">€ 0</div><div id="fries"></div><div id="crosses"></div><div id="stars"></div></div>
 <div id="mission"><span id="mArrow"></span><div><b id="mText"></b><small id="mInfo"></small></div></div>
 <div id="hint"></div>
@@ -185,6 +187,7 @@ body.touch .kb{display:none}
   <h2>Klussen</h2>
   <div class="jobs">
     <button id="jCourier"><b>Koerier</b><span>Haal een pakketje op en bezorg het op tijd in een andere wijk.</span></button>
+    <button id="jTaxi"><b>Taxi</b><span>Met een auto mensen ophalen die zwaaien en ze naar hun wijk brengen. Snel = fooi. Uitstappen = dienst voorbij.</span></button>
     <button id="jHeli"><b>Traumaheli</b><span>Vlieg vanaf het dak van het Radboudumc naar een ongeluk en breng de patiënt snel terug.</span><small id="bestHeli"></small></button>
     <button id="jKroeg"><b>Kroegentocht</b><span>Vijf cafés in de buurt aflopen voor sluitingstijd. Proost!</span><small id="bestKroeg"></small></button>
     <button id="jKlassiek"><b>Nijmeegse klassiekers</b><span>Op de fiets langs Blonde Pater, Samson, Camelot en Café Jos.</span><small id="bestKlassiek"></small></button>
