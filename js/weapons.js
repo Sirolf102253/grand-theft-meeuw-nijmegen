@@ -8,14 +8,20 @@ export const WEAPONS = {
   kip: { name: 'Rubberen kip', icon: '🐔', reach: 2.0, power: 1.4, heat: 0.25, from: 'het Goffertpark' },
   kanon: { name: 'Frikandelkanon', icon: '🌭', ranged: true, heat: 0.5, from: 'een snackbar bij de Grote Markt' },
   tamboerijn: { name: 'Tamboerijn', icon: '🪘', area: 11, heat: 0.15, from: 'de tamboerijnvrouw (sla haar en ze laat hem vallen)' },
-  gladius: { name: 'Gladius', icon: '🗡️', reach: 2.4, power: 2.3, heat: 0.7, blood: 1, from: 'het Valkhof (of de Romein)' },
+  gladius: { name: 'Gladius', icon: '🗡️', reach: 2.4, power: 2.3, heat: 0.7, blood: 1, from: 'een Romeinse plek (of de Romein)' },
+  menukaart: { name: 'Keiharde menukaart', icon: '📜', reach: 2.1, power: 1.7, heat: 0.4, from: 'The Black Fox aan het Kelfkensbos' },
   knuppel: { name: 'Honkbalknuppel', icon: '🏏', reach: 2.3, power: 2.0, heat: 0.8, blood: 1, from: 'de sportvelden bij De Goffert' },
   pistool: { name: 'Pistool', icon: '🔫', gun: true, heat: 1.1, blood: 2, from: 'het Kronenburgerpark' },
   discodel: { name: 'Discodel', icon: '🪩', ranged: true, disco: true, heat: 0.2, from: 'Cafetaria Keizer Karelplein' },
 };
-const ORDER = ['vuist', 'gladiool', 'kip', 'kanon', 'tamboerijn', 'discodel', 'knuppel', 'gladius', 'pistool'];
+const ORDER = ['vuist', 'gladiool', 'kip', 'menukaart', 'kanon', 'tamboerijn', 'discodel', 'knuppel', 'gladius', 'pistool'];
+// the gladius always lies where the Romans were; which one changes every visit
+export const ROMAN_SITES = [['het Valkhof', 12290, 10075], ['het Kops Plateau', 13977, 11255], ['het Romeinse amfitheater op de Hunerberg', 12881, 11151],
+  ['de Romeinse wachtpost in Heumensoord', 12301, 16257], ['De Holdeurn, de Romeinse pannenbakkerij bij Berg en Dal', 16955, 13745]];
+const ROMAN = ROMAN_SITES[Math.floor(Math.random() * ROMAN_SITES.length)];
+WEAPONS.gladius.from = ROMAN[0] + ' (een Romeinse plek, elke keer een andere)';
 // where the rare ones lie, waiting to be found
-const SPOTS = [['gladiool', 12016, 10836], ['kip', 9870, 12417], ['kanon', 11801, 10119], ['gladius', 12318, 10214],
+const SPOTS = [['gladiool', 12016, 10836], ['kip', 9870, 12417], ['kanon', 11801, 10119], ['gladius', ROMAN[1], ROMAN[2]], ['menukaart', 12283, 10255],
   ['discodel', 11507, 10642], ['knuppel', 10125, 13045], ['pistool', 11432, 10152]];
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const lam = (c) => new THREE.MeshLambertMaterial({ color: c });
@@ -48,6 +54,12 @@ function weaponMesh(id) {
     for (let k = 0; k < 4; k++) add(new THREE.BoxGeometry(0.09, 0.03, 0.06), lam(k % 2 ? 0xf28a3a : 0xf2b8c8), 0, -0.63, -0.08 + k * 0.08);
     add(new THREE.BoxGeometry(0.14, 0.04, 0.48), lam(0xf4f1ea), 0, -0.74, 0.08);
     del.userData.del = true;
+  } else if (id === 'menukaart') {
+    // a hefty laminated menu in a wooden board
+    add(new THREE.BoxGeometry(0.04, 0.46, 0.32), lam(0x3a2414), 0, -0.82, 0.06);
+    add(new THREE.BoxGeometry(0.045, 0.4, 0.26), lam(0xf1e6c8), 0, -0.82, 0.06);
+    for (let k = 0; k < 5; k++) add(new THREE.BoxGeometry(0.05, 0.02, 0.18), lam(0x2a2a2a), 0, -0.7 - k * 0.06, 0.06);
+    add(new THREE.BoxGeometry(0.05, 0.05, 0.12), lam(0xc8a040), 0, -0.6, 0.06);
   } else if (id === 'gladius') {
     add(new THREE.BoxGeometry(0.05, 0.75, 0.02), new THREE.MeshPhongMaterial({ color: 0xc9d0d4, shininess: 120 }), 0, -0.95, 0);
     add(new THREE.BoxGeometry(0.2, 0.04, 0.05), lam(0xd4a73a), 0, -0.56, 0);
@@ -177,12 +189,13 @@ export class Weapons {
         this.cur === 'gladiool' ? pick(['Bloemetje!', 'Gladiolen in je gezicht', 'Vierdaagse-groeten!']) :
         this.cur === 'gladius' ? pick(['Voor Noviomagus!', 'Veni, vidi, ploink', 'Romeinse les']) :
         this.cur === 'knuppel' ? pick(['Homerun!', 'BONK', 'Die komt hard aan']) :
+        this.cur === 'menukaart' ? pick(['KLETS! Dat was de dagkaart', 'Vandaag op de kaart: een dreun', 'Gelamineerd en keihard', 'Wilt u ook het dessert?']) :
         pick(['Au!', 'Hé! Waar was dat voor nodig?', 'Ik bel de politie!', 'Mijn bril!']);
       this.knock(p, dx / d, dz / d, w.power, msg);
       if (w.blood) this.blood(p.pos, w.blood);
     }
     if (this.cur === 'kip') this.sound.tone?.('square', 1400, 2200, 0.18, 0.25);
-    if (hit) { this.sound.crash?.(0.12 * (this.cur === 'gladius' ? 2 : 1)); g.addHeat(w.heat); }
+    if (hit) { this.sound.crash?.(0.12 * (this.cur === 'gladius' || this.cur === 'menukaart' ? 2 : 1)); g.addHeat(w.heat); }
     else this.sound.tone?.('sine', 300, 120, 0.08, 0.08);
   }
   flash(player, fx, fz) {

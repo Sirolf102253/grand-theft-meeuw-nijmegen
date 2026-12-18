@@ -12,7 +12,7 @@ const HORECA = new Set(['cafe', 'pub', 'bar', 'biergarten']);
 const tmp = [];
 
 // ------------------------------------------------------------------ geometry helpers
-function coloredBox(w, h, d, x, y, z, color) {
+export function coloredBox(w, h, d, x, y, z, color) {
   const g = new THREE.BoxGeometry(w, h, d).toNonIndexed();
   g.translate(x, y, z);
   const c = new THREE.Color(color);
@@ -33,10 +33,10 @@ function merge(geos) {
   g.computeBoundingSphere();
   return g;
 }
-const vcMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+export const vcMat = new THREE.MeshLambertMaterial({ vertexColors: true });
 
 const CAR_COLORS = ['#d8d8d4', '#1c1f24', '#5d6670', '#9aa1a8', '#2b4f8c', '#8a1c1c', '#c9a227', '#2f5d3a', '#e2e0da', '#3a3f46', '#6b2d5c', '#d46a1e'];
-function trafficCarGeo(color, police = false) {
+export function trafficCarGeo(color, police = false) {
   const body = police ? '#f1f1ee' : color;
   const parts = [
     coloredBox(1.8, 0.62, 4.3, 0, 0.68, 0, body),
@@ -53,7 +53,7 @@ function trafficCarGeo(color, police = false) {
   return merge(parts);
 }
 
-function personMesh(shirt, trousers = '#2d3440', skin = '#e0b08f', hair = '#3a2a1e') {
+export function personMesh(shirt, trousers = '#2d3440', skin = '#e0b08f', hair = '#3a2a1e') {
   const g = new THREE.Group();
   const torso = new THREE.Mesh(merge([
     coloredBox(0.46, 0.62, 0.26, 0, 1.18, 0, shirt),
@@ -70,13 +70,13 @@ function personMesh(shirt, trousers = '#2d3440', skin = '#e0b08f', hair = '#3a2a
   g.userData.arms = [limb(0.13, 0.6, shirt, -0.31, 1.46), limb(0.13, 0.6, shirt, 0.31, 1.46)];
   return g;
 }
-function animatePerson(m, phase, amount) {
+export function animatePerson(m, phase, amount) {
   const [l, r] = m.userData.legs, [a, b] = m.userData.arms;
   const s = Math.sin(phase) * amount;
   l.rotation.x = s; r.rotation.x = -s; a.rotation.x = -s * 0.8; b.rotation.x = s * 0.8;
 }
 // ------------------------------------------------------------------ passers-by
-function cylinderPart(rt, rb, h, y, color, segs = 10) {
+export function cylinderPart(rt, rb, h, y, color, segs = 10) {
   const geo = new THREE.CylinderGeometry(rt, rb, h, segs).toNonIndexed();
   geo.translate(0, y, 0);
   const c = new THREE.Color(color), n = geo.attributes.position.count, col = new Float32Array(n * 3);
@@ -84,7 +84,7 @@ function cylinderPart(rt, rb, h, y, color, segs = 10) {
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.deleteAttribute('uv');
   return geo;
 }
-function addTo(group, geos) { const m = new THREE.Mesh(merge(geos), vcMat); group.add(m); return m; }
+export function addTo(group, geos) { const m = new THREE.Mesh(merge(geos), vcMat); group.add(m); return m; }
 
 function ordinaryPerson() {
   const woman = Math.random() < 0.45, kid = Math.random() < 0.12;
@@ -115,7 +115,7 @@ function tambourineWoman() {
 }
 
 // an even rarer Roman legionary, a reminder of Noviomagus
-function romanSoldier() {
+export function romanSoldier() {
   const m = personMesh('#a3161a', '#c68e6a', '#c68e6a', '#2a1d14');
   addTo(m, [
     coloredBox(0.5, 0.08, 0.3, 0, 1.38, 0, '#9ea4a8'), coloredBox(0.5, 0.08, 0.3, 0, 1.26, 0, '#8d9397'), coloredBox(0.5, 0.08, 0.3, 0, 1.14, 0, '#9ea4a8'),
@@ -1122,6 +1122,7 @@ export class Game {
     if (m.type === 'heli') return this.updateHeli(dt, player, d);
     if (m.type === 'taxi') return this.updateTaxi(dt, player, d);
     if (m.type === 'fries') { this.beacon.visible = false; return this.updateFriesChallenge(dt, player); }
+    if (m.type === 'quest') return this.quests?.update(dt, player, d);
     m.text = m.stage === 'pickup' ? 'Haal het pakketje op' : `Bezorg in ${m.name}`;
     m.info = m.stage === 'deliver' ? `nog ${Math.floor(m.t / 60)}:${String(Math.floor(m.t % 60)).padStart(2, '0')} · € ${m.reward}` : '';
     if (m.stage === 'deliver') {

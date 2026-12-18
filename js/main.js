@@ -4,7 +4,9 @@ import { Car, Plane, Boat, Bird, Heli } from './vehicles.js';
 import { Sound } from './audio.js';
 import { Game, Walker, Bicycle } from './game.js';
 import { Weapons } from './weapons.js';
-let weapons = null;
+import { Quests } from './quests.js';
+import { Multiplayer } from './multiplayer.js';
+let weapons = null, quests = null, mp = null;
 import { Effects } from './effects.js';
 let effects;
 let game, parked = false, bikeParked = false;
@@ -331,7 +333,7 @@ function updateCamera(dt) {
 
 // ------------------------------------------------------------------ HUD
 let toastT = 0;
-function toast(msg) { const el = $('toast'); el.textContent = msg; el.classList.add('show'); toastT = 2.6; }
+function toast(msg, dur) { const el = $('toast'); el.textContent = msg; el.classList.add('show'); toastT = dur || Math.min(7, Math.max(2.6, String(msg).length / 16)); }
 
 let areaIndex = [];
 function buildAreaIndex() {
@@ -458,6 +460,7 @@ function drawMinimap() {
   // wanted: garages that respray your car show up as spanners
   const icons = (game?.stars ? game.garagesNear(veh.pos.x, veh.pos.z, viewM * 0.7).map(s => ({ x: s[0], z: s[1], i: '🔧' })) : []);
   for (const q of weapons?.dots(veh.pos.x, veh.pos.z, viewM * 0.7) || []) icons.push({ x: q.x, z: q.z, i: '⭐' });
+  for (const q of quests?.dots(veh.pos.x, veh.pos.z, viewM * 0.7) || []) icons.push({ x: q.x, z: q.z, i: '❗' });
   for (const c of [...favCafes.map(c => ({ ...c, i: '🍺' })), ...icons]) {
     if (Math.hypot(c.x - veh.pos.x, c.z - veh.pos.z) > viewM * 0.7) continue;
     mctx.save(); mctx.translate(c.x * scale - px, c.z * scale - pz); mctx.rotate(-(veh.heading + Math.PI)); mctx.scale(1 / s, 1 / s);
@@ -465,6 +468,7 @@ function drawMinimap() {
     mctx.restore();
   }
   for (const c of game?.police || []) dot(c.pos.x, c.pos.z, Math.floor(performance.now() / 250) % 2 ? '#3060ff' : '#ff3030', 6);
+  for (const o of mp?.dots() || []) { dot(o.x, o.z, '#ffffff', 8); dot(o.x, o.z, o.c, 6); }
   mctx.restore();
   if (game?.mission) {
     // edge arrow when the job is off the minimap
@@ -1002,6 +1006,47 @@ function buildMenus() {
   $('quality').onchange = (e) => { world.quality = +e.target.value; saveSettings(); };
 }
 
+// ------------------------------------------------------------------ samen spelen
+const MP_COLORS = ['#e8336b', '#1e8ad8', '#2fb35a', '#f2a71a', '#8a4fd8', '#e0602a', '#17b3a8', '#d8d040'];
+function renderMultiplayer() {
+  if (!mp) return;
+  const st = $('mpStatus');
+  if (!mp.online) { st.textContent = 'Samen spelen werkt als je het spel als artifact in Claude opent, met mensen met wie het gedeeld is.'; $('mpList').replaceChildren(); return; }
+  const others = mp.players().filter(p => !p.sameTab);
+  st.textContent = (mp.code ? `Kamer "${mp.code}": ` : 'Iedereen die het spel nu open heeft: ') + (others.length ? `${others.length} andere speler${others.length > 1 ? 's' : ''}` : 'nog niemand anders. Deel het artifact en speel tegelijk!');
+  const list = [];
+  for (const o of mp.dots()) {
+    const row = document.createElement('div'); row.className = 'p';
+    const dotEl = document.createElement('i'); dotEl.style.background = o.c;
+    const name = document.createElement('span'); name.textContent = o.n;
+    const go = document.createElement('button'); go.textContent = 'Ga naar';
+    go.onclick = () => { closePanels(); teleport(o.x + 3, o.z + 2, 'foot'); toast('Naar ' + o.n); };
+    row.append(dotEl, name, go); list.push(row);
+  }
+  $('mpList').replaceChildren(...list);
+}
+function setupMultiplayer() {
+  $('mpName').value = mp.name;
+  $('mpName').onchange = (e) => { mp.setName(e.target.value); e.target.value = mp.name; };
+  $('mpCode').onchange = async (e) => { await mp.setCode(e.target.value); e.target.value = mp.code; renderMultiplayer(); };
+  const box = $('mpColors');
+  box.replaceChildren(...MP_COLORS.map(c => {
+    const b = document.createElement('button'); b.style.background = c; b.setAttribute('aria-label', 'Kleur ' + c);
+    b.classList.toggle('on', c === mp.color);
+    b.onclick = () => { mp.setColor(c); box.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); };
+    return b;
+  }));
+  let joined = 0;
+  mp.onChange = () => {
+    renderMultiplayer();
+    const n = mp.players().filter(p => !p.sameTab).length;
+    if (n > joined) toast(n === 1 ? 'Er speelt iemand mee!' : `${n} spelers spelen mee`);
+    joined = n;
+  };
+  setInterval(() => { if ($('menu').classList.contains('show')) renderMultiplayer(); }, 1000);
+  renderMultiplayer();
+}
+
 // ------------------------------------------------------------------ boot
 async function boot(saved) {
   const status = $('status'), bar = $('bar');
@@ -1022,6 +1067,7 @@ async function boot(saved) {
     world = new World(scene, terrain, meta, BASE);
     await world.init(img, renderer);
     world.setShops(shops);
+    world.setSquares(await fetchBytes(BASE + 'squares.txt').then(b => gunzip(b)).then(buf => JSON.parse(new TextDecoder().decode(buf))).catch(() => []));
     favCafes = shops.filter(s => FAV_CAFES.has(s[7])).map(s => ({ x: s[0] + s[2] * 4, z: s[1] + s[3] * 4, n: s[7] }));
     world.setProps(await fetch(BASE + 'props.json').then(r => r.ok ? r.json() : []).catch(() => []));
     world.sharp = new Set(await fetch(BASE + 'hires.json').then(r => r.ok ? r.json() : []).catch(() => []));
@@ -1044,6 +1090,9 @@ async function boot(saved) {
     vehicles.plane.onExplode = (p, s) => effects.explode(p, s);
     game = new Game(scene, world, sound, { toast, touch: isTouch, areaAt, areas: () => meta.areas, startCar, startBird, startBike, startHeli, busted, mode: () => mode, blood: (p, n) => weapons?.blood(p, n), repaint: (c) => vehicles.car.mesh.userData.paint.color.set(c), helipad: () => HELIPAD, places: () => meta.places, stations: () => (meta.pois || []).filter(p => p.t === 'treinstation') });
     weapons = new Weapons(game, scene, { ...sound, tone: (...a) => sound.tone(...a), burst: (...a) => sound.burst(...a), ding: () => sound.ding(), crash: (v) => sound.crash(v), tambourine: (v) => sound.tambourine?.(v) }, { toast, touch: isTouch });
+    quests = new Quests(game, scene, sound, { toast, touch: isTouch }); game.quests = quests;
+    mp = new Multiplayer(scene, { toast });
+    setupMultiplayer();
     syncWeapon();
     const settings = loadSettings();
     world.quality = settings.quality || (isTouch ? 0.8 : 1);
@@ -1106,7 +1155,8 @@ function loop(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   readInput();
-  if (!paused) { veh.update(dt, input); game.update(dt, veh, mode); weapons.update(dt, veh, mode); effects.update(dt); }
+  if (!paused) { veh.update(dt, input); game.update(dt, veh, mode); weapons.update(dt, veh, mode); quests.tick(dt, veh, mode); effects.update(dt); }
+  mp?.update(dt, veh, mode);
   if (!paused) { heliT -= dt; if (heliT < 0) { heliT = 1; updateHelipad(); } }
   if (mode === 'bird' && birdFromJob && !game.mission && !paused) { birdFromJob = false; const b = veh; setMode('foot', b.pos.x, b.pos.z); toast('Terug op twee benen'); }
   updateRain(dt);

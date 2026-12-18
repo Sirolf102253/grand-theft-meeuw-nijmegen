@@ -1280,6 +1280,34 @@ function politiebureau(scene, T) {
   scene.add(lamp);
 }
 
+// Stadhuis Nijmegen (Burchtstraat): the post-war brick tower with its green copper onion dome
+function stadhuis(scene, T) {
+  const grp = new THREE.Group();
+  const tx = 11987, tz = 10229, g0 = T.heightAt(tx, tz) - 0.3, H = 27, S = 5.6;
+  const brick = new THREE.MeshLambertMaterial({ map: canvasTex(128, 256, (g, w, h) => {
+    g.fillStyle = '#7a3a2a'; g.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y += 4) for (let x = (y / 4) % 2 ? -5 : 0; x < w; x += 10) { g.fillStyle = `hsl(12,${40 + Math.random() * 10}%,${27 + Math.random() * 8}%)`; g.fillRect(x + 1, y + 1, 8, 2.5); }
+    // tall louvred openings and a band of tracery under the top
+    g.fillStyle = '#2a1a16'; for (const x of [34, 84]) { g.fillRect(x, 26, 12, 56); g.beginPath(); g.arc(x + 6, 26, 6, Math.PI, 0); g.fill(); }
+    g.fillStyle = '#d9cfbb'; g.fillRect(0, 8, w, 4); g.fillRect(0, 96, w, 3);
+    for (let x = 4; x < w; x += 16) { g.beginPath(); g.arc(x + 4, 104, 5, 0, Math.PI * 2); g.strokeStyle = '#d9cfbb'; g.lineWidth = 2; g.stroke(); }
+  }) });
+  grp.add(prism(rect(tx - S / 2, tz - S / 2, tx + S / 2, tz + S / 2), g0, g0 + H, brick, S, H / 2));
+  const stone = new THREE.MeshLambertMaterial({ color: 0xd9cfbb });
+  grp.add(prism(rect(tx - S / 2 - 0.3, tz - S / 2 - 0.3, tx + S / 2 + 0.3, tz + S / 2 + 0.3), g0 + H, g0 + H + 0.5, stone, 3, 3, stone));
+  // the copper: an eight-sided drum, the onion, a little lantern and the spike
+  const copper = new THREE.MeshLambertMaterial({ color: 0x5f9c82 });
+  const drum = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.3, 2.6, 8), copper); drum.position.set(tx, g0 + H + 1.8, tz); grp.add(drum);
+  const prof = [[0.01, 0], [2.4, 0], [2.9, 1.1], [2.8, 2.2], [2.1, 3.2], [1.0, 4.0], [0.45, 4.6], [0.4, 5.0]].map(([r, y]) => new THREE.Vector2(r, y));
+  const onion = new THREE.Mesh(new THREE.LatheGeometry(prof, 16), copper); onion.position.set(tx, g0 + H + 3.1, tz); grp.add(onion);
+  const lant = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 1.3, 8), copper); lant.position.set(tx, g0 + H + 8.7, tz); grp.add(lant);
+  const cap = new THREE.Mesh(new THREE.LatheGeometry([[0.01, 0], [0.7, 0], [0.5, 0.5], [0.15, 1.0], [0.05, 1.3]].map(([r, y]) => new THREE.Vector2(r, y)), 10), copper); cap.position.set(tx, g0 + H + 9.35, tz); grp.add(cap);
+  const gold = new THREE.MeshLambertMaterial({ color: 0xd4a73a });
+  const spike = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.06, 2.2, 5), gold); spike.position.set(tx, g0 + H + 11.6, tz); grp.add(spike);
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), gold); ball.position.set(tx, g0 + H + 11.2, tz); grp.add(ball);
+  scene.add(grp);
+}
+
 export function buildLandmarks(scene, terrain, lm = {}, world = null) {
   faculties(scene, terrain, lm.faculties);
   elstChurch(scene, terrain, lm.church);
@@ -1302,4 +1330,5 @@ export function buildLandmarks(scene, terrain, lm = {}, world = null) {
   goffertstadion(scene, terrain);
   politiebureau(scene, terrain);
   kerkboog(scene, terrain);
+  stadhuis(scene, terrain);
 }

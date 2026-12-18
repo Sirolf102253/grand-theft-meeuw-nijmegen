@@ -369,6 +369,24 @@ void main(){
     mull = win * (1.0 - step(0.03, min(fract(u / 2.0), 1.0 - fract(u / 2.0))));
     stoneM = 0.0;
     frame = clamp(band, 0.0, 1.0) * step(0.15, fract(u / 14.0)) * step(fract(u / 14.0), 0.85) * (smoothstep(0.26, 0.3, fy) * (1.0 - smoothstep(0.76, 0.8, fy))) * (1.0 - win);
+  } else if (kind > 10.5 && kind < 11.5) {  // Stadhuis: tall stone cross windows under pediments, statues of emperors between them
+    float bay = 3.4, fh = 4.4;
+    vec2 c11 = vec2(u / bay, v / fh), aw = fwidth(c11) * 1.2;
+    cell = floor(c11); f = fract(c11);
+    win = aaBox(f, vec4(0.3, 0.7, 0.16, 0.8), aw);
+    float sf = aaBox(f, vec4(0.25, 0.75, 0.12, 0.84), aw) - win;
+    mull = win * clamp(step(abs(f.x - 0.5), 0.03) + step(abs(f.y - 0.6), 0.03), 0.0, 1.0);
+    // a triangular pediment over each window
+    float ped = step(0.86, f.y) * step(abs(f.x - 0.5), (0.99 - f.y) * 2.2) * step(f.y, 0.99);
+    // between the windows on the upper floors: a statue in a pale niche
+    vec2 g2 = vec2(fract(u / bay + 0.5), f.y);
+    float niche = aaBox(g2, vec4(0.42, 0.58, 0.22, 0.78), aw) * step(0.5, cell.y) * step(v, topV - 1.5);
+    float body = aaBox(g2, vec4(0.465, 0.535, 0.26, 0.62), aw) + (1.0 - smoothstep(0.15, 0.19, length(vec2((g2.x - 0.5) * bay, (g2.y - 0.68) * fh))));
+    stoneM = clamp(sf + ped + niche * 0.6 + step(fract(v / fh), 0.025) * step(0.5, cell.y), 0.0, 1.0);
+    // a natural stone plinth
+    stoneM = max(stoneM, step(v, 1.1));
+    base = mix(base, vec3(0.42, 0.4, 0.36), clamp(body, 0.0, 1.0) * niche * 1.6);
+    if (cell.y < 0.5) { win *= step(1.2, v); }
   } else if (kind > 9.5 && kind < 10.5) {   // police HQ: glazed blue tiles and ribbons of windows of uneven length
     vec2 tt = vec2(u / 1.2, v / 0.6), awt = fwidth(tt) * 1.2;
     base *= 0.88 + 0.24 * hash(floor(tt) + sd);
@@ -428,7 +446,7 @@ void main(){
     return;
   }
   // brick bond, visible up close and fading out with distance
-  if (kind < 0.5 || (kind > 3.5 && kind < 4.5 && dot(vColor, vec3(0.3, 0.59, 0.11)) < 0.6) || (kind > 5.5 && kind < 9.5) || (kind < 1.5 && hash(vec2(sd, 3.0)) < 0.35)) {
+  if (kind < 0.5 || (kind > 3.5 && kind < 4.5 && dot(vColor, vec3(0.3, 0.59, 0.11)) < 0.6) || (kind > 5.5 && kind < 9.5) || (kind > 10.5 && kind < 11.5) || (kind < 1.5 && hash(vec2(sd, 3.0)) < 0.35)) {
     vec2 bb = vec2(u / 0.22 + 0.5 * mod(floor(v / 0.075), 2.0), v / 0.075);
     vec2 fb = fract(bb), wb = fwidth(bb);
     float fade = clamp(1.0 - max(wb.x, wb.y) * 1.6, 0.0, 1.0);
@@ -660,6 +678,23 @@ const paverTexture = () => canvasTexture(128, (g, n) => {
     const v = 196 + Math.random() * 22 | 0; g.fillStyle = `rgb(${v},${v - 3},${v - 9})`; g.fillRect(x + 1, y + 1, 30, 14);
   }
 });
+// square paving: brick pavers in a herringbone (open paving) and big grey slabs (closed paving)
+const herringboneTexture = () => canvasTexture(256, (g, n) => {
+  g.fillStyle = '#6d625a'; g.fillRect(0, 0, n, n);
+  const u = n / 16;            // a brick is 2 x 1 units, the pattern repeats every 16 units
+  for (let y = -4; y < 20; y++) for (let x = -4; x < 20; x++) {
+    const k = ((x + y) % 4 + 4) % 4;
+    if (k !== 0 && k !== 2) continue;
+    const v = 150 + Math.random() * 40 | 0, r = v + 22 + Math.random() * 14 | 0;
+    g.fillStyle = `rgb(${r},${v - 6},${v - 22})`;
+    if (k === 0) g.fillRect(x * u + 1, y * u + 1, 2 * u - 2, u - 2); else g.fillRect(x * u + 1, y * u + 1, u - 2, 2 * u - 2);
+  }
+});
+const slabTexture = () => canvasTexture(128, (g, n) => {
+  g.fillStyle = '#8f8b84'; g.fillRect(0, 0, n, n);
+  for (let y = 0; y < n; y += 32) for (let x = 0; x < n; x += 32) { const v = 196 + Math.random() * 20 | 0; g.fillStyle = `rgb(${v},${v - 2},${v - 6})`; g.fillRect(x + 1, y + 1, 30, 30); }
+  for (let i = 0; i < 400; i++) { g.fillStyle = 'rgba(90,90,90,.12)'; g.fillRect(Math.random() * n, Math.random() * n, 1.5, 1.5); }
+});
 const roofTileTexture = () => canvasTexture(128, (g, n) => {
   g.fillStyle = '#777'; g.fillRect(0, 0, n, n);
   const rows = 4, cols = 6, rh = n / rows, cw = n / cols;
@@ -716,6 +751,8 @@ const STYLE_ZONES = [
   { x0: 11160, x1: 11222, z0: 10312, z1: 10448, hMin: 5, hMax: 28, kind: 10, color: '#2a4f8e' },
   // Station Nijmegen: the low brick halls with tall round-arched windows
   { x0: 11080, x1: 11110, z0: 10570, z1: 10620, hMin: 3, hMax: 16, kind: 9, color: '#8a4532' },
+  // the Stadhuis on the Burchtstraat: Renaissance brick with stone cross windows, pediments and emperors between them
+  { x0: 11952, x1: 12025, z0: 10163, z1: 10254, hMin: 9, hMax: 30, kind: 11, color: '#8a4232' },
 ];
 const nearLine = (line, x, z) => {
   let best = Infinity;
@@ -772,6 +809,8 @@ export class World {
     this.shopPropMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
     this.treeTrunkMat = new THREE.MeshLambertMaterial({ color: 0x5a4330 });
     this.roadMat = new THREE.MeshLambertMaterial({ vertexColors: true, map: asphaltTexture(), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6 });
+    this.squareMats = [slabTexture(), herringboneTexture()].map(map => new THREE.MeshLambertMaterial({ color: 0xc8c2b8, map, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -8 }));
+    this.squaresByTile = new Map();
     this.walkMat = new THREE.MeshLambertMaterial({ color: 0xb9b4aa, map: paverTexture(), side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6 });
     this.roofTileMat = new THREE.MeshLambertMaterial({ vertexColors: true, map: roofTileTexture(), side: THREE.DoubleSide });
     this.flatRoofMat = new THREE.MeshLambertMaterial({ vertexColors: true, map: flatRoofTexture() });
@@ -1707,6 +1746,7 @@ export class World {
       g.computeBoundingSphere();
       meshes.push(new THREE.Mesh(g, this.roadMat));
     }
+    this.buildSquares(t, meshes);
     if (SW.length) {
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(SW, 3));
@@ -1860,6 +1900,61 @@ export class World {
       let a = this.propsByTile.get(key); if (!a) this.propsByTile.set(key, a = []);
       a.push(s);
     }
+  }
+
+  // pedestrian areas from the BGT: [open paving?, outer ring, holes...], rings as flat decimetre lists
+  setSquares(list) {
+    for (const q0 of list) {
+      const q = [q0[0], ...q0.slice(1).map(r => { const a = []; for (let k = 0; k + 1 < r.length; k += 2) a.push([r[k] / 10, r[k + 1] / 10]); return a; })];
+      const o = q[1];
+      let cx = 0, cz = 0; for (const [x, z] of o) { cx += x; cz += z; } cx /= o.length; cz /= o.length;
+      const key = Math.floor(cz / TILE) * NT + Math.floor(cx / TILE);
+      let a = this.squaresByTile.get(key); if (!a) this.squaresByTile.set(key, a = []);
+      a.push(q);
+    }
+  }
+  // lay them on the terrain: triangulate, split big triangles so the paving follows the ground
+  buildSquares(t, meshes) {
+    const list = this.squaresByTile.get(t.j * NT + t.i);
+    if (!list) return;
+    const T = this.terrain, out = [[], []];
+    const yAt = (x, z) => T.heightAt(x, z) + 0.12;
+    const tri = (P, a, b, c, depth) => {
+      const l0 = (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2, l1 = (b[0] - c[0]) ** 2 + (b[1] - c[1]) ** 2, l2 = (c[0] - a[0]) ** 2 + (c[1] - a[1]) ** 2;
+      const m = Math.max(l0, l1, l2);
+      if (m > 64 && depth < 7) {
+        if (m === l0) { const d = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; tri(P, a, d, c, depth + 1); tri(P, d, b, c, depth + 1); }
+        else if (m === l1) { const d = [(b[0] + c[0]) / 2, (b[1] + c[1]) / 2]; tri(P, a, b, d, depth + 1); tri(P, a, d, c, depth + 1); }
+        else { const d = [(c[0] + a[0]) / 2, (c[1] + a[1]) / 2]; tri(P, a, b, d, depth + 1); tri(P, d, b, c, depth + 1); }
+        return;
+      }
+      // counter-clockwise seen from above (y up, z towards the viewer)
+      const cr = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+      const [p, q] = cr < 0 ? [b, c] : [c, b];
+      P.push(a[0], yAt(a[0], a[1]), a[1], p[0], yAt(p[0], p[1]), p[1], q[0], yAt(q[0], q[1]), q[1]);
+    };
+    for (const sq of list) {
+      const [open, outer, ...holes] = sq;
+      const V = (r) => { const pts = r.map(([x, z]) => new THREE.Vector2(x, z)); if (pts.length > 2 && pts[0].equals(pts[pts.length - 1])) pts.pop(); return pts; };
+      const contour = V(outer), hs = holes.map(V);
+      let faces;
+      try { faces = THREE.ShapeUtils.triangulateShape(contour, hs); } catch { continue; }
+      const all = [...contour, ...hs.flat()];
+      for (const [i, j, k] of faces) tri(out[open ? 1 : 0], [all[i].x, all[i].y], [all[j].x, all[j].y], [all[k].x, all[k].y], 0);
+    }
+    out.forEach((P, kind) => {
+      if (!P.length) return;
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+      const nrm = new Float32Array(P.length); for (let k = 1; k < P.length; k += 3) nrm[k] = 1;
+      g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
+      const uv = new Float32Array(P.length / 3 * 2), sc = kind ? 2.4 : 2.0;
+      for (let k = 0; k < P.length / 3; k++) { uv[k * 2] = P[k * 3] / sc; uv[k * 2 + 1] = P[k * 3 + 2] / sc; }
+      g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+      g.computeBoundingSphere();
+      const m = new THREE.Mesh(g, this.squareMats[kind]); m.receiveShadow = false;
+      meshes.push(m);
+    });
   }
 
   setShops(list) {
