@@ -58,7 +58,7 @@ const PLACES = [
   ['Oosterhout', 9282, 6523], ['Elst', 10701, 2131], ['Beuningen', 5093, 8661], ['Wijchen', 2296, 14460],
   ['Wijchens Meer', 2844, 13679, 'boat'], ['Maas-Waalkanaal', 8276, 10980, 'boat'],
   ['Zweefvliegveld Malden', 12665, 16728, 'foot'], ['Radboudumc (traumaheli)', 11800, 12838, 'foot'],
-  ['Marikenstraat', 12030, 10290, 'foot'], ['De Lindenberg', 12150, 10140, 'foot'],
+  ['Goffertstadion (NEC)', 9925, 12985, 'foot'],   ['Marikenstraat', 12030, 10290, 'foot'], ['De Lindenberg', 12150, 10140, 'foot'],
   ['Café Jos', 12843, 11380, 'foot'], ['Camelot', 11890, 10119, 'foot'], ['Blonde Pater', 11685, 10139, 'foot'], ['Samson', 11717, 10223, 'foot'],
 ];
 let favCafes = [];
@@ -1025,8 +1025,6 @@ async function boot(saved) {
     syncModeUI();
     if (settings.skin === 'nec') setSkin('nec');
     if (isTouch) { document.body.classList.add('touch'); setupTouch(); }
-    $('bAction').textContent = { car: 'Rem', plane: 'Rem', boat: 'Stop', bird: 'Flap' }[mode];
-    $('bBoost').textContent = { car: 'Turbo', plane: 'Gas', boat: 'Turbo', bird: 'Snel' }[mode];
     status.textContent = 'Klaar';
     $('start').disabled = false;
     $('start').textContent = 'Start';

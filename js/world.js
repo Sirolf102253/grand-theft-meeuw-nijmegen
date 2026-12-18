@@ -699,6 +699,8 @@ const STYLE_ZONES = [
   { line: [[11998.7, 10360.1], [12011.2, 10332.6], [12023.9, 10305.8], [12037.0, 10273.0], [12045.0, 10248.1], [12050.1, 10225.4], [12054.9, 10201.0]], d: 24, hMin: 6, hMax: 30, kind: 7, color: '#c4693f' },
   // De Lindenberg, Ridderstraat: brown brick, ribbon windows in orange frames, figures on the roof
   { x0: 12115, x1: 12185, z0: 10090, z1: 10160, hMin: 5, hMax: 25, kind: 8, color: '#7d5a48', sculpt: true },
+  // the white main building of the Goffertstadion
+  { x0: 9940, x1: 10012, z0: 12938, z1: 12998, hMin: 4, hMax: 16, kind: 1, color: '#e4e4e0' },
   // Station Nijmegen: the low brick halls with tall round-arched windows
   { x0: 11080, x1: 11110, z0: 10570, z1: 10620, hMin: 3, hMax: 16, kind: 9, color: '#8a4532' },
 ];
@@ -1403,6 +1405,7 @@ export class World {
     for (let k = 0; k < tr.n; k++) {
       const gx = Math.floor((tr.x[k] - mx0) / 2), gz = Math.floor((tr.z[k] - mz0) / 2);
       if (gx >= 0 && gz >= 0 && gx < 500 && gz < 500 && mask[gz * 500 + gx]) continue;
+      if (Math.hypot(tr.x[k] - 10026, tr.z[k] - 12923) < 82) continue;   // inside the Goffertstadion
       keep.push(k);
     }
     const meshes = [];

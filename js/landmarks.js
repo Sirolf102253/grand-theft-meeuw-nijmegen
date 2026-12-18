@@ -1171,6 +1171,95 @@ function keizerKarelplein(scene, T) {
   scene.add(grp);
 }
 
+// Goffertstadion (NEC): the pitch with its markings, four stands in red, green and black under
+// cantilevered roofs, floodlights in the corners, and the name on the main entrance
+function goffertstadion(scene, T) {
+  const A = [10094.7, 12935.0], B = [10010.0, 12855.0], C = [9957.2, 12910.6];
+  const L = Math.hypot(B[0] - A[0], B[1] - A[1]), Wd = Math.hypot(C[0] - B[0], C[1] - B[1]);
+  const ux = (B[0] - A[0]) / L, uz = (B[1] - A[1]) / L, vx = (C[0] - B[0]) / Wd, vz = (C[1] - B[1]) / Wd;
+  const cx = (A[0] + C[0]) / 2, cz = (A[1] + C[1]) / 2, g0 = T.heightAt(cx, cz);
+  const grp = new THREE.Group();
+  // pitch: mowing stripes and the lines of a 105 x 68 field
+  const pitchTex = canvasTex(1024, 680, (g, w, h) => {
+    for (let k = 0; k < 18; k++) { g.fillStyle = k % 2 ? '#3f8a3a' : '#4a9a42'; g.fillRect(k * w / 18, 0, w / 18 + 1, h); }
+    const sx = w / L, sy = h / Wd, ox = (L - 105) / 2 * sx, oy = (Wd - 68) / 2 * sy;
+    g.strokeStyle = '#f4f4f0'; g.lineWidth = 3;
+    g.strokeRect(ox, oy, 105 * sx, 68 * sy);
+    g.beginPath(); g.moveTo(w / 2, oy); g.lineTo(w / 2, oy + 68 * sy); g.stroke();
+    g.beginPath(); g.arc(w / 2, h / 2, 9.15 * sx, 0, 7); g.stroke();
+    for (const side of [0, 1]) {
+      const x0 = side ? ox + 105 * sx : ox, dir = side ? -1 : 1;
+      g.strokeRect(Math.min(x0, x0 + dir * 16.5 * sx), h / 2 - 20.15 * sy, 16.5 * sx, 40.3 * sy);
+      g.strokeRect(Math.min(x0, x0 + dir * 5.5 * sx), h / 2 - 9.15 * sy, 5.5 * sx, 18.3 * sy);
+      g.fillStyle = '#f4f4f0'; g.fillRect(x0 - (side ? 6 : 0), h / 2 - 3.66 * sy, 6, 7.32 * sy);
+    }
+  }, false);
+  const pitch = new THREE.Mesh(new THREE.PlaneGeometry(L, Wd), new THREE.MeshLambertMaterial({ map: pitchTex, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }));
+  pitch.rotation.x = -Math.PI / 2; pitch.rotation.z = -Math.atan2(uz, ux) * 1; pitch.position.set(cx, g0 + 0.2, cz);
+  pitch.rotation.set(-Math.PI / 2, 0, Math.atan2(-uz, ux));
+  grp.add(pitch);
+  // goals
+  const white = new THREE.MeshLambertMaterial({ color: 0xf4f4f0 });
+  for (const sgn of [-1, 1]) {
+    const gx = cx + ux * sgn * 52.5, gz = cz + uz * sgn * 52.5;
+    for (const o of [-3.66, 3.66]) { const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.44, 0.12), white); post.position.set(gx + vx * o, g0 + 1.42, gz + vz * o); grp.add(post); }
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 7.44), white); bar.position.set(gx, g0 + 2.64, gz); bar.rotation.y = Math.atan2(vx, vz); grp.add(bar);
+  }
+  // stands: seats rising away from the pitch, a back wall and a roof
+  const seatTex = canvasTex(256, 128, (g, w, h) => {
+    const cols = ['#b5121b', '#b5121b', '#1d7a34', '#111111'];
+    for (let y = 0; y < h; y += 8) for (let x = 0; x < w; x += 32) { g.fillStyle = cols[Math.floor(x / 64) % cols.length]; g.fillRect(x, y, 31, 6); g.fillStyle = '#5a5a5a'; g.fillRect(x, y + 6, 32, 2); }
+  });
+  const seats = new THREE.MeshLambertMaterial({ map: seatTex, side: THREE.DoubleSide });
+  const concrete = new THREE.MeshLambertMaterial({ color: 0x9c9a95, side: THREE.DoubleSide });
+  const roofMat = new THREE.MeshLambertMaterial({ color: 0xd9dcdc, side: THREE.DoubleSide });
+  const P = [], U = [], Pc = [], Pr = [];
+  const quad = (arr, a, b, c, d) => arr.push(...a, ...b, ...c, ...a, ...c, ...d);
+  const stand = (ox, oz, tx, tz, nx, nz, len, gap, depth, h1, roofY) => {
+    // ox,oz: middle of the pitch edge; t: along the edge; n: away from the pitch
+    const p = (s, d, y) => [ox + tx * s + nx * d, g0 + y, oz + tz * s + nz * d];
+    const half = len / 2;
+    quad(P, p(-half, gap, 1), p(half, gap, 1), p(half, gap + depth, h1), p(-half, gap + depth, h1));
+    U.push(0, 0, len / 8, 0, len / 8, depth / 4, 0, 0, len / 8, depth / 4, 0, depth / 4);
+    quad(Pc, p(-half, gap, 0), p(half, gap, 0), p(half, gap, 1), p(-half, gap, 1));
+    quad(Pc, p(-half, gap + depth, 0), p(half, gap + depth, 0), p(half, gap + depth, roofY), p(-half, gap + depth, roofY));
+    for (const s of [-half, half]) quad(Pc, p(s, gap, 0), p(s, gap + depth, 0), p(s, gap + depth, roofY), p(s, gap + depth * 0.15, roofY - 2));
+    quad(Pr, p(-half - 1, gap - 2, roofY - 1.2), p(half + 1, gap - 2, roofY - 1.2), p(half + 1, gap + depth + 0.5, roofY), p(-half - 1, gap + depth + 0.5, roofY));
+  };
+  stand(cx + vx * Wd / 2, cz + vz * Wd / 2, ux, uz, vx, vz, L - 6, 3, 18, 11, 17);          // main stand, entrance side
+  stand(cx - vx * Wd / 2, cz - vz * Wd / 2, ux, uz, -vx, -vz, L - 6, 3, 15, 9, 15);
+  stand(cx + ux * L / 2, cz + uz * L / 2, vx, vz, ux, uz, Wd - 6, 3, 13, 8, 13);
+  stand(cx - ux * L / 2, cz - uz * L / 2, vx, vz, -ux, -uz, Wd - 6, 3, 13, 8, 13);
+  const mk = (arr, uv, mat) => { const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3)); if (uv) geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.computeVertexNormals(); grp.add(new THREE.Mesh(geo, mat)); };
+  mk(P, U, seats); mk(Pc, null, concrete); mk(Pr, null, roofMat);
+  // floodlights in the four corners
+  const pole = new THREE.MeshLambertMaterial({ color: 0x8a8f94 });
+  const lamp = new THREE.MeshBasicMaterial({ color: 0xfffbe8 });
+  for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+    const x = cx + ux * a * (L / 2 + 14) + vx * b * (Wd / 2 + 14), z = cz + uz * a * (L / 2 + 14) + vz * b * (Wd / 2 + 14);
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.7, 34, 8), pole); m.position.set(x, g0 + 17, z); grp.add(m);
+    const head = new THREE.Mesh(new THREE.BoxGeometry(5, 3, 0.6), lamp); head.position.set(x, g0 + 34.5, z); head.lookAt(cx, g0, cz); grp.add(head);
+  }
+  // the entrance: red letters on the main building and the flag on its little tower
+  const ex = (9946.6 + 10002.0) / 2, ez = (12968.2 + 12991.4) / 2, fx = 10002.0 - 9946.6, fz = 12991.4 - 12968.2, fl = Math.hypot(fx, fz);
+  let nx = -fz / fl, nz = fx / fl; if ((ex + nx - cx) ** 2 + (ez + nz - cz) ** 2 < (ex - cx) ** 2 + (ez - cz) ** 2) { nx = -nx; nz = -nz; }
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(14, 1.4), new THREE.MeshLambertMaterial({ map: canvasTex(512, 52, (g, w, h) => {
+    g.clearRect(0, 0, w, h); g.fillStyle = '#d2101e'; g.font = '800 44px Barlow, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('GOFFERTSTADION', w / 2, h / 2 + 2);
+  }, false), transparent: true, alphaTest: 0.4, side: THREE.DoubleSide, emissive: 0x220000 }));
+  // centred under the little tower, on the facade about 13 m in front of it
+  // standing on the roof edge, facing the approach road
+  const sn = [-0.42, 0.91], sy = T.heightAt(9975, 12977) + 12.3;
+  sign.position.set(9975 + sn[0] * 11, sy, 12977 + sn[1] * 11); sign.lookAt(9975 + sn[0] * 40, sy, 12977 + sn[1] * 40); grp.add(sign);
+  const tx = 9975, tz = 12977, tg = T.heightAt(tx, tz);
+  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 7, 6), pole); mast.position.set(tx, tg + 22.5, tz); grp.add(mast);
+  const flag = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.5), new THREE.MeshLambertMaterial({ map: canvasTex(48, 30, (g) => { g.fillStyle = '#c8102e'; g.fillRect(0, 0, 48, 10); g.fillStyle = '#1d8a3a'; g.fillRect(0, 10, 48, 10); g.fillStyle = '#111'; g.fillRect(0, 20, 48, 10); }, false), side: THREE.DoubleSide }));
+  flag.position.set(tx + 1.25, tg + 25.2, tz); grp.add(flag);
+  const t0 = performance.now();
+  const wave = () => { flag.rotation.y = Math.sin((performance.now() - t0) / 400) * 0.35; requestAnimationFrame(wave); };
+  requestAnimationFrame(wave);
+  scene.add(grp);
+}
+
 export function buildLandmarks(scene, terrain, lm = {}, world = null) {
   faculties(scene, terrain, lm.faculties);
   elstChurch(scene, terrain, lm.church);
@@ -1190,5 +1279,6 @@ export function buildLandmarks(scene, terrain, lm = {}, world = null) {
   marienburgkapel(scene, terrain);
   station(scene, terrain);
   keizerKarelplein(scene, terrain);
+  goffertstadion(scene, terrain);
   kerkboog(scene, terrain);
 }
