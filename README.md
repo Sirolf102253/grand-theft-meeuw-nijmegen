@@ -35,7 +35,7 @@ python3 -m http.server 8000
 # open http://localhost:8000
 ```
 
-Op een telefoon kies je "Toevoegen aan startscherm". Het spel start dan schermvullend, met een eigen icoon. `manifest.webmanifest` en de iconen staan in `web/`.
+Op een telefoon kies je "Toevoegen aan startscherm". Het spel start dan schermvullend, met een eigen icoon. `manifest.webmanifest` en de iconen staan in ``.
 
 Het introscherm laat je in het centrum beginnen, of op een van de plekken onder "Of begin bij". Je begint altijd lopend.
 
@@ -100,7 +100,7 @@ Een paar voorbeelden:
 
 De andere questgevers zijn een student op de campus, Opa Harrie, een barman, een NEC-supporter, een visser aan de Waalkade, een boer in Elst, de kasteelvrouw van Wijchen, een oma in Beuningen, een zwemmer bij de Spiegelwaal, een gamer in Dukenburg, een dokter in het Radboud, een orgelman, een natuurliefhebber in de Ooijpolder, een kunstenaar bij De Vasim en een Lentenaar met een lekke band.
 
-De definities staan in `web/js/quests.js` (`QUESTS`).
+De definities staan in `js/quests.js` (`QUESTS`).
 
 ### Wapens en bloed
 
@@ -140,7 +140,7 @@ De sterren kwijtraken kan in een spuiterij: rij langzaam naar binnen (🔧 op de
 
 Gebouwen komen uit de 3D BAG en krijgen een gevelshader met ramen, deuren, winkelpuien en baksteen. Voor bekende plekken is er een eigen stijl of een handgemaakt model.
 
-**Handgemaakte landmarks** (`web/js/landmarks.js`):
+**Handgemaakte landmarks** (`js/landmarks.js`):
 
 - Valkhof:
   - Stevenskerk;
@@ -187,7 +187,7 @@ Iedereen die het spel tegelijk als artifact in Claude open heeft, ziet de andere
 - Met een **kamercode** speel je alleen met mensen die dezelfde code invullen; zonder code zit iedereen samen.
 - "Ga naar" zet je naast een medespeler.
 
-Hoe het werkt (`web/js/multiplayer.js`):
+Hoe het werkt (`js/multiplayer.js`):
 
 - Het gebruikt de `room`-capability van het artifact. Elke speler deelt tien keer per seconde zijn presence: positie, richting, voertuig, snelheid, naam en kleur. De anderen glijden er vloeiend naartoe.
 - Er wordt niets opgeslagen en er is geen server van het spel zelf.
@@ -215,13 +215,13 @@ Bronvermelding in het spel: "AHN, 3D BAG, BRT TOP10NL, CBS, PDOK luchtfoto, © O
 
 ```sh
 pip install numpy scipy shapely pillow tifffile imagecodecs pyproj
-cd nijmegen
+cd grand-theft-meeuw-nijmegen
 python3 tools/fetch.py /tmp/raw              # ruwe data downloaden (honderden MB)
-python3 tools/process.py /tmp/raw web/data   # terrein, gebouwen, bomen, wegen, water, luchtfoto
-python3 tools/details.py /tmp/raw web/data   # straatmeubilair en landmark-contouren uit OSM
-python3 tools/hires.py /tmp/raw web/data     # scherpe luchtfoto's voor het centrum
-python3 tools/squares.py web/data/squares.json   # BGT-voetgangersgebieden (en voetpaden in de centra)
-python3 tools/surfaces.py web/data           # BGT-ondergrond van het centrum -> surfaces.txt
+python3 tools/process.py /tmp/raw data   # terrein, gebouwen, bomen, wegen, water, luchtfoto
+python3 tools/details.py /tmp/raw data   # straatmeubilair en landmark-contouren uit OSM
+python3 tools/hires.py /tmp/raw data     # scherpe luchtfoto's voor het centrum
+python3 tools/squares.py data/squares.json   # BGT-voetgangersgebieden (en voetpaden in de centra)
+python3 tools/surfaces.py data           # BGT-ondergrond van het centrum -> surfaces.txt
 ```
 
 - `pack_aerial.py` pakt de luchtfototegels per 2 × 2 km in, voor hosts met een limiet op het aantal bestanden.
@@ -230,7 +230,7 @@ python3 tools/surfaces.py web/data           # BGT-ondergrond van het centrum ->
 
 ## Dataformaten
 
-Alles in `web/data/`:
+Alles in `data/`:
 
 - **Coördinaten:** wereldcoördinaten in meters: `x = RD_x − 176000` (oost), `z = 439000 − RD_y` (zuid), `y` = hoogte t.o.v. NAP. Tegels zijn 1 km² (`i` = kolom, `j` = rij).
 - **Gecomprimeerde bestanden:** `terrain.txt`, `blocks/*.json`, `squares.txt` en `surfaces.txt` zijn gzip in base64. De browser pakt ze uit met `DecompressionStream`.
@@ -250,7 +250,7 @@ Alles in `web/data/`:
 
 ## Code
 
-Alles in `web/js/`, zonder bundler:
+Alles in `js/`, zonder bundler:
 
 | Module | Wat |
 |---|---|
@@ -279,7 +279,7 @@ Een paar dingen die handig zijn om te weten:
 
 ## Ontwikkelen en testen
 
-- Lokaal serveren met `python3 -m http.server` in `web/`.
+- Lokaal serveren met `python3 -m http.server` in ``.
 - Testen gaat met Playwright en Chromium (SwiftShader). `window.nijmegen` geeft toegang tot `teleport`, `setMode`, `world`, `game`, `veh`, `renderer` en meer.
 - De startknop pulseert; klik hem in tests met `{ force: true }`.
 - Voor een multiplayertest kun je `window.claude = { use: async () => fakeRoom }` injecteren met `addInitScript`.
@@ -287,7 +287,7 @@ Een paar dingen die handig zijn om te weten:
 ## Uitrollen
 
 - **Broncode:** deze map in de repo `sirolf102253/ages`.
-- **GitHub Pages:** de inhoud van `web/` wordt naar de repo `sirolf102253/grand-theft-meeuw-nijmegen` (branch `main`) gekopieerd.
+- **GitHub Pages:** de inhoud van `` wordt naar de repo `sirolf102253/grand-theft-meeuw-nijmegen` (branch `main`) gekopieerd.
 - **Artifact in Claude:** dezelfde bestanden. Het artifact declareert de `room`-capability voor samen spelen.
 
 ## Bekende beperkingen en ideeën
