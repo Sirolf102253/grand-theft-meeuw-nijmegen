@@ -1,63 +1,299 @@
 # Grand Theft Meeuw Nijmegen
 
-Een open-world browsergame van Nijmegen en omstreken (Lent, Oosterhout, Elst,
-Beuningen, Weurt, Wijchen, Heilig Landstichting en de Ooijpolder): rijden,
-vliegen, varen en als meeuw over de stad zweven. Gebouwd met Three.js, volledig
-op basis van Nederlandse open data.
+Een open-world browsergame van Nijmegen en omstreken, in de geest van GTA maar dan met meeuwen, discodip en Vierdaagsekruisjes. Je loopt, fietst, rijdt, vaart, vliegt en zweeft als meeuw door Nijmegen, Lent, Oosterhout, Elst, Beuningen, Weurt, Wijchen, Malden, Heilig Landstichting en de Ooijpolder. De hele wereld komt uit Nederlandse open data: elk gebouw, elke boom, elke straat en elke dijk staat waar hij in het echt staat.
 
-Het gebied is 17 × 17 km, van RD x 176000–193000 en y 422000–439000.
+- Gebied: 17 × 17 km, RD x 176000–193000 en y 422000–439000.
+- Techniek: Three.js r170 via een importmap, ES-modules zonder build-stap. Alle geluid wordt met Web Audio gemaakt, er zijn geen geluidsbestanden.
+- Taal van het spel: Nederlands, met een vleugje Nimweegs.
+
+## Inhoud
+
+1. [Spelen](#spelen)
+2. [Besturing](#besturing)
+3. [Gameplay](#gameplay)
+4. [Nijmegen in het spel](#nijmegen-in-het-spel)
+5. [Samen spelen](#samen-spelen)
+6. [Databronnen](#databronnen)
+7. [Data opnieuw maken](#data-opnieuw-maken)
+8. [Dataformaten](#dataformaten)
+9. [Code](#code)
+10. [Ontwikkelen en testen](#ontwikkelen-en-testen)
+11. [Uitrollen](#uitrollen)
+12. [Bekende beperkingen en ideeën](#bekende-beperkingen-en-ideeën)
 
 ## Spelen
 
-Online via GitHub Pages, of lokaal met een willekeurige statische webserver:
+Je kunt op drie manieren spelen:
+
+- **Als artifact in Claude.** Alleen deze versie heeft [samen spelen](#samen-spelen).
+- **Via GitHub Pages**, vanuit de repo `sirolf102253/grand-theft-meeuw-nijmegen` (branch `main`).
+- **Lokaal**, met een willekeurige statische webserver:
 
 ```sh
+cd grand-theft-meeuw-nijmegen
 python3 -m http.server 8000
 # open http://localhost:8000
 ```
 
-Op een telefoon: open de site en kies "Toevoegen aan startscherm"; het spel start dan schermvullend met een eigen icoon.
+Op een telefoon kies je "Toevoegen aan startscherm". Het spel start dan schermvullend, met een eigen icoon. `manifest.webmanifest` en de iconen staan in `web/`.
+
+Het introscherm laat je in het centrum beginnen, of op een van de plekken onder "Of begin bij". Je begint altijd lopend.
+
+## Besturing
 
 | | Toetsenbord | Telefoon |
 |---|---|---|
+| Lopen | WASD of pijltjes, Shift rennen, Spatie springen | joystick, Rennen, Spring |
+| Fiets | W trappen, Shift e-bike, Spatie remmen, T bel | joystick, knoppen |
 | Auto | W/S gas en rem, A/D sturen, Shift turbo, Spatie handrem | joystick, Turbo, Rem |
-| Vliegtuig | W stijgen, S dalen, A/D bochten, Shift vol gas, Ctrl langzaam | joystick, Gas, Rem |
 | Boot | als de auto, alleen op water | joystick, Turbo, Stop |
-| Vogel | als het vliegtuig, Spatie flappen, landen op daken kan | joystick, Snel, Flap |
-| Overal | 1–4 voertuig, M kaart, N dag/avond/nacht, C camera, R terugzetten, H hulp | knoppen bovenin |
+| Vliegtuig | W stijgen, S dalen, A/D bochten, Shift vol gas, Ctrl langzaam | joystick, Gas, Rem |
+| Traumaheli | Spatie/E stijgen, Ctrl/Q dalen, W/S vooruit en achteruit, A/D draaien, Shift snel | joystick, knoppen |
+| Meeuw | Spatie flappen, sturen als het vliegtuig, landen op daken kan | joystick, Snel, Flap |
+| Slaan en wapens | G slaan of het wapen gebruiken, X wisselen | Slaan, tik op het wapen |
+| Overal | F instappen, stelen, kopen of uitstappen; 4 of de knop Meeuw: meeuw worden en terug; J klussen; M kaart; N dag/avond/nacht; B weer; C camera; R terugzetten; T toeter; V geluid; H hulp; Esc menu | knoppen bovenin en rechts |
 
-Op de kaart (M of tik op de minimap) tik je ergens om erheen te springen.
+Slepen is rondkijken, scrollen of knijpen is zoomen. Op de kaart (M, of tik op de minimap) tik je ergens om erheen te springen.
+
+## Gameplay
+
+### Voertuigen
+
+Je begint lopend. Voertuigen vind je, steel je of koop je:
+
+- **Fietsen.** Pak er een uit een fietsenrek met F, of jat er een van een fietser. Fietsen zijn er gewoon en elektrisch, met een bel.
+- **Auto's.** Geparkeerde auto's langs de stoep kun je stelen; dat levert een wantedster op. Bij autodealers kun je er een kopen voor € 300–700. Voor het politiebureau staan politieauto's; die stelen maakt de politie extra boos. Auto's raken beschadigd: onder 30% gaan ze roken en verliezen ze vermogen, en bij 0 zijn ze total loss.
+- **Boten.** Aanlegplaatsen zijn de Waalkade, de Spiegelwaal, het Wijchens Meer, het Maas-Waalkanaal, de Ooijpolder en De Oversteek. Huren kost € 25, of je steelt er een.
+- **Vliegtuig.** Een zweefvliegtuig staat op het zweefvliegveld bij Malden.
+- **Traumaheli.** Hij staat op het dak van het Radboudumc. Loop het ziekenhuis in en neem de lift.
+- **Trein.** Wacht op een station. De trein stopt, en met F stap je in of uit. Inchecken kost € 4; zwartrijden kan ook.
+- **Meeuw.** Je kunt altijd een meeuw worden, met de knop Meeuw of toets 4.
+
+### Klussen (J)
+
+| Klus | Wat |
+|---|---|
+| Koerier | Haal een pakketje op en bezorg het op tijd in een andere wijk. |
+| Taxi | Met een auto mensen ophalen die zwaaien. Snel rijden levert fooi op. |
+| Traumaheli | Vlieg vanaf het Radboudumc naar een ongeluk en breng de patiënt terug. |
+| Kroegentocht | Vijf cafés in de buurt voor sluitingstijd, altijd met minstens één klassieker. |
+| Nijmeegse klassiekers | Op de fiets langs Blonde Pater, Samson, Camelot en Café Jos. |
+| Bruggenrace | Met de auto over de Waalbrug en De Oversteek en terug naar het Valkhof. |
+| Snelbinder-sprint | Op de fiets van Lent over de Snelbinder naar het station. |
+| Patatroof | Als meeuw 5 zakken patat jatten binnen 2 minuten. |
+
+Van de races, de kroegentochten en de heli-klus worden records bijgehouden.
+
+### Questgevers
+
+Er zijn 23 Nijmegenaren met een geel **!** boven hun hoofd; op de minimap staan ze als ❗. Loop naar ze toe en ze vragen iets. Het spul haal je bij de dichtstbijzijnde echte winkel van de juiste soort, uit de OpenStreetMap-winkels, of op een vaste plek. Daarna breng je het terug. Klussen met haast hebben een tijdslimiet. Voltooide klussen worden bewaard.
+
+Een paar voorbeelden:
+
+- Tante Mien in Bottendaal: een huulbessem (stofzuiger) bij de elektronicazaak.
+- Vierdaagseloper Henk op de Wedren: gladiolen bij de bloemist.
+- Mevrouw Verhoeven in Hees: poes Moenen terughalen uit het Kronenburgerpark.
+- Toneelspeelster Lotte bij het Mariken-beeld: een spiegel, want de duivel Moenen heeft de hare gestolen.
+- Legionair Marcus op het Kops Plateau: een amfoor olijfolie.
+- Taxichauffeur Ome Kees op het Keizer Karelplein: een discodel.
+- Bruid Jolien bij de Stevenskerk: de trouwringen bij de juwelier, met haast.
+
+De andere questgevers zijn een student op de campus, Opa Harrie, een barman, een NEC-supporter, een visser aan de Waalkade, een boer in Elst, de kasteelvrouw van Wijchen, een oma in Beuningen, een zwemmer bij de Spiegelwaal, een gamer in Dukenburg, een dokter in het Radboud, een orgelman, een natuurliefhebber in de Ooijpolder, een kunstenaar bij De Vasim en een Lentenaar met een lekke band.
+
+De definities staan in `web/js/quests.js` (`QUESTS`).
+
+### Wapens en bloed
+
+Je slaat met je vuisten. Zeldzame wapens liggen in een rode lichtstraal en staan als ⭐ op de minimap:
+
+| Wapen | Waar |
+|---|---|
+| Gladiool | de Wedren, waar de Vierdaagse finisht |
+| Rubberen kip | het Goffertpark |
+| Frikandelkanon | een snackbar bij de Grote Markt |
+| Keiharde menukaart | The Black Fox aan het Kelfkensbos |
+| Gladius | elke keer een andere Romeinse plek: het Valkhof, het Kops Plateau, het amfitheater op de Hunerberg, de wachtpost in Heumensoord of De Holdeurn bij Berg en Dal. De Romein laat hem ook vallen. |
+| Discodel | Cafetaria Keizer Karelplein. Na het gooien danst iedereen in de buurt, ook de politie. Een nieuwe ligt er na een minuut. |
+| Honkbalknuppel | de sportvelden bij De Goffert |
+| Pistool | het Kronenburgerpark |
+| Tamboerijn | de tamboerijnvrouw; sla haar en ze laat hem vallen |
+
+Wie je mept, valt om, staat weer op en belt de politie. Bij de gladius, de knuppel en het pistool spat een beetje bloed, dat vanzelf verdwijnt.
+
+### Politie
+
+Overtredingen leveren wantedsterren op: stelen, aanrijden, slaan en schieten. De politie zet de achtervolging in en rijdt je klem; vanaf 4 sterren komt er een politieheli met zoeklicht. Als ze je pakken:
+
+- krijg je een boete en raak je je gejatte patat en je klus kwijt;
+- word je vrijgelaten bij het politiebureau aan de Stieltjesstraat.
+
+De sterren kwijtraken kan in een spuiterij: rij langzaam naar binnen (🔧 op de minimap zolang je gezocht wordt). Overspuiten kost € 100.
+
+### Verzamelen en kleine dingen
+
+- 50 Vierdaagsekruisjes, verspreid over de stad, sommige hoog. Wie alles vindt, krijgt € 1000.
+- Gejatte patat: als meeuw duik je op mensen met een zak patat.
+- De tamboerijnvrouw en de Romeinse legionair lopen soms rond; je krijgt pas een melding als je echt dichtbij bent.
+- Een reuzenbadeend op de Waal, zwermen meeuwen, dag en nacht, zon, bewolking en regen.
+
+## Nijmegen in het spel
+
+Gebouwen komen uit de 3D BAG en krijgen een gevelshader met ramen, deuren, winkelpuien en baksteen. Voor bekende plekken is er een eigen stijl of een handgemaakt model.
+
+**Handgemaakte landmarks** (`web/js/landmarks.js`):
+
+- Valkhof:
+  - Stevenskerk;
+  - Valkhof met de Sint-Nicolaaskapel en de Barbarossa-ruïne;
+  - Belvédère;
+  - Museum Het Valkhof, met de schuine zuil en de bestrating van het Kelfkensbos;
+  - Kruittoren.
+- Grote Markt:
+  - Waag;
+  - Kerkboog;
+  - Mariken-beeld.
+- Rond de Marikenstraat:
+  - Mariënburgkapel;
+  - de Marikenstraat met de loopgalerij op de eerste verdieping: trappen, loopbruggen en leuningen, en je kunt erover lopen;
+  - De Lindenberg, met de figuren op het dak en de letters.
+- Stad:
+  - Station Nijmegen, met de klokkentoren en de luifel;
+  - de fontein op het Keizer Karelplein;
+  - het Stedelijk Gymnasium;
+  - het politiebureau aan de Stieltjesstraat;
+  - het stadhuis aan de Burchtstraat, met kruisvensters, frontons, keizerbeelden en de koperen uivormige torenspits.
+- Verder weg:
+  - het Goffertstadion (NEC), met tribunes en lichtmasten;
+  - de Pannenkoekenboot aan de Waalkade;
+  - Orient Plaza;
+  - de Grote Kerk in Elst;
+  - het zweefvliegveld Malden;
+  - de faculteitsgebouwen op de Radboud-campus.
+
+**Bruggen:** de Waalbrug, De Oversteek, de Snelbinder (fietsbrug langs het spoor) en de spoorbrug. Je kunt erover rijden, fietsen en lopen.
+
+**Cafés:** alle horeca uit OpenStreetMap heeft een terras. De klassiekers hebben uithangborden, lichtslingers en grotere terrassen: Café Jos, Camelot, De Blonde Pater, Samson en Grand Café Moenen.
+
+**Ondergrond:**
+
+- In het centrum, van de Waalkade tot het Keizer Karelplein en van het station tot het Hunnerpark, komt alle ondergrond uit de BGT: rijbanen (asfalt of klinkers), rode fietspaden, stoepen, pleinen, bermen, groen en erven. Daar sluiten straten en gebouwen precies op elkaar aan.
+- Buiten het centrum zijn wegen stroken langs hartlijnen. Voetgangersgebieden en pleinen komen wel overal uit de BGT, en voetpaden ook in de centra van Elst en Wijchen.
+
+## Samen spelen
+
+Iedereen die het spel tegelijk als artifact in Claude open heeft, ziet de anderen lopen, fietsen, rijden, varen en vliegen. Ze hebben een eigen kleur en een naamkaartje en staan als gekleurde stip op de minimap.
+
+- Naam en kleur kies je in het menu onder "Samen spelen".
+- Met een **kamercode** speel je alleen met mensen die dezelfde code invullen; zonder code zit iedereen samen.
+- "Ga naar" zet je naast een medespeler.
+
+Hoe het werkt (`web/js/multiplayer.js`):
+
+- Het gebruikt de `room`-capability van het artifact. Elke speler deelt tien keer per seconde zijn presence: positie, richting, voertuig, snelheid, naam en kleur. De anderen glijden er vloeiend naartoe.
+- Er wordt niets opgeslagen en er is geen server van het spel zelf.
+- Buiten claude.ai (GitHub Pages, lokaal) is er geen room en blijft het spel singleplayer.
+- Alleen mensen met wie het artifact gedeeld is, kunnen meedoen. Delen gaat via de deelknop in Claude.
+- Je ziet elkaar, maar je kunt elkaar nog niet raken. Klussen en geld zijn per speler.
 
 ## Databronnen
 
 | Wat | Bron |
 |---|---|
-| Hoogte (maaiveld) | AHN DTM 0,5 m via PDOK WCS, verwerkt tot een 10 m-raster |
-| Bomen | AHN DSM min DTM: lokale maxima van de vegetatiehoogte (232k bomen) |
-| Gebouwen | 3D BAG LoD1.3 (239k gebouwdelen) met hoogte; zadeldaken waar het dak schuin is |
+| Hoogte (maaiveld) | AHN DTM via PDOK WCS, verwerkt tot een 10 m-raster |
+| Bomen | AHN DSM min DTM: lokale maxima van de vegetatiehoogte |
+| Gebouwen | 3D BAG LoD1.3 met hoogte; zadeldaken waar het dak schuin is |
 | Wegen, spoor, bruggen | BRT TOP10NL wegdeel- en spoorbaandeel-hartlijnen; brugdekhoogte uit de AHN DSM |
 | Water | BRT TOP10NL waterdeel-vlakken, waterpeil uit de AHN langs de oever |
-| Wijk- en buurtnamen | CBS Wijken en Buurten 2024, TOP10NL plaatsen |
-| Luchtfoto | PDOK Luchtfoto Actueel (HR), 1 km-tegels van 768 px |
+| Ondergrond (centrum, pleinen) | BGT via de PDOK OGC API: wegdeel, ondersteunend wegdeel, begroeid en onbegroeid terreindeel |
+| Wijk- en buurtnamen | CBS Wijken en Buurten, TOP10NL plaatsen |
+| Luchtfoto | PDOK Luchtfoto Actueel: 1 km-tegels, scherper in het centrum |
+| Winkels, horeca, straatmeubilair, kunstwerken | OpenStreetMap (© OpenStreetMap-bijdragers, ODbL) |
+
+Bronvermelding in het spel: "AHN, 3D BAG, BRT TOP10NL, CBS, PDOK luchtfoto, © OpenStreetMap-bijdragers". Logo's van merken, zoals NS en NEC, zitten er bewust niet in.
 
 ## Data opnieuw maken
 
 ```sh
 pip install numpy scipy shapely pillow tifffile imagecodecs pyproj
-python3 tools/fetch.py /tmp/raw          # ~700 MB ruwe data
-python3 tools/process.py /tmp/raw data
+cd nijmegen
+python3 tools/fetch.py /tmp/raw              # ruwe data downloaden (honderden MB)
+python3 tools/process.py /tmp/raw web/data   # terrein, gebouwen, bomen, wegen, water, luchtfoto
+python3 tools/details.py /tmp/raw web/data   # straatmeubilair en landmark-contouren uit OSM
+python3 tools/hires.py /tmp/raw web/data     # scherpe luchtfoto's voor het centrum
+python3 tools/squares.py web/data/squares.json   # BGT-voetgangersgebieden (en voetpaden in de centra)
+python3 tools/surfaces.py web/data           # BGT-ondergrond van het centrum -> surfaces.txt
 ```
 
-`process.py` schrijft:
+- `pack_aerial.py` pakt de luchtfototegels per 2 × 2 km in, voor hosts met een limiet op het aantal bestanden.
+- De BGT-downloads duren elk 10–20 minuten. PDOK geeft soms een 500-fout; de scripts splitsen dan het vak in vieren en proberen opnieuw.
+- `squares.py` kan met een tweede argument (`voetpad`) alleen die functie ophalen en toevoegen.
 
-- `terrain.txt` — gzip in base64; 1700 × 1700 hoogtes en waterpeilen (int16, decimeters, per rij delta-gecodeerd)
-- `meta.json` — straatnamen, buurten, plaatsen, bruggen, hoogspanningsmasten
-- `overview.jpg` — luchtfoto van het hele gebied, voor verre tegels, de minimap en de kaart
-- `tiles/a_I_J.jpg` — luchtfoto per km²
-- `blocks/b_I_J.json` — per 2 × 2 km: per km² gebouwen, bomen, wegen en waterpolygonen (gzip in base64)
+## Dataformaten
+
+Alles in `web/data/`:
+
+- **Coördinaten:** wereldcoördinaten in meters: `x = RD_x − 176000` (oost), `z = 439000 − RD_y` (zuid), `y` = hoogte t.o.v. NAP. Tegels zijn 1 km² (`i` = kolom, `j` = rij).
+- **Gecomprimeerde bestanden:** `terrain.txt`, `blocks/*.json`, `squares.txt` en `surfaces.txt` zijn gzip in base64. De browser pakt ze uit met `DecompressionStream`.
+
+| Bestand | Inhoud |
+|---|---|
+| `terrain.txt` | 1700 × 1700 hoogtes en waterpeilen (int16, decimeters, per rij delta-gecodeerd) |
+| `meta.json` | straatnamen, buurten en wijken (`areas`), plaatsen, bruggen, POI's (stations, monumenten), hoogspanningsmasten |
+| `blocks/b_I_J.json` | per 2 × 2 km: per km² gebouwen, bomen, wegen, water en brugdekken |
+| `overview.jpg`, `overview_small.jpg` | luchtfoto van het hele gebied, voor verre tegels, de minimap en de kaart |
+| `tiles/a_I_J.jpg`, `tiles/h_I_J.jpg` | luchtfoto per km², en scherpe tegels voor het centrum (lijst in `hires.json`) |
+| `shops.json` | winkels en horeca: `[x, z, nx, nz, breedte, maaiveld, categorie, naam]`; (nx, nz) wijst van de gevel naar de straat |
+| `props.json` | straatmeubilair: `[type, x, z, extra]` |
+| `landmarks.json` | contouren voor de handgemaakte landmarks |
+| `squares.txt` | BGT-voetgangersgebieden: `[[soort, ring, gat…]]`, ringen als platte lijst in decimeters |
+| `surfaces.txt` | BGT-ondergrond: centrum volledig, daarbuiten de pleinen. Soorten 0 tegels, 1 klinkers, 2 asfalt, 3 klinkerweg, 4 rood asfalt fietspad, 5 rode klinker fietspad, 6 groen, 7 erf, 8 zand/grind |
 
 ## Code
 
-- `js/world.js` — terreinraster, tegels streamen, geometrie van gebouwen, bomen, wegen, bruggen en water, plus de shader voor gevels met ramen
-- `js/vehicles.js` — modellen en arcadefysica van auto, vliegtuig, boot en vogel
-- `js/main.js` — renderer, lucht en dag/nacht, besturing (toetsenbord en touch), camera, HUD, minimap en kaart
+Alles in `web/js/`, zonder bundler:
+
+| Module | Wat |
+|---|---|
+| `main.js` | opstarten en laden, renderer, lucht en dag/nacht, weer, besturing (toetsenbord en touch), camera, HUD, minimap en kaart, menu's, plekken (`PLACES`), aanlegplaatsen, vliegveld, helipad, arrestatie |
+| `world.js` | terreinraster, tegels streamen, gebouwen met de gevelshader, bomen, wegen, bruggen en decks, water, winkelpuien en terrassen, BGT-ondergrond, natuurkunde-queries (`surfaceAt`, `holdDeck`, `passable`, `roadNear`) |
+| `landmarks.js` | de handgemaakte gebouwen en hun zones |
+| `game.js` | de spellaag: lopen (`Walker`), fiets, voetgangers, verkeer, geparkeerde en dealerauto's, politie, treinen, klussen, spuiterijen, kruisjes, badeend en meeuwen |
+| `vehicles.js` | auto (met schade), vliegtuig, boot, meeuw, traumaheli en politieheli |
+| `weapons.js` | vuisten, zeldzame wapens, bloed, de discodel-party |
+| `quests.js` | de 23 questgevers |
+| `multiplayer.js` | samen spelen via de artifact-room |
+| `props.js` | straatmeubilair als instanced modellen |
+| `audio.js` | alle geluiden, gesynthetiseerd |
+| `effects.js` | explosies |
+
+Een paar dingen die handig zijn om te weten:
+
+- **Gevelshader.** Het soort gevel zit in `aWall.z`, als kind + dakhoogte/100:
+  - 0 bakstenen huis, 1 flats en kantoren, 2 industrie, 3 kas;
+  - 4 oud stadshuis, 5 Museum Het Valkhof, 6 Gymnasium, 7 Marikenstraat;
+  - 8 Lindenberg, 9 stationshallen, 10 politiebureau, 11 stadhuis.
+- **`STYLE_ZONES`** (`world.js`) wijst een vlak of lijn een gevelsoort en kleur toe. **`LANDMARK_ZONES`** (`landmarks.js`) verbergt BAG-gebouwen waar een handgemaakt model staat.
+- **Hoogte en natuurkunde.** `World.surfaceAt(x, z, yMax)` geeft het hoogste rijdbare oppervlak onder `yMax`. Dat is het terrein of een brugdek; waar decks overlappen wint het dek dat het dichtst bij je hoogte ligt. Extra vloeren, zoals de galerij van de Marikenstraat, voeg je toe met `World.addDeck`.
+- **Ondergrond in het centrum.** Binnen de centrumrechthoek (`[10950, 9820, 12750, 10950]`, in `main.js`) tekent `buildRoads` geen wegstroken, stoepen en bermen voor wegen op maaiveldniveau. De BGT-vlakken nemen het over; de hartlijnen blijven voor verkeer, voetgangers en markeringen.
+- **Opslag.** Geld, records, wapens, klussen, instellingen en je naam staan in `localStorage` onder `nijmegen3d.*`.
+
+## Ontwikkelen en testen
+
+- Lokaal serveren met `python3 -m http.server` in `web/`.
+- Testen gaat met Playwright en Chromium (SwiftShader). `window.nijmegen` geeft toegang tot `teleport`, `setMode`, `world`, `game`, `veh`, `renderer` en meer.
+- De startknop pulseert; klik hem in tests met `{ force: true }`.
+- Voor een multiplayertest kun je `window.claude = { use: async () => fakeRoom }` injecteren met `addInitScript`.
+
+## Uitrollen
+
+- **Broncode:** deze map in de repo `sirolf102253/ages`.
+- **GitHub Pages:** de inhoud van `web/` wordt naar de repo `sirolf102253/grand-theft-meeuw-nijmegen` (branch `main`) gekopieerd.
+- **Artifact in Claude:** dezelfde bestanden. Het artifact declareert de `room`-capability voor samen spelen.
+
+## Bekende beperkingen en ideeën
+
+- Buiten het centrum zijn wegen nog stroken met een geschatte breedte. Dezelfde BGT-aanpak kan wijk voor wijk worden uitgebreid; vergroot dan de rechthoek in `tools/surfaces.py` en `main.js`.
+- Verkeer en voetgangers volgen de OSM/TOP10NL-hartlijnen, niet de BGT-vlakken.
+- Multiplayer: je ziet elkaar, maar er zijn nog geen gedeelde klussen, races of gevechten.
+- De Holdeurn ligt net buiten de kaart; de gladius ligt daar aan de kaartrand.
+- The Black Fox staat niet in OpenStreetMap; de plek is Kelfkensbos 32, volgens een gemeentelijke vergunning.
