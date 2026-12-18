@@ -88,12 +88,16 @@ label.file input{position:absolute;width:1px;height:1px;opacity:0}
 .jobs b{font:800 20px 'Barlow Condensed',system-ui}
 .jobs span{font-weight:500;opacity:.85}
 .jobs small{color:var(--acc);font-weight:600}
+.jobs button:disabled{opacity:.45;cursor:default}
+#shopMeta{margin:-6px 0 14px;color:var(--acc);font-weight:600}
+#shopItems{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
 .stop{margin-top:10px;width:100%}
 .danger{background:var(--red);border-color:var(--red)}
 #newGameConfirm,#intro{z-index:40}
 #newGameConfirm .card,#intro .card{max-width:560px}
 #newGameConfirm p,#intro p{font-size:17px;line-height:1.55}
 #intro .kicker{color:var(--acc);font-weight:800;text-transform:uppercase;letter-spacing:1px;margin-bottom:8px}
+#intro .sel{margin:14px 0}
 #intro .hint{font-size:14px;opacity:.8;margin-bottom:0}
 #noGL{position:fixed;inset:0;z-index:30;display:none;align-items:center;justify-content:center;padding:24px;background:#0d141c;text-align:center}
 #noGL.show{display:flex}
@@ -264,6 +268,12 @@ body.touch .kb{display:none}
   </div>
   <button id="jStop" class="stop">Huidige klus stoppen</button>
 </div></div>
+<div class="panel" id="shop" role="dialog" aria-modal="true" aria-labelledby="shopName"><div class="card menu"><button class="close" aria-label="Sluiten">✕</button>
+  <h2 id="shopName">Winkel</h2>
+  <p id="shopMeta"></p>
+  <div id="shopItems" class="jobs"></div>
+  <p class="note">Je aankoop wordt direct in deze browser bewaard. Stap met Esc of ✕ weer naar buiten.</p>
+</div></div>
 <div class="panel" id="goto"><div class="card"><button class="close" aria-label="Sluiten">✕</button><h2>Ga naar</h2><div id="gotoList"></div></div></div>
 <div class="panel" id="map"><div class="card"><button class="close" aria-label="Sluiten">✕</button><h2>Kaart</h2><p style="margin:-6px 0 10px;opacity:.8">Tik ergens op de kaart om erheen te gaan.</p><div id="mapWrap"><canvas id="mapCanvas"></canvas></div></div></div>
 <div class="panel" id="install"><div class="card menu"><button class="close" aria-label="Sluiten">✕</button><h2>Op je startscherm</h2>
@@ -283,6 +293,7 @@ body.touch .kb{display:none}
     <tr><td>Vogel</td><td><span class="kb"><kbd>Spatie</kbd> flappen, </span>stuur als het vliegtuig. Je kunt landen op daken.</td></tr>
     <tr><td>Traumaheli</td><td><span class="kb"><kbd>Spatie</kbd>/<kbd>E</kbd> stijgen, <kbd>Ctrl</kbd>/<kbd>Q</kbd> dalen, <kbd>W</kbd><kbd>S</kbd> vooruit en achteruit, <kbd>A</kbd><kbd>D</kbd> draaien, <kbd>Shift</kbd> snel. </span>Staat op het dak van het Radboudumc: loop naar het ziekenhuis en neem de lift.</td></tr>
     <tr><td>Fiets</td><td><span class="kb"><kbd>W</kbd> trappen, <kbd>Shift</kbd> e-bike, <kbd>Spatie</kbd> remmen, <kbd>T</kbd> bel. </span>Lopend pak je met <kbd>F</kbd> (of In/Uit) een fiets uit een rek, of jat je er een van een fietser.</td></tr>
+    <tr><td>Winkels</td><td>Loop naar een winkel met een <b>🛍️</b> op de minimap en druk op <span class="kb"><kbd>F</kbd> </span>(of In/Uit). Kledingzaken verkopen skins, sportzaken een honkbalknuppel, speelgoedzaken een rubberen kip, muziekzaken een tamboerijn, bloemisten een gladiool en horeca drankjes of een feestje. Voertuigen en andere interacties in de buurt krijgen voorrang.</td></tr>
     <tr><td>Eerste persoon</td><td>Druk <span class="kb"><kbd>C</kbd> </span>(of Camera in het menu) tot "Eerste persoon". <span class="kb">Klik in het beeld voor muisbesturing, Esc laat los. W/S lopen, A/D zijwaarts. </span>Op een telefoon sleep je om rond te kijken. Met een wapen zie je een vizier; het wordt rood als je iemand raakt. Met een pistool of werpwapen kijk je in de achtervolgcamera over je schouder mee.</td></tr>
     <tr><td>Samen spelen</td><td>In het menu onder "Samen spelen": zet online spelen aan, kies een naam, een kleur en eventueel een kamercode. Met dezelfde kamercode zien vrienden elkaar, waar ze ook spelen (GitHub Pages, artifact of lokaal). Zonder code zit je in de openbare lobby.</td></tr>
     <tr><td>Klusjes</td><td>Mensen met een geel <b>!</b> boven hun hoofd (❗ op de minimap) hebben een klusje voor je: loop naar ze toe, haal het spul op bij de winkel en breng het terug. Er zijn er 23 in Nijmegen en omstreken, van Tante Mien met haar kapotte huulbessem tot de bruid bij de Stevenskerk.</td></tr>
@@ -295,15 +306,16 @@ body.touch .kb{display:none}
 
 <div class="panel" id="newGameConfirm" role="dialog" aria-modal="true" aria-labelledby="newGameTitle"><div class="card menu">
   <h2 id="newGameTitle">Nieuwe game starten?</h2>
-  <p>Je geld, wapens, klussen, kruisjes, friet en records worden gewist. Je instellingen en multiplayerinstellingen blijven bewaard.</p>
+  <p>Je geld, gekochte skins, wapens, klussen, kruisjes, friet en records worden gewist. Je instellingen en multiplayerinstellingen blijven bewaard.</p>
   <button id="confirmNewGame" class="big danger">Ja, start opnieuw</button>
   <button id="cancelNewGame" class="big">Annuleer</button>
 </div></div>
-<div class="panel" id="intro" role="dialog" aria-modal="true" aria-labelledby="introTitle"><div class="card">
+<div class="panel" id="intro" role="dialog" aria-modal="true" aria-labelledby="introTitle"><div class="card menu">
   <div class="kicker">Nijmegen, een gewone middag</div>
   <h2 id="introTitle">De beet van de meeuw</h2>
   <p>Je bent een Nijmegenaar en chilt aan de Waal. Tot een groen gloeiende, radioactieve meeuw uit de lucht valt en je in je hand bijt. <strong>KRAK!</strong></p>
   <p>Even later voel je de verandering. Vanaf nu kun je met <kbd>4</kbd> of de knop <strong>Meeuw</strong> van mens naar meeuw veranderen. De stad ligt open: verdien geld, doe klussen en ontdek wat je met je nieuwe krachten doet.</p>
+  <label class="sel">Startlocatie <select id="newGamePlace"></select></label>
   <button id="beginNewGame" class="big on">Start je nieuwe leven</button>
   <p class="hint">Je begint lopend bij het Valkhof of op je gekozen plek. Met <kbd>H</kbd> of via het menu open je de besturing.</p>
 </div></div>

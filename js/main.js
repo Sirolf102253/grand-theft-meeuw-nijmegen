@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import { Terrain, World, fetchBytes, gunzip, SIZE, pointInBuilding, FAV_CAFES } from './world.js';
+import { TIPPELZONE, inTippelzone } from './landmarks.js';
 import { Car, Plane, Boat, Bird, Heli } from './vehicles.js';
 import { Sound } from './audio.js';
-import { Game, Walker, Bicycle } from './game.js';
+import { Game, Walker, Bicycle, PLAYER_SKINS } from './game.js';
 import { Weapons, weaponMesh, WEAPONS } from './weapons.js';
+import { itemsForShop, nearestShop } from './shops.js';
 import { Quests } from './quests.js';
 import { Multiplayer } from './multiplayer.js';
 let weapons = null, quests = null, mp = null;
@@ -64,9 +66,10 @@ const PLACES = [
   ['Zweefvliegveld Malden', 12665, 16728, 'foot'], ['Radboudumc (traumaheli)', 11800, 12838, 'foot'],
   ['Goffertstadion (NEC)', 9925, 12985, 'foot'],   ['Marikenstraat', 12030, 10290, 'foot'], ['De Lindenberg', 12150, 10140, 'foot'],
   ['Politiebureau', 11222, 10430, 'foot'],
+  ['Nieuwe Markt (tippelzone)', TIPPELZONE.x, TIPPELZONE.z, 'foot'],
   ['Café Jos', 12843, 11380, 'foot'], ['Camelot', 11887, 10134, 'foot'], ['Blonde Pater', 11685, 10139, 'foot'], ['Samson', 11717, 10223, 'foot'],
 ];
-let favCafes = [];
+let favCafes = [], shopMarkers = [];
 
 // ------------------------------------------------------------------ renderer, scene
 const canvas = $('c');
@@ -233,6 +236,7 @@ addEventListener('keydown', (e) => {
     if (e.code === 'Escape') closePanels();
     return;
   }
+  if ($('shop').classList.contains('show') && e.code !== 'Escape') return;
   keys.add(e.code);
   if (e.code === 'KeyC') cycleCam();
   if (e.code === 'KeyM') toggleMap();
@@ -524,10 +528,11 @@ function updateHud(dt) {
     hudT = 0.4;
     syncWeapon();
     const a = areaAt(veh.pos.x, veh.pos.z);
-    const street = (mode === 'car' || alt < 30) ? world.roadNameNear(veh.pos.x, veh.pos.z, mode === 'car' ? 16 : 30) : '';
+    const zone = inTippelzone(veh.pos.x, veh.pos.z) ? TIPPELZONE : null;
+    const street = zone ? zone.label : (mode === 'car' || alt < 30) ? world.roadNameNear(veh.pos.x, veh.pos.z, mode === 'car' ? 16 : 30) : '';
     const water = mode === 'boat' ? waterName() : '';
     $('street').textContent = street || water || (a ? a.n : 'Buitengebied');
-    $('area').textContent = a ? (street || water ? `${a.n} · ${a.g}` : a.g) : '';
+    $('area').textContent = zone ? `${zone.hours}${a ? ` · ${a.n}` : ''}` : a ? (street || water ? `${a.n} · ${a.g}` : a.g) : '';
   }
   drawMinimap();
   // money, wanted level, job, hints
@@ -573,6 +578,10 @@ function updateHud(dt) {
   } else if (mode === 'train') {
     hint = veh.speed < 0.5 ? (isTouch ? 'In/Uit: uitstappen' : 'F: uitstappen') : '';
   }
+  if (!hint && mode === 'foot') {
+    const shop = nearestShop(world, veh.pos.x, veh.pos.z);
+    if (shop) hint = `${isTouch ? 'In/Uit' : 'F'}: winkelen bij ${shop[7] || 'deze winkel'}`;
+  }
   $('hint').textContent = hint;
   $('hint').classList.toggle('show', !!hint);
 }
@@ -607,6 +616,9 @@ function drawMinimap() {
   const icons = (game?.stars ? game.garagesNear(veh.pos.x, veh.pos.z, viewM * 0.7).map(s => ({ x: s[0], z: s[1], i: '🔧' })) : []);
   for (const q of weapons?.dots(veh.pos.x, veh.pos.z, viewM * 0.7) || []) icons.push({ x: q.x, z: q.z, i: '⭐' });
   for (const q of quests?.dots(veh.pos.x, veh.pos.z, viewM * 0.7) || []) icons.push({ x: q.x, z: q.z, i: '❗' });
+  icons.push({ x: TIPPELZONE.x, z: TIPPELZONE.z, i: '📍' });
+  let shopIconCount = 0;
+  for (const q of shopMarkers) if (shopIconCount < 8 && Math.hypot(q.x - veh.pos.x, q.z - veh.pos.z) < 350) { icons.push({ ...q, i: '🛍️' }); shopIconCount++; }
   for (const c of [...favCafes.map(c => ({ ...c, i: '🍺' })), ...icons]) {
     if (Math.hypot(c.x - veh.pos.x, c.z - veh.pos.z) > viewM * 0.7) continue;
     mctx.save(); mctx.translate(c.x * scale - px, c.z * scale - pz); mctx.rotate(-(veh.heading + Math.PI)); mctx.scale(1 / s, 1 / s);
@@ -666,6 +678,10 @@ function drawMap() {
     mapCtx.lineWidth = 3 * devicePixelRatio; mapCtx.strokeStyle = 'rgba(0,0,0,.8)'; mapCtx.fillStyle = '#ffd400';
     mapCtx.strokeText('🍺 ' + c.n, c.x * k, c.z * k); mapCtx.fillText('🍺 ' + c.n, c.x * k, c.z * k);
   }
+  mapCtx.font = `700 ${12 * devicePixelRatio}px Barlow, system-ui`;
+  mapCtx.lineWidth = 3 * devicePixelRatio; mapCtx.strokeStyle = 'rgba(0,0,0,.8)'; mapCtx.fillStyle = '#ff9ab5';
+  mapCtx.strokeText('📍 ' + TIPPELZONE.label, TIPPELZONE.x * k, TIPPELZONE.z * k);
+  mapCtx.fillText('📍 ' + TIPPELZONE.label, TIPPELZONE.x * k, TIPPELZONE.z * k);
   mapCtx.save();
   mapCtx.translate(veh.pos.x * k, veh.pos.z * k);
   mapCtx.rotate(-veh.heading + Math.PI);
@@ -871,7 +887,8 @@ function toggleEnter() {
     toast('Auto gekaapt! De eigenaar is niet blij');
     return;
   }
-  toast('Geen auto in de buurt');
+  if (openNearbyShop()) return;
+  toast('Geen auto of winkel in de buurt');
 }
 
 let pendingPlace = null;
@@ -968,8 +985,9 @@ function resetToStart() {
 // settings kept in this browser only
 const SKEY = 'nijmegen3d';
 const INTRO_KEY = 'nijmegen3d.intro';
-const PROGRESS_KEYS = ['nijmegen3d.money', 'nijmegen3d.best', 'nijmegen3d.quests', 'nijmegen3d.kruisjes', 'nijmegen3d.wapens'];
-let hasExistingGame = false, needsIntro = false, introPlace = null;
+const SKIN_KEY = 'nijmegen3d.skins';
+const PROGRESS_KEYS = ['nijmegen3d.money', 'nijmegen3d.best', 'nijmegen3d.quests', 'nijmegen3d.kruisjes', 'nijmegen3d.wapens', SKIN_KEY];
+let hasExistingGame = false, needsIntro = false, introPlace = null, newGamePlaces = [];
 function storageGet(key) { try { return localStorage.getItem(key); } catch { return null; } }
 function storageSet(key, value) { try { localStorage.setItem(key, value); } catch {} }
 function storageRemove(key) { try { localStorage.removeItem(key); } catch {} }
@@ -984,6 +1002,14 @@ function saveSettings() {
 }
 // soundtrack: off, an own chiptune, or a music file the player picks
 let musicEl = null, musicMode = 'uit', skin = 'standaard';
+let ownedSkins = new Set(['standaard', 'nec']);
+function loadSkins() {
+  ownedSkins = new Set(['standaard', 'nec']);
+  try {
+    for (const id of JSON.parse(storageGet(SKIN_KEY)) || []) if (PLAYER_SKINS[id]) ownedSkins.add(id);
+  } catch {}
+}
+function saveSkins() { storageSet(SKIN_KEY, JSON.stringify([...ownedSkins])); }
 function setMusic(mode) {
   sound.start();
   musicMode = mode;
@@ -998,15 +1024,73 @@ function cycleMusic() {
   setMusic(order[(order.indexOf(musicMode) + 1) % order.length]);
 }
 function setSkin(s) {
+  if (!PLAYER_SKINS[s]) return;
   skin = s;
-  const nec = s === 'nec';
-  vehicles.car.mesh.userData.nec.visible = nec;
-  vehicles.car.mesh.userData.paint.color.set(nec ? 0xc8102e : 0xd2452f);
+  const look = PLAYER_SKINS[s];
+  vehicles.car.mesh.userData.nec.visible = !!look.nec;
+  vehicles.car.mesh.userData.paint.color.set(look.car);
   vehicles.foot.setSkin(s);
   vehicles.bike.setSkin(s);
   if (mode === 'foot') veh = vehicles.foot;
-  $('skinBtn').textContent = 'Skin: ' + (nec ? 'rood-groen' : 'standaard');
+  $('skinBtn').textContent = 'Skin: ' + look.name;
   saveSettings();
+}
+function cycleSkin() {
+  const list = Object.keys(PLAYER_SKINS).filter(id => ownedSkins.has(id));
+  setSkin(list[(list.indexOf(skin) + 1) % list.length]);
+}
+let currentShop = null;
+function renderShop() {
+  if (!currentShop) return;
+  $('shopName').textContent = currentShop[7] || 'Winkel';
+  $('shopMeta').textContent = `Je hebt € ${game.money.toLocaleString('nl-NL')} · aankopen zijn direct bruikbaar`;
+  $('shopItems').replaceChildren(...itemsForShop(currentShop).map(item => {
+    const button = document.createElement('button');
+    const skinOwned = item.kind === 'skin' && ownedSkins.has(item.id);
+    const weaponOwned = item.kind === 'weapon' && weapons.owned.has(item.id);
+    const title = document.createElement('b'), description = document.createElement('span'), price = document.createElement('small');
+    title.textContent = `${item.icon} ${item.name}`;
+    description.textContent = item.description;
+    price.textContent = skinOwned ? 'In bezit · tik om te kiezen' : weaponOwned ? 'Al in bezit' : `€ ${item.price}${game.money < item.price ? ' · nog niet genoeg geld' : ''}`;
+    button.append(title, description, price);
+    button.disabled = weaponOwned || (item.kind === 'drink' && game.tipsy >= 5);
+    button.onclick = () => buyShopItem(item);
+    return button;
+  }));
+}
+function openNearbyShop() {
+  if (mode !== 'foot') return false;
+  const shop = nearestShop(world, veh.pos.x, veh.pos.z);
+  if (!shop) return false;
+  currentShop = shop;
+  renderShop();
+  openPanel('shop');
+  return true;
+}
+function buyShopItem(item) {
+  if (item.kind === 'weapon' && weapons.owned.has(item.id)) { toast('Die heb je al'); return; }
+  if (item.kind === 'drink' && game.tipsy >= 5) { toast('Even geen drankje meer'); return; }
+  const skinOwned = item.kind === 'skin' && ownedSkins.has(item.id);
+  if (!skinOwned) {
+    if (game.money < item.price) { toast(`Je komt € ${item.price - game.money} tekort`); return; }
+    game.money -= item.price;
+    game.saveMoney();
+  }
+  if (item.kind === 'skin') {
+    ownedSkins.add(item.id); saveSkins(); setSkin(item.id);
+    toast(skinOwned ? `${item.name} geselecteerd` : `${item.name} gekocht voor € ${item.price}`);
+  } else if (item.kind === 'weapon') {
+    weapons.owned.add(item.id); weapons.cur = item.id; weapons.save(); syncWeapon();
+    toast(`${item.name} gekocht en uitgerust voor € ${item.price}`);
+  } else if (item.kind === 'drink') {
+    game.tipsy = Math.min(5, (game.tipsy || 0) + 1);
+    toast(`Proost! Tipsy ${game.tipsy.toFixed(1)}/5`);
+  } else if (item.kind === 'party') {
+    weapons.party(veh.pos);
+    toast('Een rondje voor de zaak: feestje!');
+  }
+  sound.ding();
+  renderShop();
 }
 function openJobs() {
   const fmt = (t) => t === undefined ? 'nog geen' : `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
@@ -1096,6 +1180,8 @@ function resetProgress() {
   game.money = 0; game.fries = 0; game.busts = 0; game.friesBoost = false;
   game.saveMoney(); game.resetCrosses();
   weapons.reset(); quests.reset(); syncWeapon();
+  ownedSkins = new Set(['standaard', 'nec']); saveSkins();
+  if (!ownedSkins.has(skin)) setSkin('standaard');
   storageRemove('nijmegen3d.best');
   parked = false; bikeParked = false; pendingPlace = null;
   vehicles.car.repair();
@@ -1111,6 +1197,35 @@ function startPlaying(message) {
   $('loader').classList.add('gone');
   toast(message || (isTouch ? 'Stuur met de joystick links' : 'WASD of pijltjes om te rijden · H voor hulp'));
 }
+function buildNewGamePlaces() {
+  newGamePlaces = [
+    { name: 'Valkhof', label: 'Valkhof (standaard)', x: START.x, z: START.z, mode: 'foot' },
+    ...PLACES.filter(([name]) => name !== 'Valkhof').map(([name, x, z, mode]) => ({ name, x, z, mode: mode === 'boat' ? 'boat' : 'foot' })),
+    { name: 'Verrassing', random: true },
+  ];
+  $('newGamePlace').replaceChildren(...newGamePlaces.map((p, i) => {
+    const option = document.createElement('option');
+    option.value = String(i); option.textContent = p.label || p.name;
+    return option;
+  }));
+}
+function selectedNewGamePlace() {
+  const p = newGamePlaces[Number($('newGamePlace').value)] || newGamePlaces[0];
+  if (!p) return null;
+  if (p.random) {
+    const r = PLACES[Math.floor(Math.random() * PLACES.length)];
+    return { name: `Verrassing: ${r[0]}`, x: r[1], z: r[2], mode: r[3] === 'boat' ? 'boat' : 'foot' };
+  }
+  return { ...p };
+}
+function selectNewGamePlace(place) {
+  let index = 0;
+  if (place) {
+    const found = newGamePlaces.findIndex(p => !p.random && Math.hypot(p.x - place.x, p.z - place.z) < 1);
+    if (found >= 0) index = found;
+  }
+  $('newGamePlace').value = String(index);
+}
 function requestNewGame() {
   keys.clear();
   openPanel('newGameConfirm');
@@ -1121,13 +1236,14 @@ function showIntro(place = null) {
   needsIntro = true;
   storageSet(INTRO_KEY, 'pending');
   keys.clear();
+  selectNewGamePlace(place);
   openPanel('intro');
   $('beginNewGame').focus();
 }
 function finishIntro() {
   storageSet(INTRO_KEY, 'seen');
   needsIntro = false; hasExistingGame = true;
-  const place = introPlace;
+  const place = selectedNewGamePlace() || introPlace;
   introPlace = null;
   closePanels();
   startPlaying(isTouch ? 'Tik op Meeuw om te transformeren' : 'Druk op 4 om een meeuw te worden · H voor hulp');
@@ -1144,7 +1260,7 @@ function confirmNewGame() {
 
 let paused = false;
 function closePanels() { document.querySelectorAll('.panel.show').forEach(p => p.classList.remove('show')); paused = false; }
-function openPanel(id) { closePanels(); $(id).classList.add('show'); paused = ['menu', 'newGameConfirm', 'intro'].includes(id); }
+function openPanel(id) { closePanels(); $(id).classList.add('show'); paused = ['menu', 'newGameConfirm', 'intro', 'shop'].includes(id); }
 function toggleMenu() { if ($('menu').classList.contains('show')) closePanels(); else openPanel('menu'); }
 
 // ------------------------------------------------------------------ on the home screen
@@ -1178,6 +1294,7 @@ function cycleTime() {
 function toggleCycle() { cycleOn = !cycleOn; applyClock(true); toast(cycleOn ? 'De klok loopt: een dag duurt 24 minuten' : 'De tijd staat stil'); }
 
 function buildMenus() {
+  buildNewGamePlaces();
   const g = $('gotoList');
   g.innerHTML = '';
   for (const [n, x, z, m] of PLACES) {
@@ -1190,7 +1307,7 @@ function buildMenus() {
   $('mapBtn').onclick = () => { closePanels(); toggleMap(); };
   $('menuBtn').onclick = toggleMenu;
   $('resume').onclick = closePanels;
-  $('skinBtn').onclick = () => setSkin(skin === 'nec' ? 'standaard' : 'nec');
+  $('skinBtn').onclick = cycleSkin;
   $('musicBtn').onclick = cycleMusic;
   $('musicFile').onchange = (e) => {
     const f = e.target.files?.[0];
@@ -1303,6 +1420,7 @@ async function boot(saved) {
     // ground surfaces from the BGT, loaded per tile with the buildings
     world.setSurfaceIndex(await fetch(BASE + 'surf/index.json').then(r => r.ok ? r.json() : null).catch(() => null));
     favCafes = shops.filter(s => FAV_CAFES.has(s[7])).map(s => ({ x: s[0] + s[2] * 4, z: s[1] + s[3] * 4, n: s[7] }));
+    shopMarkers = shops.filter(s => itemsForShop(s).length).map(s => ({ x: s[0] + s[2] * 1.8, z: s[1] + s[3] * 1.8, n: s[7] }));
     world.setProps(await fetch(BASE + 'props.json').then(r => r.ok ? r.json() : []).catch(() => []));
     world.sharp = new Set(await fetch(BASE + 'hires.json').then(r => r.ok ? r.json() : []).catch(() => []));
     buildAreaIndex();
@@ -1329,6 +1447,7 @@ async function boot(saved) {
     setupMultiplayer();
     syncWeapon();
     const settings = loadSettings();
+    loadSkins();
     world.quality = settings.quality || (isTouch ? 0.8 : 1);
     $('quality').value = String(world.quality);
     if (WEATHER[settings.weather] !== undefined) weather = settings.weather;
@@ -1357,7 +1476,7 @@ async function boot(saved) {
     if (saved.h !== undefined) veh.heading = saved.h;
     buildMenus();
     syncModeUI();
-    if (settings.skin === 'nec') setSkin('nec');
+    if (settings.skin && ownedSkins.has(settings.skin)) setSkin(settings.skin);
     if (isTouch) { document.body.classList.add('touch'); setupTouch(); }
     status.textContent = 'Klaar';
     $('start').disabled = false;

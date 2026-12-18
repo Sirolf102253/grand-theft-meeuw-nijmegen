@@ -186,6 +186,18 @@ function trainCar(cab) {
 
 const SHIRTS = ['#c0392b', '#2e86c1', '#27ae60', '#f1c40f', '#8e44ad', '#ecf0f1', '#34495e', '#e67e22', '#16a085', '#d35400', '#7f8c8d'];
 const SKINS = ['#f1c7a6', '#e0b08f', '#c68e6a', '#8d5b3c', '#5c3a24'];
+export const PLAYER_SKINS = {
+  standaard: { name: 'Standaard', shirt: '#f2b51c', pants: '#24303d', skin: '#e0b08f', hair: '#2a1d14', car: 0xd2452f, bike: '#1c1c1c' },
+  nec: { name: 'NEC rood-groen', nec: true, car: 0xc8102e, bike: '#c8102e' },
+  geel: { name: 'Nijmeegs geel', shirt: '#f2b51c', pants: '#f2b51c', skin: '#e0b08f', hair: '#2a1d14', car: 0xf2b51c, bike: '#f2b51c' },
+  romein: { name: 'Romeinse legionair', shirt: '#a52622', pants: '#8c2d24', skin: '#d9a77c', hair: '#3b2416', car: 0x9c2f24, bike: '#9c2f24' },
+  nacht: { name: 'Nachtwacht', shirt: '#20242e', pants: '#11141b', skin: '#c68e6a', hair: '#151515', car: 0x20242e, bike: '#20242e' },
+  meeuw: { name: 'Meeuwenpak', shirt: '#f2f0e8', pants: '#8c969e', skin: '#e0b08f', hair: '#d7d7d7', car: 0xe7e7df, bike: '#d7d7d7' },
+};
+export function playerPerson(id) {
+  const look = PLAYER_SKINS[id] || PLAYER_SKINS.standaard;
+  return look.nec ? necPerson() : personMesh(look.shirt, look.pants, look.skin, look.hair);
+}
 
 // ------------------------------------------------------------------ walking player
 export class Walker {
@@ -240,7 +252,7 @@ export class Walker {
   setNight() {}
   setSkin(skin) {
     const old = this.mesh;
-    this.mesh = skin === 'nec' ? necPerson() : personMesh('#f2b51c', '#24303d', '#e0b08f', '#2a1d14');
+    this.mesh = playerPerson(skin);
     this.mesh.scale.setScalar(1.05);
     this.mesh.position.copy(old.position); this.mesh.rotation.copy(old.rotation);
     if (old.parent) { old.parent.add(this.mesh); old.parent.remove(old); }
@@ -274,12 +286,14 @@ export class Bicycle {
     this.message = null;
     this.mesh = new THREE.Group();
     this.lean = new THREE.Group(); this.mesh.add(this.lean);
-    this.frame = bikeFrame(); this.lean.add(this.frame);
     this.setSkin('standaard');
   }
   setSkin(skin) {
+    const look = PLAYER_SKINS[skin] || PLAYER_SKINS.standaard;
     if (this.rider) this.lean.remove(this.rider);
-    this.rider = skin === 'nec' ? necPerson() : personMesh('#f2b51c', '#24303d', '#e0b08f', '#2a1d14');
+    if (this.frame) this.lean.remove(this.frame);
+    this.frame = bikeFrame(look.bike); this.lean.add(this.frame);
+    this.rider = playerPerson(skin);
     this.rider.position.set(0, 0.25, -0.12);
     this.rider.userData.arms.forEach(a => { a.rotation.x = -1.05; });
     this.lean.add(this.rider);
