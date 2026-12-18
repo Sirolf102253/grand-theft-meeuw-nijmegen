@@ -1127,6 +1127,7 @@ export class World {
     let q = this.quads.get(key);
     if (!q) {
       q = { users: 0, promise: new Promise((res, rej) => this.texLoader.load(`${this.base}tiles/q_${key}.jpg`, res, undefined, rej)) };
+      q.promise.then((b) => { q.img = b.image; }, () => {});      // the map draws these when zoomed in
       this.quads.set(key, q);
     }
     q.users++;

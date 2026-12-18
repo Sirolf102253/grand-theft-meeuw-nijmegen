@@ -1466,20 +1466,41 @@ function stationHall(scene, T) {
   const tiles = canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#9a958c'; g.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 32) for (let x = 0; x < w; x += 32) { const c = 200 + Math.random() * 25 | 0; g.fillStyle = `rgb(${c},${c - 4},${c - 10})`; g.fillRect(x + 1, y + 1, 30, 30); } });
   tiles.repeat.set(L / 2, hw);
   grp.add(quad([at(0, -hw, y0), at(L, -hw, y0), at(L, hw, y0), at(0, hw, y0)], new THREE.MeshLambertMaterial({ map: tiles, side: THREE.DoubleSide }), [0, 0, 1, 0, 1, 1, 0, 1]));
-  // walls: light panels, with shop windows lit from inside
-  const wall = canvasTex(512, 128, (g, w, h) => {
+  // walls: the real shops of the station hall, three on each side, with a name board and a lit window
+  const SHOPS = [
+    [['Albert Heijn to go', '#2b5fa6', 'shelves'], ['Etos', '#b0215a', 'bottles'], ['Bruna', '#1d7a4a', 'books']],
+    [['Starbucks', '#14532d', 'cups'], ['Smullers', '#c8461e', 'snacks'], ["Julia's", '#7a2a1a', 'pasta']],
+  ];
+  const wallTex = (shops) => canvasTex(2048, 412, (g, w, h) => {
     g.fillStyle = '#e4e0d8'; g.fillRect(0, 0, w, h);
-    g.fillStyle = '#b9b3a8'; g.fillRect(0, h - 10, w, 10);
-    for (let x = 16; x < w; x += 128) {
-      g.fillStyle = '#2c3a44'; g.fillRect(x, 36, 96, 80);
-      g.fillStyle = 'rgba(255,224,170,.55)'; g.fillRect(x + 4, 40, 88, 72);
-      for (let k = 0; k < 6; k++) { g.fillStyle = ['#c0392b', '#27ae60', '#f1c40f', '#2980b9', '#8e44ad', '#e67e22'][k]; g.fillRect(x + 8 + k * 14, 92, 10, 16); }
-      g.fillStyle = '#1d2a3a'; g.fillRect(x, 20, 96, 12);
-    }
-  });
-  wall.repeat.set(L / 16, 1);
-  const wallMat = new THREE.MeshLambertMaterial({ map: wall, side: THREE.DoubleSide });
-  for (const o of [-hw, hw]) grp.add(quad([at(0, o, y0), at(L, o, y0), at(L, o, y0 + H), at(0, o, y0 + H)], wallMat));
+    g.fillStyle = '#b9b3a8'; g.fillRect(0, h - 14, w, 14);
+    const uw = w / shops.length;
+    shops.forEach(([name, col, goods], i) => {
+      const x0 = i * uw + 18, x1 = (i + 1) * uw - 18;
+      // name board
+      g.fillStyle = col; g.fillRect(x0, 62, x1 - x0, 70);
+      g.fillStyle = '#fff'; g.font = '700 46px "Barlow Condensed", "Arial Narrow", Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(name, (x0 + x1) / 2, 98, x1 - x0 - 30);
+      // the window, lit from inside, with what they sell
+      g.fillStyle = '#26323a'; g.fillRect(x0, 140, x1 - x0, 236);
+      g.fillStyle = 'rgba(255,226,176,.6)'; g.fillRect(x0 + 6, 146, x1 - x0 - 12, 224);
+      const doorX = x1 - 130; g.fillStyle = '#3a4650'; g.fillRect(doorX, 150, 110, 226); g.fillStyle = 'rgba(200,220,230,.35)'; g.fillRect(doorX + 8, 158, 94, 210);
+      const pal = { shelves: ['#e74c3c', '#f1c40f', '#27ae60', '#3498db', '#e67e22'], bottles: ['#f5b7d0', '#9b59b6', '#ecf0f1', '#5dade2'], books: ['#c0392b', '#2c3e50', '#f39c12', '#16a085', '#8e44ad'],
+        cups: ['#ffffff', '#6f4e37', '#d9b48f'], snacks: ['#f1c40f', '#e67e22', '#d35400'], pasta: ['#f4d03f', '#c0392b', '#ecf0f1'] }[goods];
+      for (let r = 0; r < 3; r++) {
+        g.fillStyle = '#5b4a3a'; g.fillRect(x0 + 10, 200 + r * 58, doorX - x0 - 24, 5);
+        for (let x = x0 + 16; x < doorX - 24; x += goods === 'books' ? 14 : 22) {
+          g.fillStyle = pal[(x * 7 + r * 3) % pal.length];
+          if (goods === 'bottles' || goods === 'cups') g.fillRect(x, 200 + r * 58 - 30, 12, 30);
+          else g.fillRect(x, 200 + r * 58 - (goods === 'books' ? 40 : 24), goods === 'books' ? 11 : 18, goods === 'books' ? 40 : 24);
+        }
+      }
+    });
+  }, false);
+  // single-sided, both facing the middle of the passage, so the names read the right way round
+  const leftMat = new THREE.MeshLambertMaterial({ map: wallTex(SHOPS[0]) }), rightMat = new THREE.MeshLambertMaterial({ map: wallTex(SHOPS[1]) });
+  grp.add(quad([at(0, -hw, y0), at(L, -hw, y0), at(L, -hw, y0 + H), at(0, -hw, y0 + H)], leftMat));
+  grp.add(quad([at(L, hw, y0), at(0, hw, y0), at(0, hw, y0 + H), at(L, hw, y0 + H)], rightMat));
   // the ceiling, with strips of light
   const ceil = canvasTex(64, 64, (g, w, h) => { g.fillStyle = '#d8d6d0'; g.fillRect(0, 0, w, h); g.fillStyle = '#fffbe8'; g.fillRect(0, 26, w, 12); });
   ceil.repeat.set(L / 4, 1);

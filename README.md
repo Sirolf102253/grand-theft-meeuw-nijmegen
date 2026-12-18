@@ -35,7 +35,7 @@ python3 -m http.server 8000
 # open http://localhost:8000
 ```
 
-Op een telefoon zet je het spel op je startscherm met de knop **📲 Op startscherm zetten** in het menu. In Chrome en op Android vraagt de browser het dan zelf; op iPhone en iPad legt het spel uit hoe het via Delen werkt. Het spel start daarna schermvullend, met een eigen icoon. `manifest.webmanifest`, de iconen en de service worker (`sw.js`, die code altijd eerst vers ophaalt) staan in ``.
+Op een telefoon zet je het spel op je startscherm met de knop **📲 Op startscherm zetten** in het menu. In Chrome en op Android vraagt de browser het dan zelf; op iPhone en iPad legt het spel uit hoe het via Delen werkt. Het spel start daarna schermvullend, met een eigen icoon. `manifest.webmanifest`, de iconen en de service worker (`sw.js`, die code altijd eerst vers ophaalt) staan naast `index.html`.
 
 Het introscherm laat je in het centrum beginnen, of op een van de plekken onder "Of begin bij". Nieuwe spelers krijgen eerst de korte intro over de beet van een radioactieve meeuw. Bestaande spelers kunnen met **Doorgaan** verder spelen. Via **Nieuwe game**, op het title screen of in het menu, wis je na bevestiging je geld, wapens, klussen, kruisjes, friet en records; je instellingen en multiplayerinstellingen blijven bewaard. Je begint een nieuwe game lopend bij het Valkhof of op je gekozen plek.
 
@@ -56,7 +56,9 @@ Het introscherm laat je in het centrum beginnen, of op een van de plekken onder 
 
 Slepen is rondkijken, scrollen of knijpen is zoomen.
 
-**Camera.** C wisselt tussen achtervolgen, dichtbij, hoog overzicht en eerste persoon. In eerste persoon zie je je vuist of wapen rechtsonder. In voertuigen zit je achter het stuur of in de cockpit. Met een wapen verschijnt een **vizier**, dat rood kleurt als je iemand raakt. Met een pistool, het frikandelkanon of de discodel schuift de achtervolgcamera over je rechterschouder, met het vizier voor je uit. Op de kaart (M, of tik op de minimap) tik je ergens om erheen te springen.
+**Camera.** C wisselt tussen achtervolgen, dichtbij, hoog overzicht en eerste persoon. In eerste persoon zie je je vuist of wapen rechtsonder. In voertuigen zit je achter het stuur of in de cockpit. Met een wapen verschijnt een **vizier**, dat rood kleurt als je iemand raakt. Met een pistool, het frikandelkanon of de discodel schuift de achtervolgcamera over je rechterschouder, met het vizier voor je uit.
+
+**Kaart.** M, of tik op de minimap. Zoom in met scrollen, knijpen of de knoppen + en −; ⌖ Hier zoomt in op waar je bent, Alles toont het hele gebied. Sleep om te schuiven, tik ergens om erheen te springen. Ingezoomd staan alle ruim 2000 winkels, cafés en restaurants uit OpenStreetMap met een icoon op de kaart, en met hun naam waar die past; de klassieke cafés in geel. Met het zoekveld vind je een winkel op naam of soort ("Kruidvat", "bakker", "fietsenmaker"): de dichtstbijzijnde eerst, met de afstand.
 
 ## Gameplay
 
@@ -162,7 +164,7 @@ Gebouwen komen uit de 3D BAG en krijgen een gevelshader met ramen, deuren, winke
   - de Marikenstraat met de loopgalerij op de eerste verdieping: trappen, loopbruggen en leuningen, en je kunt erover lopen;
   - De Lindenberg, met de figuren op het dak en de letters.
 - Stad:
-  - Station Nijmegen, met de klokkentoren (met lopende klokken) en de luifel, en een doorgang door de hal van het Stationsplein naar de perrons, met winkels en een vertrekbord;
+  - Station Nijmegen, met de klokkentoren (met lopende klokken) en de luifel, en een doorgang door de hal van het Stationsplein naar de perrons, met de echte winkels van de hal (Albert Heijn to go, Etos, Bruna, Starbucks, Smullers en Julia's) en een vertrekbord;
   - de fontein op het Keizer Karelplein;
   - het Stedelijk Gymnasium;
   - het politiebureau aan de Stieltjesstraat;

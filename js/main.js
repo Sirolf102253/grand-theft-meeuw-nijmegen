@@ -67,7 +67,7 @@ const PLACES = [
   ['Politiebureau', 11222, 10430, 'foot'],
   ['Café Jos', 12843, 11380, 'foot'], ['Café de Fiets', 11928, 10109.5, 'foot'], ['Camelot', 11887, 10134, 'foot'], ['Blonde Pater', 11685, 10139, 'foot'], ['Samson', 11717, 10223, 'foot'],
 ];
-let favCafes = [];
+let favCafes = [], allShops = [];
 
 // ------------------------------------------------------------------ renderer, scene
 const canvas = $('c');
@@ -675,42 +675,145 @@ function toggleMap() {
   m.classList.toggle('show');
   if (m.classList.contains('show')) drawMap();
 }
+// the map: zoom with the wheel, a pinch or the buttons; drag to move; tap to go there.
+// Zoomed in, every shop and café has its icon, and its name when you are close enough.
+const SHOP_ICON = { supermarket: '🛒', convenience: '🛒', bakery: '🥐', pastry: '🍰', butcher: '🥩', greengrocer: '🥕', cheese: '🧀', chocolate: '🍫', deli: '🧀',
+  fast_food: '🍟', restaurant: '🍽️', cafe: '☕', pub: '🍺', bar: '🍸', nightclub: '🪩', ice_cream: '🍦', clothes: '👕', shoes: '👟', hairdresser: '💇', beauty: '💅',
+  florist: '💐', garden_centre: '🌱', bicycle: '🚲', chemist: '🧴', pharmacy: '💊', optician: '👓', hearing_aids: '👂', jewelry: '💍', books: '📚', newsagent: '📰',
+  electronics: '📺', mobile_phone: '📱', computer: '💻', toys: '🧸', pet: '🐾', alcohol: '🍷', wine: '🍷', sports: '⚽', outdoor: '⛺', doityourself: '🔨', hardware: '🔨',
+  paint: '🎨', furniture: '🛋️', interior_decoration: '🖼️', houseware: '🍳', kitchen: '🍳', car: '🚗', car_repair: '🔧', car_parts: '🔧', motorcycle: '🏍️', gift: '🎁',
+  music: '🎵', photo: '📷', variety_store: '🛍️', department_store: '🏬', mall: '🏬', second_hand: '♻️', travel_agency: '✈️', bank: '🏦', copyshop: '🖨️',
+  laundry: '🧺', tailor: '🧵', cinema: '🎬', theatre: '🎭', massage: '💆', tobacco: '🚬', kiosk: '🗞️', smartshop: '🍄', cannabis: '🌿', funeral_directors: '⚱️' };
+// words a player might type, in Dutch, for the kinds of shop
+const SHOP_WORDS = { supermarket: 'supermarkt boodschappen', convenience: 'buurtwinkel supermarkt', bakery: 'bakker brood', pastry: 'banketbakker taart', butcher: 'slager vlees',
+  greengrocer: 'groenteboer groente fruit', cheese: 'kaas', fast_food: 'snackbar friet cafetaria', restaurant: 'restaurant eten', cafe: 'café koffie', pub: 'kroeg café bier',
+  bar: 'bar kroeg', clothes: 'kleding kleren', shoes: 'schoenen', hairdresser: 'kapper', florist: 'bloemist bloemen', bicycle: 'fietsenmaker fiets', chemist: 'drogist',
+  pharmacy: 'apotheek', optician: 'opticien bril', jewelry: 'juwelier', books: 'boekwinkel boeken', electronics: 'elektronica', mobile_phone: 'telefoon', computer: 'computer',
+  toys: 'speelgoed', pet: 'dierenwinkel', alcohol: 'slijterij drank', wine: 'wijn slijterij', sports: 'sport', doityourself: 'bouwmarkt', hardware: 'ijzerwaren bouwmarkt',
+  paint: 'verf', furniture: 'meubels', music: 'muziek', ice_cream: 'ijs', department_store: 'warenhuis', variety_store: 'winkel' };
+const mapView = { cx: SIZE / 2, cz: SIZE / 2, span: SIZE, mark: null };
+function mapClamp() {
+  mapView.span = Math.min(SIZE, Math.max(250, mapView.span));
+  const h = mapView.span / 2;
+  mapView.cx = Math.min(SIZE - h, Math.max(h, mapView.cx));
+  mapView.cz = Math.min(SIZE - h, Math.max(h, mapView.cz));
+}
 function drawMap() {
   const box = mapC.parentElement.getBoundingClientRect();
-  const S = Math.floor(Math.max(200, Math.min(box.width, innerHeight - 150)));
-  mapC.width = mapC.height = S * devicePixelRatio;
-  mapC.style.width = mapC.style.height = S + 'px';
-  const k = mapC.width / SIZE;
-  mapCtx.drawImage(ovImg, 0, 0, mapC.width, mapC.height);
-  mapCtx.font = `600 ${12 * devicePixelRatio}px system-ui`;
-  mapCtx.textAlign = 'center';
-  const big = S >= 560;
-  for (const p of meta.places) {
-    const town = p.t === 'woonkern' || p.t === 'deelkern';
-    if (!p.n || !(town || (big && p.t === 'wijk' && p.pop > 3000))) continue;
-    mapCtx.font = town ? `800 ${(big ? 17 : 13) * devicePixelRatio}px 'Barlow Condensed', system-ui` : `600 ${11 * devicePixelRatio}px Barlow, system-ui`;
-    mapCtx.lineWidth = 3 * devicePixelRatio; mapCtx.strokeStyle = 'rgba(0,0,0,.75)'; mapCtx.fillStyle = town ? '#fff' : '#ffe680';
-    mapCtx.strokeText(p.n, p.x * k, p.z * k); mapCtx.fillText(p.n, p.x * k, p.z * k);
+  const S = Math.floor(Math.max(200, Math.min(box.width, innerHeight - Math.max(0, box.top) - 34)));
+  if (mapC.width !== S * devicePixelRatio) { mapC.width = mapC.height = S * devicePixelRatio; mapC.style.width = mapC.style.height = S + 'px'; }
+  mapClamp();
+  const W = mapC.width, dpr = devicePixelRatio, span = mapView.span, k = W / span;
+  const x0 = mapView.cx - span / 2, z0 = mapView.cz - span / 2;
+  const X = (x) => (x - x0) * k, Z = (z) => (z - z0) * k;
+  const iw = ovImg.naturalWidth || ovImg.width, ih = ovImg.naturalHeight || ovImg.height;
+  mapCtx.fillStyle = '#0d141c'; mapCtx.fillRect(0, 0, W, W);
+  mapCtx.drawImage(ovImg, x0 / SIZE * iw, z0 / SIZE * ih, span / SIZE * iw, span / SIZE * ih, 0, 0, W, W);
+  // zoomed in: the sharper aerial photos of the parts of the map that are loaded
+  if (span < 5000 && world.quads) for (const [key, q] of world.quads) {
+    if (!q.img) continue;
+    const [bi, bj] = key.split('_').map(Number);
+    if ((bi + 1) * 2000 < x0 || bi * 2000 > x0 + span || (bj + 1) * 2000 < z0 || bj * 2000 > z0 + span) continue;
+    mapCtx.drawImage(q.img, X(bi * 2000), Z(bj * 2000), 2000 * k, 2000 * k);
   }
-  for (const c of favCafes) {
-    mapCtx.font = `700 ${12 * devicePixelRatio}px Barlow, system-ui`;
-    mapCtx.lineWidth = 3 * devicePixelRatio; mapCtx.strokeStyle = 'rgba(0,0,0,.8)'; mapCtx.fillStyle = '#ffd400';
-    mapCtx.strokeText('🍺 ' + c.n, c.x * k, c.z * k); mapCtx.fillText('🍺 ' + c.n, c.x * k, c.z * k);
+  const label = (text, x, y, font, fill) => { mapCtx.font = font; mapCtx.lineWidth = 3 * dpr; mapCtx.strokeStyle = 'rgba(0,0,0,.8)'; mapCtx.fillStyle = fill; mapCtx.strokeText(text, x, y); mapCtx.fillText(text, x, y); };
+  mapCtx.textAlign = 'center'; mapCtx.textBaseline = 'middle';
+  const big = S >= 560;
+  if (span > 2500) for (const p of meta.places) {
+    const town = p.t === 'woonkern' || p.t === 'deelkern';
+    if (!p.n || !(town || ((big || span < 9000) && p.t === 'wijk' && p.pop > 3000))) continue;
+    label(p.n, X(p.x), Z(p.z), town ? `800 ${(big ? 17 : 13) * dpr}px 'Barlow Condensed', system-ui` : `600 ${11 * dpr}px Barlow, system-ui`, town ? '#fff' : '#ffe680');
+  }
+  // shops: icons when zoomed in, names closer still
+  if (span <= 2500) {
+    const named = span <= 1200;
+    const vis = [];
+    for (const sh of allShops) {
+      const x = X(sh.x), y = Z(sh.z);
+      if (x < -20 || y < -20 || x > W + 20 || y > W + 20) continue;
+      vis.push({ sh, x, y, pri: (FAV_CAFES.has(sh.n) ? -1e9 : 0) + Math.hypot(x - W / 2, y - W / 2) });
+    }
+    vis.sort((a, b) => a.pri - b.pri);
+    mapCtx.font = `${(named ? 15 : 12) * dpr}px system-ui`;
+    for (const { sh, x, y } of vis) mapCtx.fillText(SHOP_ICON[sh.cat] || '🛍️', x, y);
+    // names only where there is room: the classic cafés first, then from the middle outwards
+    if (named) {
+      const taken = [], font = `600 ${10 * dpr}px Barlow, system-ui`;
+      mapCtx.font = font;
+      for (const { sh, x, y } of vis) {
+        const w = mapCtx.measureText(sh.n).width + 6 * dpr, h = 13 * dpr, rx = x - w / 2, ry = y + 7 * dpr;
+        if (taken.some(r => rx < r[0] + r[2] && rx + w > r[0] && ry < r[1] + r[3] && ry + h > r[1])) continue;
+        taken.push([rx, ry, w, h]);
+        label(sh.n, x, y + 13 * dpr, font, FAV_CAFES.has(sh.n) ? '#ffd400' : '#fff');
+      }
+    }
+  }
+  for (const c of favCafes) if (span > 900) label('🍺 ' + c.n, X(c.x), Z(c.z), `700 ${12 * dpr}px Barlow, system-ui`, '#ffd400');
+  // a shop picked in the search: a yellow ring
+  if (mapView.mark) {
+    mapCtx.strokeStyle = '#ffd400'; mapCtx.lineWidth = 3 * dpr;
+    mapCtx.beginPath(); mapCtx.arc(X(mapView.mark.x), Z(mapView.mark.z), 14 * dpr, 0, 7); mapCtx.stroke();
   }
   mapCtx.save();
-  mapCtx.translate(veh.pos.x * k, veh.pos.z * k);
+  mapCtx.translate(X(veh.pos.x), Z(veh.pos.z));
   mapCtx.rotate(-veh.heading + Math.PI);
-  mapCtx.scale(devicePixelRatio, devicePixelRatio);
+  mapCtx.scale(dpr, dpr);
   mapCtx.fillStyle = '#ffd400'; mapCtx.strokeStyle = '#000'; mapCtx.lineWidth = 2;
   mapCtx.beginPath(); mapCtx.moveTo(0, -12); mapCtx.lineTo(8, 9); mapCtx.lineTo(0, 4); mapCtx.lineTo(-8, 9); mapCtx.closePath(); mapCtx.fill(); mapCtx.stroke();
   mapCtx.restore();
+  $('mapScale').textContent = span >= 1000 ? `${(span / 1000).toFixed(span >= 10000 ? 0 : 1)} km breed` : `${Math.round(span)} m breed`;
 }
-mapC.addEventListener('click', (e) => {
-  const r = mapC.getBoundingClientRect();
-  const x = (e.clientX - r.left) / r.width * SIZE, z = (e.clientY - r.top) / r.height * SIZE;
-  $('map').classList.remove('show');
-  teleport(x, z);
-});
+function mapZoom(f, px = 0.5, pz = 0.5) {
+  // keep the point under the cursor (or the middle) in place
+  const wx = mapView.cx - mapView.span / 2 + px * mapView.span, wz = mapView.cz - mapView.span / 2 + pz * mapView.span;
+  mapView.span *= f;
+  mapClamp();
+  mapView.cx = wx - (px - 0.5) * mapView.span; mapView.cz = wz - (pz - 0.5) * mapView.span;
+  drawMap();
+}
+{
+  // drag to move, pinch or wheel to zoom, a tap (without dragging) goes there
+  const pts = new Map(); let moved = 0, pinch = 0;
+  const rel = (e) => { const r = mapC.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; };
+  mapC.addEventListener('pointerdown', (e) => { pts.set(e.pointerId, e); moved = 0; mapC.setPointerCapture(e.pointerId); });
+  mapC.addEventListener('pointermove', (e) => {
+    const prev = pts.get(e.pointerId); if (!prev) return;
+    pts.set(e.pointerId, e);
+    if (pts.size === 2) {
+      const [a, b] = [...pts.values()], d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+      if (pinch) { const r = mapC.getBoundingClientRect(); mapZoom(pinch / d, ((a.clientX + b.clientX) / 2 - r.left) / r.width, ((a.clientY + b.clientY) / 2 - r.top) / r.height); }
+      pinch = d; moved = 99; return;
+    }
+    const r = mapC.getBoundingClientRect(), dx = e.clientX - prev.clientX, dz = e.clientY - prev.clientY;
+    moved += Math.abs(dx) + Math.abs(dz);
+    if (moved > 6) { mapView.cx -= dx / r.width * mapView.span; mapView.cz -= dz / r.height * mapView.span; drawMap(); }
+  });
+  const up = (e) => {
+    const was = pts.get(e.pointerId); pts.delete(e.pointerId); if (pts.size < 2) pinch = 0;
+    if (!was || moved > 6 || pts.size) return;
+    const [px, pz] = rel(e);
+    const x = mapView.cx + (px - 0.5) * mapView.span, z = mapView.cz + (pz - 0.5) * mapView.span;
+    $('map').classList.remove('show');
+    teleport(x, z);
+  };
+  mapC.addEventListener('pointerup', up);
+  mapC.addEventListener('pointercancel', (e) => { pts.delete(e.pointerId); pinch = 0; });
+  mapC.addEventListener('wheel', (e) => { e.preventDefault(); const [px, pz] = rel(e); mapZoom(e.deltaY > 0 ? 1.25 : 0.8, px, pz); }, { passive: false });
+}
+// find a shop: by name or by kind, nearest first
+function searchShops(q) {
+  q = q.trim().toLowerCase();
+  const list = $('mapResults');
+  if (q.length < 2) { list.replaceChildren(); return; }
+  const hits = allShops.filter(sh => sh.n.toLowerCase().includes(q) || (SHOP_WORDS[sh.cat] || '').includes(q))
+    .map(sh => ({ sh, d: Math.hypot(sh.x - veh.pos.x, sh.z - veh.pos.z) })).sort((a, b) => a.d - b.d).slice(0, 8);
+  list.replaceChildren(...(hits.length ? hits.map(({ sh, d }) => {
+    const b = document.createElement('button');
+    b.textContent = `${SHOP_ICON[sh.cat] || '🛍️'} ${sh.n} · ${d > 1000 ? (d / 1000).toFixed(1) + ' km' : Math.round(d) + ' m'}`;
+    b.onclick = () => { mapView.mark = sh; mapView.cx = sh.x; mapView.cz = sh.z; mapView.span = 600; drawMap(); };
+    return b;
+  }) : [Object.assign(document.createElement('span'), { textContent: 'Niets gevonden' })]));
+}
 
 // ------------------------------------------------------------------ modes, teleports
 function syncWeapon() {
@@ -1251,6 +1354,11 @@ function buildMenus() {
   $('confirmNewGame').onclick = confirmNewGame;
   $('beginNewGame').onclick = finishIntro;
   $('minimap').onclick = toggleMap;
+  $('mapIn').onclick = () => mapZoom(0.5);
+  $('mapOut').onclick = () => mapZoom(2);
+  $('mapHere').onclick = () => { mapView.cx = veh.pos.x; mapView.cz = veh.pos.z; mapView.span = 800; drawMap(); };
+  $('mapAll').onclick = () => { mapView.span = SIZE; mapView.mark = null; drawMap(); };
+  $('mapSearch').oninput = (e) => { searchShops(e.target.value); drawMap(); };
   $('time').onclick = cycleTime;
   $('cycleBtn').onclick = toggleCycle;
   $('weatherAutoBtn').onclick = toggleWeatherAuto;
@@ -1332,6 +1440,7 @@ async function boot(saved) {
     world = new World(scene, terrain, meta, BASE);
     await world.init(img, renderer);
     world.setShops(shops);
+    allShops = shops.filter(sh => sh[7]).map(sh => ({ x: sh[0] + sh[2] * 2, z: sh[1] + sh[3] * 2, cat: sh[6], n: sh[7] }));
     // ground surfaces from the BGT, loaded per tile with the buildings
     world.setSurfaceIndex(await fetch(BASE + 'surf/index.json').then(r => r.ok ? r.json() : null).catch(() => null));
     favCafes = shops.filter(s => FAV_CAFES.has(s[7])).map(s => ({ x: s[0] + s[2] * 4, z: s[1] + s[3] * 4, n: s[7] }));

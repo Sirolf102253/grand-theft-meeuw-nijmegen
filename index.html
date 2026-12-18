@@ -132,6 +132,9 @@ body.touch .kb{display:none}
 #picks{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;max-width:760px}
 @media (max-width:700px){#picks{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}#picks button{flex:none}#picks::before{display:none}}
 #picks:empty{display:none}
+#mapBar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:6px}#mapBar input{flex:1 1 200px;min-width:0;font:inherit;padding:7px 10px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.08);color:inherit}
+#mapBar button{min-height:36px;padding:0 12px}#mapScale{font-size:13px;opacity:.75}#mapResults{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}#mapResults button{min-height:32px;padding:0 10px;font-size:13px}#mapResults:empty{display:none}
+#mapCanvas{touch-action:none;cursor:crosshair}
 #reticle{position:fixed;left:0;top:0;width:0;height:0;pointer-events:none;z-index:4;display:none;filter:drop-shadow(0 0 1.5px rgba(0,0,0,.9))}
 #reticle.show{display:block}
 #reticle i,#reticle::before,#reticle::after{content:'';position:absolute;display:block;background:#fff}
@@ -266,7 +269,10 @@ body.touch .kb{display:none}
   <button id="jStop" class="stop">Huidige klus stoppen</button>
 </div></div>
 <div class="panel" id="goto"><div class="card"><button class="close" aria-label="Sluiten">✕</button><h2>Ga naar</h2><div id="gotoList"></div></div></div>
-<div class="panel" id="map"><div class="card"><button class="close" aria-label="Sluiten">✕</button><h2>Kaart</h2><p style="margin:-6px 0 10px;opacity:.8">Tik ergens op de kaart om erheen te gaan.</p><div id="mapWrap"><canvas id="mapCanvas"></canvas></div></div></div>
+<div class="panel" id="map"><div class="card"><button class="close" aria-label="Sluiten">✕</button><h2>Kaart</h2><p style="margin:-6px 0 8px;opacity:.8">Zoom in om alle winkels en cafés te zien. Sleep om te schuiven, tik ergens om erheen te gaan.</p>
+  <div id="mapBar"><input id="mapSearch" type="search" placeholder="Zoek een winkel: Kruidvat, bakker, fietsenmaker…" autocomplete="off"><button id="mapIn" aria-label="Inzoomen">+</button><button id="mapOut" aria-label="Uitzoomen">−</button><button id="mapHere">⌖ Hier</button><button id="mapAll">Alles</button><span id="mapScale"></span></div>
+  <div id="mapResults"></div>
+  <div id="mapWrap"><canvas id="mapCanvas"></canvas></div></div></div>
 <div class="panel" id="install"><div class="card menu"><button class="close" aria-label="Sluiten">✕</button><h2>Op je startscherm</h2>
   <p>Zet Grand Theft Meeuw als app op je telefoon: dan start het schermvullend met een eigen icoon.</p>
   <h3>iPhone en iPad (Safari)</h3>
