@@ -1,6 +1,10 @@
-// Samen spelen: everyone who has the game open at the same time sees the others walk, drive and fly.
-// It runs on the artifact's live room (presence only: each player shares where they are, ten times a
-// second). Outside claude.ai there is no room and the game simply stays single-player.
+// Samen spelen: players see each other walk, drive and fly. Each player sends where they are ten
+// times a second, to everyone in the same room. Three ways to reach the others, used side by side:
+//  - over the internet, peer to peer (WebRTC via Trystero; public Nostr relays only introduce the
+//    browsers to each other, the game data goes directly from browser to browser), anywhere;
+//  - the Claude artifact's live room, when the game runs as an artifact (in case peer to peer is blocked there);
+//  - a BroadcastChannel between tabs of the same browser.
+// A room code makes a private room (the code is also the password of the introduction).
 import * as THREE from 'three';
 import { personMesh, trafficCarGeo, vcMat } from './game.js';
 
@@ -62,104 +66,156 @@ function vehicleMesh(mode, color) {
   return m;
 }
 
+const APP = 'grand-theft-meeuw-nijmegen';
+const TRYSTERO = 'https://cdn.jsdelivr.net/npm/trystero@0.27.0/+esm';
+const MAX_PLAYERS = 12;
+const MODES = ['foot', 'bike', 'car', 'boat', 'plane', 'bird', 'heli', 'train'];
+
 export class Multiplayer {
   constructor(scene, api) {
     this.scene = scene; this.api = api;
-    this.room = null; this.lobby = null; this.code = '';
-    this.others = new Map();          // peer -> { mesh, tag, mode, target, ... }
+    this.id = Math.random().toString(36).slice(2, 10);       // this tab, for the others
+    this.others = new Map();          // player id -> { group, body, mode, ... }
+    this.remote = new Map();          // player id -> { st, t, via }
+    this.links = [];                  // active connections
     this.t = 0; this.sendT = 0;
     let saved = {};
     try { saved = JSON.parse(localStorage.getItem('nijmegen3d.mp')) || {}; } catch {}
     this.name = clean(saved.name) || 'Meeuw ' + Math.floor(100 + Math.random() * 900);
     this.color = COLORS.includes(saved.color) ? saved.color : COLORS[Math.floor(Math.random() * COLORS.length)];
+    this.code = clean(saved.code, 24).toLowerCase().replace(/[^a-z0-9_.-]/g, '');
+    this.enabled = saved.enabled !== false;
     this.onChange = null;
+    addEventListener('pagehide', () => this.sendAll({ id: this.id, bye: 1 }));
     this.connect();
   }
-  save() { try { localStorage.setItem('nijmegen3d.mp', JSON.stringify({ name: this.name, color: this.color })); } catch {} }
+  save() { try { localStorage.setItem('nijmegen3d.mp', JSON.stringify({ name: this.name, color: this.color, code: this.code, enabled: this.enabled })); } catch {} }
 
+  // ---- connections
   async connect() {
-    const use = window.claude?.use;
-    if (typeof use !== 'function') return;          // not on claude.ai: single player
-    let room = null;
-    try { room = await use('room'); } catch { room = null; }
-    if (!room) return;
-    this.lobby = room; this.room = room;
-    this.listen(room);
+    const gen = this.gen = (this.gen || 0) + 1;
+    await this.disconnect();
+    if (!this.enabled) { this.onChange?.(); return; }
+    const roomName = this.code ? 'kamer-' + this.code : 'lobby';
+    // tabs of this browser
+    try {
+      const bc = new BroadcastChannel(APP + '-' + roomName);
+      bc.onmessage = (e) => this.ingest(e.data, 'tab');
+      this.links.push({ kind: 'tab', send: (d) => bc.postMessage(d), close: () => bc.close() });
+    } catch { /* no BroadcastChannel */ }
+    this.onChange?.();
+    // peer to peer over the internet
+    let p2p = false;
+    try {
+      const { joinRoom } = await import(TRYSTERO);
+      if (gen !== this.gen) return;
+      const cfg = { appId: APP, identity: 'none', maxUsers: MAX_PLAYERS };
+      if (this.code) cfg.password = 'gtm-' + this.code;
+      const room = joinRoom(cfg, roomName);
+      const act = room.makeAction('st');
+      act.onMessage((d) => this.ingest(d, 'net'));
+      room.onPeerJoin?.(() => { this.sendT = 0; this.onChange?.(); });
+      room.onPeerLeave?.(() => this.onChange?.());
+      room.onError?.((e) => console.warn('samen spelen:', e?.code || e));
+      this.links.push({ kind: 'net', send: (d) => { act.send(d).catch(() => {}); }, close: () => room.leave(), peers: () => Object.keys(room.getPeers()).length });
+      p2p = true;
+    } catch (e) { console.warn('samen spelen: geen peer-to-peer', e); }
+    if (gen !== this.gen) return;
+    // the Claude artifact room as well, for when the artifact page cannot reach the relays
+    if (typeof window.claude?.use === 'function') {
+      try {
+        const lobby = await window.claude.use('room');
+        if (lobby && gen === this.gen) {
+          const room = this.code ? await lobby.join('gtm-' + this.code) : lobby;
+          this.links.push({ kind: 'claude', room, send: (d) => { room.presence({ s: d }).catch(() => {}); }, close: () => { if (room !== lobby) room.leave().catch(() => {}); else room.presence({ s: null }).catch(() => {}); } });
+        }
+      } catch { /* no artifact room */ }
+    }
     this.onChange?.();
   }
-  listen(room) {
-    this.unsub?.();
-    const un = room.onPeers((ch) => {
-      for (const p of ch.left) this.drop(p.peer);
-      this.onChange?.();
-    }, () => { this.room = null; this.onChange?.(); });
-    this.unsub = un;
+  async disconnect() {
+    this.sendAll({ id: this.id, bye: 1 });
+    for (const l of this.links) { try { await l.close(); } catch {} }
+    this.links = [];
+    for (const k of [...this.others.keys()]) this.drop(k);
+    this.remote.clear();
   }
+  sendAll(d) { for (const l of this.links) { try { l.send(d); } catch {} } }
+
   // a group code: only players with the same code see each other
   async setCode(code) {
     code = clean(code, 24).toLowerCase().replace(/[^a-z0-9_.-]/g, '');
-    if (!this.lobby || code === this.code) return;
-    for (const k of [...this.others.keys()]) this.drop(k);
-    if (this.room !== this.lobby) { try { await this.room.leave(); } catch {} }
-    this.room = this.lobby; this.code = '';
-    if (code) {
-      try { this.room = await this.lobby.join('gtm-' + code); this.code = code; }
-      catch { this.room = this.lobby; this.api.toast('Die kamer lukt niet, je speelt in de gewone lobby'); }
-    }
-    this.listen(this.room);
-    this.onChange?.();
+    if (code === this.code) return;
+    this.code = code; this.save();
+    await this.connect();
   }
+  async setEnabled(on) { this.enabled = !!on; this.save(); await this.connect(); }
   setName(n) { const c = clean(n); if (c) { this.name = c; this.save(); } }
   setColor(c) { if (COLORS.includes(c)) { this.color = c; this.save(); } }
-  get online() { return !!this.room; }
-  players() {
-    if (!this.room) return [];
-    return this.room.peers().filter(p => p.kind === 'viewer');
+  get online() { return this.enabled && this.links.length > 0; }
+  get via() {
+    const k = this.links.map(l => l.kind);
+    return k.includes('net') ? 'internet' : k.includes('claude') ? 'Claude' : k.includes('tab') ? 'dit apparaat' : '';
+  }
+  // how many others are here
+  count() { return this.others.size; }
+
+  // a state that came in from somewhere: check it before it touches the scene
+  ingest(d, via) {
+    if (!d || typeof d !== 'object' || typeof d.id !== 'string' || d.id === this.id || d.id.length > 16) return;
+    if (d.bye) { this.remote.delete(d.id); this.drop(d.id); this.onChange?.(); return; }
+    const x = num(d.x, -500, 17500), y = num(d.y, -50, 2000), z = num(d.z, -500, 17500);
+    if (x === null || y === null || z === null) return;
+    const isNew = !this.remote.has(d.id);
+    if (isNew && this.remote.size >= MAX_PLAYERS) return;
+    this.remote.set(d.id, {
+      st: { x, y, z, h: num(d.h, -1e3, 1e3) ?? 0, m: MODES.includes(d.m) ? d.m : 'foot', s: num(d.s, 0, 400) ?? 0, n: clean(d.n) || 'Speler', c: COLORS.includes(d.c) ? d.c : '#cccccc' },
+      t: performance.now(), via,
+    });
+    if (isNew) this.onChange?.();
   }
 
-  drop(peer) {
-    const o = this.others.get(peer);
+  drop(id) {
+    const o = this.others.get(id);
     if (!o) return;
     this.scene.remove(o.group);
-    this.others.delete(peer);
+    this.others.delete(id);
   }
 
   update(dt, veh, mode) {
     this.t += dt;
-    if (!this.room) return;
+    if (!this.links.length) return;
     // share where I am, ten times a second
     this.sendT -= dt;
     if (this.sendT <= 0) {
       this.sendT = 0.1;
       const p = veh.pos;
-      this.room.presence({ g: { x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10, z: Math.round(p.z * 10) / 10, h: Math.round((veh.heading || 0) * 100) / 100, m: mode, s: Math.round(Math.abs(veh.speed || 0)) }, n: this.name, c: this.color }).catch(() => {});
+      this.sendAll({ id: this.id, x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10, z: Math.round(p.z * 10) / 10, h: Math.round((veh.heading || 0) * 100) / 100, m: mode, s: Math.round(Math.abs(veh.speed || 0)), n: this.name, c: this.color });
     }
-    const seen = new Set();
-    for (const peer of this.room.peers()) {
-      if (peer.sameTab || peer.kind !== 'viewer') continue;
-      const pr = peer.presence || {}, g = pr.g;
-      if (!g || typeof g !== 'object') continue;
-      const x = num(g.x, -500, 17500), y = num(g.y, -50, 2000), z = num(g.z, -500, 17500), h = num(g.h, -1e3, 1e3) ?? 0;
-      if (x === null || y === null || z === null) continue;
-      const m = ['foot', 'bike', 'car', 'boat', 'plane', 'bird', 'heli', 'train'].includes(g.m) ? g.m : 'foot';
-      const color = COLORS.includes(pr.c) ? pr.c : '#cccccc';
-      const name = clean(pr.n) || 'Speler';
-      seen.add(peer.peer);
-      let o = this.others.get(peer.peer);
+    // players in the artifact room arrive as presence
+    for (const l of this.links) {
+      if (l.kind !== 'claude') continue;
+      for (const peer of l.room.peers()) if (!peer.sameTab && peer.kind === 'viewer' && peer.presence?.s) this.ingest(peer.presence.s, 'claude');
+    }
+    // whoever has been quiet for six seconds has gone
+    const now = performance.now();
+    for (const [id, r] of this.remote) if (now - r.t > 6000) { this.remote.delete(id); this.drop(id); this.onChange?.(); }
+    for (const [id, r] of this.remote) {
+      const { x, y, z, h, m, c: color, n: name } = r.st;
+      let o = this.others.get(id);
       if (!o || o.mode !== m || o.color !== color || o.name !== name) {
         if (o) this.scene.remove(o.group);
         const group = new THREE.Group();
         const body = vehicleMesh(m, color); group.add(body);
-        const tag = nameTag(name + (peer.guest ? ' (gast)' : ''), color);
+        const tag = nameTag(name, color);
         tag.position.y = m === 'car' ? 3 : m === 'plane' || m === 'heli' ? 4 : 2.7; group.add(tag);
         group.position.set(x, y, z); group.rotation.y = h;
         this.scene.add(group);
-        o = { group, body, mode: m, color, name, phase: 0, x, y, z, h };
-        this.others.set(peer.peer, o);
+        o = { group, body, mode: m, color, name, phase: 0 };
+        this.others.set(id, o);
       }
-      o.x = x; o.y = y; o.z = z; o.h = h; o.s = num(g.s, 0, 400) ?? 0;
+      Object.assign(o, { x, y, z, h, s: r.st.s });
     }
-    for (const k of [...this.others.keys()]) if (!seen.has(k)) this.drop(k);
     // glide towards the latest position, so ten updates a second look smooth
     const a = 1 - Math.exp(-dt * 10);
     for (const o of this.others.values()) {

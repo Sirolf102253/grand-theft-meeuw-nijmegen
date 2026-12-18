@@ -1,10 +1,11 @@
 """Ground surfaces from the BGT (PDOK OGC API): the exact outlines of carriageways, cycle paths,
 pavements, verges, green and yards, so they line up with the BAG buildings.
 
-In the Nijmegen centre (game rect CENTRE) every surface is taken; outside it the pedestrian
-areas from data/squares.txt are kept. Writes web/data/surfaces.txt: gzipped, base64 JSON
-[[class, ring, hole...], ...], rings flattened in decimetres of game coordinates
-(x = RD x - 176000, z = 439000 - RD y).
+Inside the AREAS (game rects) every surface is taken; outside them the pedestrian areas
+from data/squares.txt are kept. Writes, per 1 km tile, web/data/surf/s_I_J.txt: gzipped,
+base64 JSON [[class, ring, hole...], ...], rings flattened in decimetres of game coordinates
+(x = RD x - 176000, z = 439000 - RD y), and web/data/surf/index.json with the areas and
+the tiles that have a file.
 
 Classes: 0 slabs, 1 pavers, 2 asphalt road, 3 brick road, 4 red asphalt cycle path,
 5 red brick cycle path, 6 green, 7 yard, 8 sand or gravel.
@@ -16,7 +17,13 @@ from concurrent.futures import ThreadPoolExecutor
 from pyproj import Transformer
 
 DATA = sys.argv[1] if len(sys.argv) > 1 else 'web/data'
-CENTRE = (10950, 9820, 12750, 10950)          # x0, z0, x1, z1 in game metres
+AREAS = [                                        # x0, z0, x1, z1 in game metres
+    (9900, 9700, 13500, 12300),                  # Nijmegen: Waalkade to the Goffert, Wolfskuil to Hunnerberg
+    (11100, 7500, 12500, 8600),                  # Lent
+    (9900, 1700, 11100, 2800),                   # Elst
+    (1800, 13900, 3000, 15000),                  # Wijchen
+    (4600, 8500, 5600, 9500),                    # Beuningen
+]
 to_rd = Transformer.from_crs(4326, 28992, always_xy=True)
 to_ll = Transformer.from_crs(28992, 4326, always_xy=True)
 API = 'https://api.pdok.nl/lv/bgt/ogc/v1/collections/{}/items?f=json&limit=200'
@@ -75,20 +82,21 @@ def dp(pts, tol):
         if dd > best: best, bi = dd, i
     return dp(pts[:bi + 1], tol)[:-1] + dp(pts[bi:], tol) if best > tol else [pts[0], pts[-1]]
 
-corners = [to_ll.transform(x + 176000, 439000 - z) for x in (CENTRE[0], CENTRE[2]) for z in (CENTRE[1], CENTRE[3])]
-W, S = min(c[0] for c in corners), min(c[1] for c in corners)
-E, N = max(c[0] for c in corners), max(c[1] for c in corners)
 jobs = []
-for coll in COLLECTIONS:
-    lon = W
-    while lon < E - 1e-9:
-        lat = S
-        while lat < N - 1e-9:
-            jobs.append((coll, (lon, lat, min(E, lon + STEP), min(N, lat + STEP)))); lat += STEP
-        lon += STEP
+for A in AREAS:
+    corners = [to_ll.transform(x + 176000, 439000 - z) for x in (A[0], A[2]) for z in (A[1], A[3])]
+    W, S = min(c[0] for c in corners), min(c[1] for c in corners)
+    E, N = max(c[0] for c in corners), max(c[1] for c in corners)
+    for coll in COLLECTIONS:
+        lon = W
+        while lon < E - 1e-9:
+            lat = S
+            while lat < N - 1e-9:
+                jobs.append((coll, (lon, lat, min(E, lon + STEP), min(N, lat + STEP)))); lat += STEP
+            lon += STEP
 
 seen, out, done = set(), [], 0
-with ThreadPoolExecutor(6) as ex:
+with ThreadPoolExecutor(8) as ex:
     for coll, feats in ex.map(fetch_box, jobs):
         done += 1
         for f in feats:
@@ -113,15 +121,30 @@ with ThreadPoolExecutor(6) as ex:
                 if rings: out.append([k] + rings)
         print(f'{done}/{len(jobs)} {len(out)}', file=sys.stderr, flush=True)
 
-# keep the pedestrian areas outside the centre
+def centroid(r):
+    return sum(r[0::2]) / (len(r) / 2) / 10, sum(r[1::2]) / (len(r) / 2) / 10
+
+# keep the pedestrian areas outside the areas
 def inside(r):
-    cx = sum(r[0::2]) / (len(r) / 2) / 10; cz = sum(r[1::2]) / (len(r) / 2) / 10
-    return CENTRE[0] < cx < CENTRE[2] and CENTRE[1] < cz < CENTRE[3]
+    cx, cz = centroid(r)
+    return any(A[0] < cx < A[2] and A[1] < cz < A[3] for A in AREAS)
 try:
     old = json.loads(gzip.decompress(base64.b64decode(open(os.path.join(DATA, 'squares.txt'), 'rb').read())))
     out += [q for q in old if not inside(q[1])]
 except FileNotFoundError:
     pass
-dst = os.path.join(DATA, 'surfaces.txt')
-open(dst, 'wb').write(base64.b64encode(gzip.compress(json.dumps(out, separators=(',', ':')).encode(), 9)))
-print(len(out), 'surfaces,', os.path.getsize(dst), 'bytes')
+# one file per 1 km tile, by the centroid of the outer ring
+tiles = {}
+for q in out:
+    cx, cz = centroid(q[1])
+    tiles.setdefault((int(cx // 1000), int(cz // 1000)), []).append(q)
+dst = os.path.join(DATA, 'surf')
+os.makedirs(dst, exist_ok=True)
+for f in os.listdir(dst): os.remove(os.path.join(dst, f))
+total = 0
+for (i, j), qs in tiles.items():
+    path = os.path.join(dst, f's_{i}_{j}.txt')
+    open(path, 'wb').write(base64.b64encode(gzip.compress(json.dumps(qs, separators=(',', ':')).encode(), 9)))
+    total += os.path.getsize(path)
+json.dump({'areas': AREAS, 'tiles': sorted(f'{i}_{j}' for i, j in tiles)}, open(os.path.join(dst, 'index.json'), 'w'), separators=(',', ':'))
+print(len(out), 'surfaces in', len(tiles), 'tiles,', total, 'bytes')

@@ -820,6 +820,8 @@ export class World {
       [pav, 0xb0614d, 1.6], [noiseTexture('#7d9a52', 0.18), 0xffffff, 5], [pav, 0xa9a39a, 1.6], [noiseTexture('#cbb68c', 0.2), 0xffffff, 4],
     ].map(([map, color, uvScale]) => { const m = new THREE.MeshLambertMaterial({ color, map, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -8 }); m.userData.uvScale = uvScale; return m; });
     this.squaresByTile = new Map();
+    this.kerbMat = new THREE.MeshLambertMaterial({ color: 0xb9b5ad, side: THREE.DoubleSide });
+    this.aoMat = new THREE.MeshBasicMaterial({ color: 0x000000, vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -10 });
     this.walkMat = new THREE.MeshLambertMaterial({ color: 0xb9b4aa, map: paverTexture(), side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6 });
     this.roofTileMat = new THREE.MeshLambertMaterial({ vertexColors: true, map: roofTileTexture(), side: THREE.DoubleSide });
     this.flatRoofMat = new THREE.MeshLambertMaterial({ vertexColors: true, map: flatRoofTexture() });
@@ -1006,7 +1008,8 @@ export class World {
       const d = Math.hypot(dx, dz);
       t.dist = d;
       // terraces and pavement clutter only close by
-      if (t.build) for (const m of t.build) if (m.userData.near) m.visible = d < 260;
+      if (t.build) for (const m of t.build) { if (m.userData.near) m.visible = d < 260; else if (m.userData.maxD) m.visible = d < m.userData.maxD; }
+      if (t.roads) for (const m of t.roads) if (m.userData.maxD) m.visible = d < m.userData.maxD;
       const want = {
         terrain: d < R.terrain ? 10 : (d < R.terrain * 2.2 ? 25 : 50),
         tex: d < R.tex, build: d < R.build, trees: d < R.trees, roads: d < R.roads, data: d < Math.max(R.build, R.roads, 600) + 200,
@@ -1116,6 +1119,14 @@ export class World {
       let block;
       try { block = await this.blocks.get(key); } catch (e) { this.blocks.delete(key); throw e; }
       const b64 = block[`${t.i}_${t.j}`];
+      // the BGT surfaces of this tile, if it has any
+      const sk = `${t.i}_${t.j}`;
+      if (this.surfTiles?.has(sk) && !this.squaresByTile.has(t.j * NT + t.i)) {
+        try {
+          const raw = await fetchBytes(`${this.base}surf/s_${sk}.txt`);
+          this.addSurfaces(t.j * NT + t.i, JSON.parse(new TextDecoder().decode(await gunzip(raw))));
+        } catch { /* no surfaces: the drawn strips stay */ this.surfTiles.delete(sk); }
+      }
       t.data = parseTile(await gunzip(new TextEncoder().encode(b64)), t.i, t.j);
       // roads on dikes and ramps lie above the 10 m terrain: drive on their real height
       for (const r of t.data.roads) {
@@ -1244,11 +1255,28 @@ export class World {
       return best;
     };
     const quadUp = (a, b, c, d) => { pushTri(a, b, c); pushTri(a, c, d); };
+    const AO = [], AOC = [];
     t.data.buildings.forEach((b, bi) => {
       if (inLandmark((b.minx + b.maxx) / 2, (b.minz + b.maxz) / 2)) return;
       const seed = hash(b.minx * 0.37 + b.minz * 1.31) * 100;
       const outer = b.rings[0];
       const n0 = outer.length / 2;
+      // contact shadow: a soft dark band on the ground along the foot of the walls
+      if (b.top - b.ground > 2.5 && b.ground < T.heightAt(outer[0], outer[1]) + 1.5 && this.inSurfaceArea((b.minx + b.maxx) / 2, (b.minz + b.maxz) / 2)) {
+        let area2 = 0;
+        for (let k = 0; k < n0; k++) { const k2 = (k + 1) % n0; area2 += outer[k * 2] * outer[k2 * 2 + 1] - outer[k2 * 2] * outer[k * 2 + 1]; }
+        const sgn = area2 > 0 ? 1 : -1, w = Math.min(2.4, 1.1 + (b.top - b.ground) * 0.05);
+        for (let k = 0; k < n0; k++) {
+          const k2 = (k + 1) % n0;
+          const x0 = outer[k * 2], z0 = outer[k * 2 + 1], x1 = outer[k2 * 2], z1 = outer[k2 * 2 + 1];
+          const l = Math.hypot(x1 - x0, z1 - z0); if (l < 1.2) continue;
+          const nx = (z1 - z0) / l * sgn * w, nz = -(x1 - x0) / l * sgn * w;
+          const y0 = T.heightAt(x0, z0) + 0.26, y1 = T.heightAt(x1, z1) + 0.26;
+          const y0o = T.heightAt(x0 + nx, z0 + nz) + 0.26, y1o = T.heightAt(x1 + nx, z1 + nz) + 0.26;
+          AO.push(x0, y0, z0, x0 + nx, y0o, z0 + nz, x1 + nx, y1o, z1 + nz, x0, y0, z0, x1 + nx, y1o, z1 + nz, x1, y1, z1);
+          AOC.push(1, 1, 1, 0.34, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 0.34, 1, 1, 1, 0, 1, 1, 1, 0.34);
+        }
+      }
       let bottom = Infinity;
       for (let k = 0; k < n0; k++) bottom = Math.min(bottom, T.heightAt(outer[k * 2], outer[k * 2 + 1]));
       bottom = Math.min(bottom, b.ground) - 0.8;
@@ -1430,6 +1458,14 @@ export class World {
       g.computeBoundingSphere();
       meshes.push(new THREE.Mesh(g, this.roofTileMat));
     }
+    if (AO.length) {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(AO, 3));
+      g.setAttribute('color', new THREE.Float32BufferAttribute(AOC, 4));
+      g.computeBoundingSphere();
+      const m = new THREE.Mesh(g, this.aoMat); m.renderOrder = 1; m.userData.maxD = 700;
+      meshes.push(m);
+    }
     meshes.push(...extraMeshes);
     meshes.forEach(m => t.group.add(m));
     t.build = meshes;
@@ -1550,11 +1586,10 @@ export class World {
       for (let k = 0; k < n; k++) { tg[k] = T.heightAt(p[k * 3], p[k * 3 + 2]); ys[k] = r.bridge ? p[k * 3 + 1] : Math.max(tg[k], p[k * 3 + 1] - (r.kind === 7 ? 0.6 : 0)); }
       col.set(ROAD_COLORS[r.kind]);
       // in the centre the BGT surfaces are the streets: draw no strips, pavements or verges for roads on the ground
-      const SC = this.surfaceCentre;
-      const inC = (k) => SC && p[k * 3] > SC[0] + 15 && p[k * 3] < SC[2] - 15 && p[k * 3 + 2] > SC[1] + 15 && p[k * 3 + 2] < SC[3] - 15;
+      const inC = (k) => this.inSurfaceArea(p[k * 3], p[k * 3 + 2], 15);
       let onGround = !r.bridge;
       for (let k = 0; k < n && onGround; k++) if (ys[k] > tg[k] + 0.35) onGround = false;
-      const bgt = SC && r.kind <= 5 && onGround && inC(0) && inC(n - 1) && inC(n >> 1);
+      const bgt = r.kind <= 5 && onGround && this.squaresByTile.has(t.j * NT + t.i) && inC(0) && inC(n - 1) && inC(n >> 1);
       const hw = (r.kind === 5 ? Math.min(r.width, 2.4) : r.width) / 2;
       const L = [], Rr = [];
       for (let k = 0; k < n; k++) {
@@ -1651,9 +1686,9 @@ export class World {
         const lines = [];
         if (r.kind === 7) for (const o of [-0.75, 0.75, ...(r.width > 7 ? [-3.25, -1.75, 1.75, 3.25] : [])]) lines.push([o, true]);
         else {
-          if (r.kind <= 2 && r.width >= 5.5) lines.push([0, false]);
-          if (r.kind <= 1 && r.width >= 6) lines.push([-(hw - 0.4), true], [hw - 0.4, true]);
-          if (r.kind === 0 && r.width >= 10) lines.push([-hw / 3, false], [hw / 3, false]);
+          if (r.kind <= (bgt ? 1 : 2) && r.width >= 5.5) lines.push([0, false]);
+          if (!bgt && r.kind <= 1 && r.width >= 6) lines.push([-(hw - 0.4), true], [hw - 0.4, true]);
+          if (!bgt && r.kind === 0 && r.width >= 10) lines.push([-hw / 3, false], [hw / 3, false]);
           if (r.kind === 4 && r.width >= 2.4 && !bgt) lines.push([0, false]);
         }
         for (const [off, solid] of lines) {
@@ -1918,27 +1953,42 @@ export class World {
   }
 
   // pedestrian areas from the BGT: [open paving?, outer ring, holes...], rings as flat decimetre lists
-  setSquares(list, centre = null) {
-    this.surfaceCentre = centre;      // inside this rect the BGT surfaces replace the drawn road strips
-    for (const q0 of list) {
-      const q = [q0[0], ...q0.slice(1).map(r => { const a = []; for (let k = 0; k + 1 < r.length; k += 2) a.push([r[k] / 10, r[k + 1] / 10]); return a; })];
-      const o = q[1];
-      let cx = 0, cz = 0; for (const [x, z] of o) { cx += x; cz += z; } cx /= o.length; cz /= o.length;
-      const key = Math.floor(cz / TILE) * NT + Math.floor(cx / TILE);
-      let a = this.squaresByTile.get(key); if (!a) this.squaresByTile.set(key, a = []);
-      a.push(q);
-    }
+  // where the BGT surfaces replace the drawn road strips, and which tiles have a surface file
+  setSurfaceIndex(index) {
+    this.surfaceAreas = index?.areas || [];
+    this.surfTiles = new Set(index?.tiles || []);
+  }
+  inSurfaceArea(x, z, margin = 0) {
+    for (const A of this.surfaceAreas || []) if (x > A[0] + margin && x < A[2] - margin && z > A[1] + margin && z < A[3] - margin) return true;
+    return false;
+  }
+  // ground surfaces from the BGT: [class, outer ring, holes...], rings as flat decimetre lists
+  addSurfaces(key, list) {
+    const a = [];
+    for (const q0 of list) a.push([q0[0], ...q0.slice(1).map(r => { const pts = []; for (let k = 0; k + 1 < r.length; k += 2) pts.push([r[k] / 10, r[k + 1] / 10]); return pts; })]);
+    this.squaresByTile.set(key, a);
   }
   // lay them on the terrain: triangulate, split big triangles so the paving follows the ground
   buildSquares(t, meshes) {
     const list = this.squaresByTile.get(t.j * NT + t.i);
     if (!list) return;
-    const T = this.terrain, out = this.squareMats.map(() => []);
-    const yAt = (x, z) => T.heightAt(x, z) + 0.12;
+    const T = this.terrain, out = this.squareMats.map(() => []), K = [];
+    // pavements and squares lie a kerb higher than the street; green and yards a little
+    const LIFT = [0.22, 0.22, 0.1, 0.1, 0.1, 0.1, 0.13, 0.13, 0.1];
+    let lift = 0.1, flat = false;
+    const yAt = (x, z) => T.heightAt(x, z) + lift;
     const tri = (P, a, b, c, depth) => {
       const l0 = (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2, l1 = (b[0] - c[0]) ** 2 + (b[1] - c[1]) ** 2, l2 = (c[0] - a[0]) ** 2 + (c[1] - a[1]) ** 2;
       const m = Math.max(l0, l1, l2);
-      if (m > 64 && depth < 7) {
+      // split long triangles only where the ground bends under them (yards are flat enough as they are)
+      let bend = false;
+      if (m > 64 && depth < 7 && !flat) {
+        const ha = T.heightAt(a[0], a[1]), hb = T.heightAt(b[0], b[1]), hc = T.heightAt(c[0], c[1]);
+        const dev = (x, z, h) => Math.abs(T.heightAt(x, z) - h) > 0.04;
+        bend = dev((a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3, (ha + hb + hc) / 3) || dev((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (ha + hb) / 2) ||
+          dev((b[0] + c[0]) / 2, (b[1] + c[1]) / 2, (hb + hc) / 2) || dev((c[0] + a[0]) / 2, (c[1] + a[1]) / 2, (hc + ha) / 2) || m > 1600;
+      }
+      if (bend) {
         if (m === l0) { const d = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; tri(P, a, d, c, depth + 1); tri(P, d, b, c, depth + 1); }
         else if (m === l1) { const d = [(b[0] + c[0]) / 2, (b[1] + c[1]) / 2]; tri(P, a, b, d, depth + 1); tri(P, a, d, c, depth + 1); }
         else { const d = [(c[0] + a[0]) / 2, (c[1] + a[1]) / 2]; tri(P, a, b, d, depth + 1); tri(P, d, b, c, depth + 1); }
@@ -1956,8 +2006,30 @@ export class World {
       let faces;
       try { faces = THREE.ShapeUtils.triangulateShape(contour, hs); } catch { continue; }
       const all = [...contour, ...hs.flat()];
-      const P = out[open] || out[1];
+      const cls = out[open] ? open : 1, P = out[cls];
+      lift = LIFT[cls]; flat = cls === 7;
       for (const [i, j, k] of faces) tri(P, [all[i].x, all[i].y], [all[j].x, all[j].y], [all[k].x, all[k].y], 0);
+      // a kerb along the edge of a pavement, down to below the street
+      if (cls <= 1) for (const ring of [contour, ...hs]) {
+        for (let k = 0; k < ring.length; k++) {
+          const a = ring[k], b = ring[(k + 1) % ring.length];
+          const steps = Math.max(1, Math.ceil(a.distanceTo(b) / 16));
+          for (let q = 0; q < steps; q++) {
+            const x0 = a.x + (b.x - a.x) * q / steps, z0 = a.y + (b.y - a.y) * q / steps;
+            const x1 = a.x + (b.x - a.x) * (q + 1) / steps, z1 = a.y + (b.y - a.y) * (q + 1) / steps;
+            const g0 = T.heightAt(x0, z0), g1 = T.heightAt(x1, z1);
+            K.push(x0, g0 + lift, z0, x0, g0 + 0.04, z0, x1, g1 + 0.04, z1, x0, g0 + lift, z0, x1, g1 + 0.04, z1, x1, g1 + lift, z1);
+          }
+        }
+      }
+    }
+    if (K.length) {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(K, 3));
+      g.computeVertexNormals();
+      g.computeBoundingSphere();
+      const km = new THREE.Mesh(g, this.kerbMat); km.userData.maxD = 450;
+      meshes.push(km);
     }
     out.forEach((P, kind) => {
       if (!P.length) return;

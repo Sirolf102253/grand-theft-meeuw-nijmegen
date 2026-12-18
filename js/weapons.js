@@ -26,7 +26,7 @@ const SPOTS = [['gladiool', 12016, 10836], ['kip', 9870, 12417], ['kanon', 11801
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const lam = (c) => new THREE.MeshLambertMaterial({ color: c });
 
-function weaponMesh(id) {
+export function weaponMesh(id) {
   const g = new THREE.Group();
   const add = (geo, mat, x, y, z, rx = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.x = rx; g.add(m); return m; };
   if (id === 'gladiool') {
@@ -123,6 +123,20 @@ export class Weapons {
     if (p.type === 'roman' && !this.owned.has('gladius') && !this.pickups.some(q => q.id === 'gladius')) this.pickups.push({ id: 'gladius', x: p.pos.x + 1, z: p.pos.z });
     if (msg && Math.random() < 0.7) this.api.toast(msg);
   }
+  // is someone in your sights? (for the reticle)
+  aimTarget(player) {
+    const w = this.info, g = this.game;
+    const fx = Math.sin(player.heading), fz = Math.cos(player.heading);
+    const range = w.gun ? 45 : w.ranged ? 22 : w.area ? w.area : w.reach + 0.4;
+    for (const p of g.peds) {
+      if (p.state === 'down') continue;
+      const dx = p.pos.x - player.pos.x, dz = p.pos.z - player.pos.z, d = Math.hypot(dx, dz);
+      if (d > range || d < 0.3 || Math.abs(p.pos.y - player.pos.y) > 3) continue;
+      const cos = (dx * fx + dz * fz) / d;
+      if (w.area ? true : cos > (w.gun ? 0.985 - 0.5 / d : w.ranged ? 0.96 : 0.35)) return p;
+    }
+    return null;
+  }
   attack(player) {
     if (this.cool > 0) return;
     const w = this.info, g = this.game;
@@ -190,7 +204,7 @@ export class Weapons {
         this.cur === 'gladius' ? pick(['Voor Noviomagus!', 'Veni, vidi, ploink', 'Romeinse les']) :
         this.cur === 'knuppel' ? pick(['Homerun!', 'BONK', 'Die komt hard aan']) :
         this.cur === 'menukaart' ? pick(['KLETS! Dat was de dagkaart', 'Vandaag op de kaart: een dreun', 'Gelamineerd en keihard', 'Wilt u ook het dessert?']) :
-        pick(['Au!', 'Hé! Waar was dat voor nodig?', 'Ik bel de politie!', 'Mijn bril!']);
+        pick(['Au!', 'Hé! Waar was dat voor nodig?', 'Ik bel de politie!', 'Mijn bril!', 'Hé gek! Wa doede nou?', 'Au! Bende nie goed wijs, jong?', 'Ik bel de pliesie, heur!', 'Mien bril, jong!']);
       this.knock(p, dx / d, dz / d, w.power, msg);
       if (w.blood) this.blood(p.pos, w.blood);
     }

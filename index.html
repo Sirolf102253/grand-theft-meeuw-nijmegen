@@ -124,6 +124,16 @@ body.touch .kb{display:none}
 #picks{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;max-width:760px}
 @media (max-width:700px){#picks{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}#picks button{flex:none}#picks::before{display:none}}
 #picks:empty{display:none}
+#reticle{position:fixed;left:0;top:0;width:0;height:0;pointer-events:none;z-index:4;display:none;filter:drop-shadow(0 0 1.5px rgba(0,0,0,.9))}
+#reticle.show{display:block}
+#reticle i,#reticle::before,#reticle::after{content:'';position:absolute;display:block;background:#fff}
+#reticle::before{left:-13px;top:-1px;width:26px;height:2px;background:linear-gradient(90deg,#fff 0 9px,transparent 9px 17px,#fff 17px)}
+#reticle::after{left:-1px;top:-13px;width:2px;height:26px;background:linear-gradient(180deg,#fff 0 9px,transparent 9px 17px,#fff 17px)}
+#reticle i{left:-2px;top:-2px;width:4px;height:4px;border-radius:50%}
+#reticle.dot::before,#reticle.dot::after{display:none}
+#reticle.hit i,#reticle.hit::before,#reticle.hit::after{background:#ff3b30}
+#reticle.hit::before{background:linear-gradient(90deg,#ff3b30 0 9px,transparent 9px 17px,#ff3b30 17px)}
+#reticle.hit::after{background:linear-gradient(180deg,#ff3b30 0 9px,transparent 9px 17px,#ff3b30 17px)}
 .grid.mp input{width:9em;margin-left:6px;font:inherit;padding:4px 8px;border-radius:8px;border:1px solid var(--line);background:rgba(255,255,255,.08);color:inherit}
 #mpColors{display:flex;gap:8px;margin:10px 0}#mpColors button{width:30px;height:30px;min-height:0;border-radius:50%;padding:0;border:3px solid transparent}#mpColors button.on{border-color:#fff}
 #mpList{display:flex;flex-direction:column;gap:6px}#mpList .p{display:flex;align-items:center;gap:8px}#mpList .p i{width:12px;height:12px;border-radius:50%;flex:none}#mpList .p span{flex:1}#mpList .p button{min-height:32px;padding:0 10px}
@@ -188,6 +198,7 @@ body.touch .kb{display:none}
 <div id="gauge"><span id="speed">0</span> <small>km/u</small><div id="alt"></div></div>
 <div id="toast"></div>
 <div id="busted"><div><b>AANGEHOUDEN</b><p id="bustedInfo"></p></div></div>
+<div id="reticle" aria-hidden="true"><i></i></div>
 <div id="wallet"><div id="money">€ 0</div><div id="fries"></div><div id="crosses"></div><div id="weapon"></div><div id="stars"></div></div>
 <div id="mission"><span id="mArrow"></span><div><b id="mText"></b><small id="mInfo"></small></div></div>
 <div id="hint"></div>
@@ -219,10 +230,11 @@ body.touch .kb{display:none}
   </div>
   <p class="note">Terugzetten zet je rechtop op de dichtstbijzijnde weg (of het water, of in de lucht). Alles resetten wist ook je instellingen.</p>
   <h3>Samen spelen</h3>
-  <p class="note" id="mpStatus">Samen spelen werkt als je het spel als artifact in Claude opent.</p>
+  <p class="note" id="mpStatus">Verbinden…</p>
+  <div class="grid"><button id="mpToggle">Online spelen: aan</button></div>
   <div class="grid mp">
     <label class="sel">Naam <input id="mpName" maxlength="18" autocomplete="off"></label>
-    <label class="sel">Kamercode <input id="mpCode" maxlength="24" placeholder="leeg = iedereen" autocomplete="off"></label>
+    <label class="sel">Kamercode <input id="mpCode" maxlength="24" placeholder="leeg = openbare lobby" autocomplete="off"></label>
   </div>
   <div id="mpColors"></div>
   <div id="mpList"></div>
@@ -237,7 +249,7 @@ body.touch .kb{display:none}
     <button id="jKlassiek"><b>Nijmeegse klassiekers</b><span>Op de fiets langs Blonde Pater, Samson, Camelot en Café Jos.</span><small id="bestKlassiek"></small></button>
     <button id="jRace"><b>Bruggenrace</b><span>Met de auto over de Waalbrug en De Oversteek en terug naar het Valkhof.</span><small id="bestRace"></small></button>
     <button id="jBike"><b>Snelbinder-sprint</b><span>Op de fiets van Lent over de Snelbinder naar het station.</span><small id="bestBike"></small></button>
-    <button id="jFries"><b>Patatroof</b><span>Als meeuw 5 zakken patat jatten binnen 2 minuten.</span><small id="bestFries"></small></button>
+    <button id="jFries"><b>Frietroof</b><span>Als meeuw 5 zakken friet jatten binnen 2 minuten.</span><small id="bestFries"></small></button>
   </div>
   <button id="jStop" class="stop">Huidige klus stoppen</button>
 </div></div>
@@ -251,6 +263,8 @@ body.touch .kb{display:none}
     <tr><td>Vogel</td><td><span class="kb"><kbd>Spatie</kbd> flappen, </span>stuur als het vliegtuig. Je kunt landen op daken.</td></tr>
     <tr><td>Traumaheli</td><td><span class="kb"><kbd>Spatie</kbd>/<kbd>E</kbd> stijgen, <kbd>Ctrl</kbd>/<kbd>Q</kbd> dalen, <kbd>W</kbd><kbd>S</kbd> vooruit en achteruit, <kbd>A</kbd><kbd>D</kbd> draaien, <kbd>Shift</kbd> snel. </span>Staat op het dak van het Radboudumc: loop naar het ziekenhuis en neem de lift.</td></tr>
     <tr><td>Fiets</td><td><span class="kb"><kbd>W</kbd> trappen, <kbd>Shift</kbd> e-bike, <kbd>Spatie</kbd> remmen, <kbd>T</kbd> bel. </span>Lopend pak je met <kbd>F</kbd> (of In/Uit) een fiets uit een rek, of jat je er een van een fietser.</td></tr>
+    <tr><td>Eerste persoon</td><td>Druk <span class="kb"><kbd>C</kbd> </span>(of Camera in het menu) tot "Eerste persoon". <span class="kb">Klik in het beeld voor muisbesturing, Esc laat los. W/S lopen, A/D zijwaarts. </span>Op een telefoon sleep je om rond te kijken. Met een wapen zie je een vizier; het wordt rood als je iemand raakt. Met een pistool of werpwapen kijk je in de achtervolgcamera over je schouder mee.</td></tr>
+    <tr><td>Samen spelen</td><td>In het menu onder "Samen spelen": zet online spelen aan, kies een naam, een kleur en eventueel een kamercode. Met dezelfde kamercode zien vrienden elkaar, waar ze ook spelen (GitHub Pages, artifact of lokaal). Zonder code zit je in de openbare lobby.</td></tr>
     <tr><td>Klusjes</td><td>Mensen met een geel <b>!</b> boven hun hoofd (❗ op de minimap) hebben een klusje voor je: loop naar ze toe, haal het spul op bij de winkel en breng het terug. Er zijn er 23 in Nijmegen en omstreken, van Tante Mien met haar kapotte huulbessem tot de bruid bij de Stevenskerk.</td></tr>
     <tr><td>Slaan en wapens</td><td><span class="kb"><kbd>G</kbd> slaan of het wapen gebruiken, <kbd>X</kbd> wisselen. </span>Zeldzame wapens liggen in een rode lichtstraal (⭐ op de minimap): een gladiool op de Wedren, een rubberen kip in het Goffertpark, een frikandelkanon bij de Grote Markt, een keiharde menukaart bij The Black Fox aan het Kelfkensbos, een gladius op een Romeinse plek (het Valkhof, het Kops Plateau, het amfitheater op de Hunerberg, de wachtpost in Heumensoord of De Holdeurn bij Berg en Dal; elke keer een andere), een discodel (frikandel met discodip) bij Cafetaria Keizer Karelplein, een honkbalknuppel bij de sportvelden van De Goffert en een pistool in het Kronenburgerpark. De tamboerijn krijg je van de tamboerijnvrouw. Wie je mept, valt om en belt de politie.</td></tr>
     <tr><td>Politie kwijt</td><td>Rijd met de auto langzaam een garage binnen (🔧 op de minimap zolang je gezocht wordt): overspuiten kost € 100 en de sterren zijn weg.</td></tr>
@@ -263,9 +277,9 @@ body.touch .kb{display:none}
 <div id="loader">
   <div id="rays"></div>
   <div id="sun"></div>
-  <div id="wanted" aria-hidden="true">★★★★★<small>GEZOCHT: ÉÉN MEEUW, ZAK PATAT</small></div>
+  <div id="wanted" aria-hidden="true">★★★★★<small>GEZOCHT: ÉÉN MEEUW, ZAK FRIET</small></div>
   <div id="stamp" aria-hidden="true"><span>Oudste stad<b>van NL</b>sinds de Romeinen</span></div>
-  <div id="rating" aria-hidden="true"><div class="m">M<small>MEEUW</small></div><div>Bevat: patatroof, discodip, gladiolen als wapen, Nimweegs dialect, Romeinen, regen en fietsers op de Snelbinder.</div></div>
+  <div id="rating" aria-hidden="true"><div class="m">M<small>MEEUW</small></div><div>Bevat: frietroof, discodip, gladiolen als wapen, Nimweegs dialect, Romeinen, regen en fietsers op de Snelbinder.</div></div>
   <svg id="skyline" viewBox="0 0 1200 400" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
     <path fill="#2a1638" d="M0 300 L0 400 L1200 400 L1200 305 Q1080 290 960 300 Q900 260 840 300 L0 300Z"/>
     <!-- Waalbrug: one big arch over the river -->
@@ -333,7 +347,7 @@ body.touch .kb{display:none}
 <script>
   (function () {
     var tags = ['Wa make we nou?', 'De Waal is breed. De meeuw is hongeriger.', 'Vier dagen lopen? Of één middag stelen.', 'Noviomagus. Nu met discodip.',
-      'Mariken ging met de duivel mee. Jij gaat met de patat mee.', 'Waalbrug, Snelbinder, Oversteek. Geen brug is veilig.', 'Rood. Groen. Zwart. KRIJS.',
+      'Mariken ging met de duivel mee. Jij gaat met de friet mee.', 'Waalbrug, Snelbinder, Oversteek. Geen brug is veilig.', 'Rood. Groen. Zwart. KRIJS.',
       'Na regen komt meer regen.', 'Jos, Camelot, Blonde Pater, Samson. Proost.', 'Tante Mien zoekt een huulbessem. Jij bent haar laatste hoop.',
       'Gezocht wegens gladiolendiefstal op de Wedren.', 'De Romeinen waren hier eerst. De meeuwen ook.', 'Van Dukenburg tot de Ooijpolder: niemand is veilig.'];
     var quips = ['Meeuwen voeren op de Waalkade…', 'Gladiolen water geven op de Via Gladiola…', 'Waalbrug ophalen… o nee, die kan niet open', 'Discodip mengen bij de Keizer Karel…',

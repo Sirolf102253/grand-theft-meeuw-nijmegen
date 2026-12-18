@@ -209,10 +209,13 @@ export class Walker {
     const W = this.world;
     const target = inp.y > 0.05 ? inp.y * (inp.boost ? 7 : 2.4) : (inp.y < -0.05 ? inp.y * 1.6 : 0);
     this.speed += (target - this.speed) * Math.min(1, dt * 8);
-    this.heading -= inp.x * 2.8 * dt;
+    // first person: the mouse turns you, left and right step sideways
+    const side = this.fp ? inp.x * (inp.boost ? 4.5 : 2.2) : 0;
+    this.strafe = (this.strafe || 0) + (side - (this.strafe || 0)) * Math.min(1, dt * 10);
+    if (!this.fp) this.heading -= inp.x * 2.8 * dt;
     const ox = this.pos.x, oz = this.pos.z;
-    this.pos.x += Math.sin(this.heading) * this.speed * dt;
-    this.pos.z += Math.cos(this.heading) * this.speed * dt;
+    this.pos.x += (Math.sin(this.heading) * this.speed - Math.cos(this.heading) * this.strafe) * dt;
+    this.pos.z += (Math.cos(this.heading) * this.speed + Math.sin(this.heading) * this.strafe) * dt;
     // railings: on a gallery or bridge you stay on it, unless you jump
     if (this.vy <= 0) W.holdDeck(ox, oz, this.pos);
     for (const b of W.buildingsNear(this.pos.x, this.pos.z, tmp)) {
@@ -228,8 +231,8 @@ export class Walker {
     if (this.pos.y < g) { this.pos.y = g; this.vy = 0; }
     const wl = W.terrain.waterAt(this.pos.x, this.pos.z);
     if (wl > 0 && this.pos.y < wl - 1.2) { this.pos.y = wl - 1.2; this.speed *= 0.5; this.message = this.message || null; }
-    this.phase += dt * (2 + Math.abs(this.speed) * 2.2);
-    animatePerson(this.mesh, this.phase, clamp(Math.abs(this.speed) / 4, 0, 0.9));
+    this.phase += dt * (2 + (Math.abs(this.speed) + Math.abs(this.strafe)) * 2.2);
+    animatePerson(this.mesh, this.phase, clamp((Math.abs(this.speed) + Math.abs(this.strafe)) / 4, 0, 0.9));
     this.mesh.position.copy(this.pos);
     this.mesh.rotation.set(0, this.heading, 0);
   }
@@ -642,7 +645,7 @@ export class Game {
       const d = Math.hypot(p.pos.x - player.pos.x, p.pos.z - player.pos.z);
       if (d < 25) { p.hopT = 0.5; n++; if (Math.random() < 0.3) { p.state = 'flee'; p.t = 2; } }
     }
-    if (n && Math.random() < 0.5) this.api.toast(pick(['Schrik!', 'Toeter niet zo!', 'Mijn hart!', 'Pardon?!']));
+    if (n && Math.random() < 0.5) this.api.toast(pick(['Schrik!', 'Toeter niet zo!', 'Mijn hart!', 'Pardon?!', 'Nie zo toetere, jong!']));
   }
   updatePeds(dt, player, playerMode) {
     const px = player.pos.x, pz = player.pos.z;
@@ -661,7 +664,7 @@ export class Game {
         const g = this.world.surfaceAt(p.pos.x, p.pos.z, p.pos.y + 1);
         if (p.pos.y < g) { p.pos.y = g; p.vel.multiplyScalar(0.5); p.vel.y = Math.abs(p.vel.y) * 0.3; }
         p.mesh.rotation.x += p.spin * dt; p.spin *= 0.97;
-        if (p.t < 0) { p.state = 'flee'; p.t = 6; p.mesh.rotation.x = 0; this.api.toast(pick(['Hé, kijk uit!', 'Wegpiraat!', 'Ik bel de politie!'])); }
+        if (p.t < 0) { p.state = 'flee'; p.t = 6; p.mesh.rotation.x = 0; this.api.toast(pick(['Hé, kijk uit!', 'Wegpiraat!', 'Ik bel de politie!', 'Kek uit, gek!', 'Wa doede nou, jong?'])); }
       } else if (p.state === 'flee') {
         p.t -= dt;
         const sg = p.chase ? -1 : 1;
@@ -950,7 +953,7 @@ export class Game {
       this.api.startBird(11813, 10135);
       this.friesBoost = true;
       this.mission = { type: 'fries', t: 120, start: this.fries, goal: 5, x: 11813, z: 10135 };
-      this.api.toast('Patatroof: jat 5 zakken patat binnen 2 minuten!');
+      this.api.toast('Frietroof: jat 5 zakken friet binnen 2 minuten!');
       this.sound.gull();
       return;
     }
@@ -1073,7 +1076,7 @@ export class Game {
     const left = m.limit - m.t;
     m.text = `${m.title || 'Kroegentocht'} ${m.k + 1}/${m.cps.length}: ${m.cps[m.k][2]}`;
     m.info = `nog ${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`;
-    if (left <= 0) { this.failMission(pick(['Sluitingstijd! De barman zet de stoelen op tafel', 'Te laat, de kroeg is dicht. Patat dan maar?'])); return; }
+    if (left <= 0) { this.failMission(pick(['Sluitingstijd! De barman zet de stoelen op tafel', 'Te laat, de kroeg is dicht. Friet dan maar?'])); return; }
     if (d < 9 && Math.abs(player.speed) < 6) {
       m.k++;
       this.tipsy = Math.min(5, (this.tipsy || 0) + 1);
@@ -1098,14 +1101,14 @@ export class Game {
     let best = null, bd = Infinity;
     for (const p of this.peds) if (p.fries && p.state !== 'down') { const dd = Math.hypot(p.pos.x - player.pos.x, p.pos.z - player.pos.z); if (dd < bd) { bd = dd; best = p; } }
     if (best) { m.x = best.pos.x; m.z = best.pos.z; }
-    m.text = `Patatroof: ${got} van ${m.goal}`;
+    m.text = `Frietroof: ${got} van ${m.goal}`;
     m.info = `nog ${Math.max(0, Math.ceil(m.t))} s`;
     if (got >= m.goal) {
       const time = 120 - m.t, rec = this.best('fries', time);
       const prize = 150 + (rec ? 100 : 0);
       this.money += prize; this.saveMoney();
       this.friesBoost = false; this.mission = null;
-      this.api.toast(`Patatkoning! ${m.goal} zakken in ${Math.round(time)} s${rec ? ' — nieuw record!' : ''}  + € ${prize}`);
+      this.api.toast(`Frietkoning! ${m.goal} zakken in ${Math.round(time)} s${rec ? ' — nieuw record!' : ''}  + € ${prize}`);
       this.sound.ding(); this.sound.gull();
     } else if (m.t <= 0) this.failMission(`Tijd op: ${got} van ${m.goal} zakken. De meeuwen lachen je uit.`);
   }
@@ -1209,7 +1212,7 @@ export class Game {
       this.fries++;
       this.money += 5; this.saveMoney();
       this.sound.gull(); this.sound.scream?.();
-      this.api.toast(pick(['MIJN PATAT!!', 'Hé! Rotmeeuw!', 'Die was met mayo!', 'Kom terug met mijn friet!']) + `  (+€ 5, ${this.fries} gejat)`);
+      this.api.toast(pick(['MIJN FRIET!!', 'Hé! Rotmeeuw!', 'Die was met mayo!', 'Kom terug met mijn friet!', 'Mien friet! Rotbeest!']) + `  (+€ 5, ${this.fries} gejat)`);
       // every stolen portion makes the gull a bit rounder and slower
       const fat = 1 + Math.min(0.7, this.fries * 0.05);
       bird.mesh.scale.setScalar(1.5 * fat);

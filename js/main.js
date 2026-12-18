@@ -3,7 +3,7 @@ import { Terrain, World, fetchBytes, gunzip, SIZE, pointInBuilding, FAV_CAFES } 
 import { Car, Plane, Boat, Bird, Heli } from './vehicles.js';
 import { Sound } from './audio.js';
 import { Game, Walker, Bicycle } from './game.js';
-import { Weapons } from './weapons.js';
+import { Weapons, weaponMesh, WEAPONS } from './weapons.js';
 import { Quests } from './quests.js';
 import { Multiplayer } from './multiplayer.js';
 let weapons = null, quests = null, mp = null;
@@ -251,8 +251,21 @@ function readInput() {
 }
 
 // ------------------------------------------------------------------ camera
-const cam = { yaw: 0, pitch: 0.16, zoom: 1, dragT: 0, mode: 0, pos: new THREE.Vector3(), look: new THREE.Vector3(), init: false };
-function cycleCam() { cam.mode = (cam.mode + 1) % 3; toast(['Achtervolgcamera', 'Dichtbij', 'Hoog overzicht'][cam.mode]); }
+const cam = { yaw: 0, pitch: 0.16, fpPitch: 0, zoom: 1, dragT: 0, mode: 0, pos: new THREE.Vector3(), look: new THREE.Vector3(), init: false };
+function cycleCam() {
+  cam.mode = (cam.mode + 1) % 4;
+  cam.fpPitch = 0; cam.yaw = 0;
+  if (cam.mode !== 3 && document.pointerLockElement) document.exitPointerLock();
+  toast(['Achtervolgcamera', 'Dichtbij', 'Hoog overzicht', isTouch ? 'Eerste persoon: sleep om rond te kijken' : 'Eerste persoon: klik voor muisbesturing, Esc om los te laten'][cam.mode]);
+}
+// first person: turning the walker (or looking around from a vehicle) with the mouse or a finger
+function fpLook(dx, dy) {
+  if (mode === 'foot') veh.heading -= dx;
+  else { cam.yaw -= dx; cam.dragT = 2.5; }
+  cam.fpPitch = Math.min(1.25, Math.max(-1.25, cam.fpPitch - dy));
+}
+canvas.addEventListener('click', () => { if (cam.mode === 3 && !isTouch && !paused && document.pointerLockElement !== canvas) canvas.requestPointerLock?.(); });
+addEventListener('mousemove', (e) => { if (document.pointerLockElement === canvas) fpLook(e.movementX * 0.0022, e.movementY * 0.0022); });
 {
   let drag = null, pinch = null;
   const pts = new Map();
@@ -268,6 +281,7 @@ function cycleCam() { cam.mode = (cam.mode + 1) % 3; toast(['Achtervolgcamera', 
       return;
     }
     if (!drag) return;
+    if (cam.mode === 3) { if (document.pointerLockElement !== canvas) fpLook((e.clientX - drag.x) * 0.005, (e.clientY - drag.y) * 0.004); drag = { x: e.clientX, y: e.clientY }; return; }
     cam.yaw -= (e.clientX - drag.x) * 0.006;
     cam.pitch = Math.min(1.3, Math.max(-0.3, cam.pitch + (e.clientY - drag.y) * 0.004));
     drag = { x: e.clientX, y: e.clientY };
@@ -279,8 +293,89 @@ function cycleCam() { cam.mode = (cam.mode + 1) % 3; toast(['Achtervolgcamera', 
 }
 
 const _f = new THREE.Vector3(), _d = new THREE.Vector3();
+// first person: your fist or weapon at the bottom right of the screen
+const viewmodel = { group: null, id: null, t: 0 };
+function updateViewmodel(dt, fp) {
+  const show = fp && mode === 'foot' && weapons;
+  if (!show) { if (viewmodel.group) viewmodel.group.visible = false; return; }
+  if (!viewmodel.group) {
+    viewmodel.group = new THREE.Group();
+    const skin = new THREE.MeshLambertMaterial({ color: 0xe0b08f }), sleeve = new THREE.MeshLambertMaterial({ color: 0xf2b51c });
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.075, 0.42), sleeve); arm.position.set(0, -0.02, 0.2); viewmodel.group.add(arm);
+    const fist = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.08, 0.09), skin); fist.position.set(0, 0, -0.03); viewmodel.group.add(fist);
+    viewmodel.hand = new THREE.Group(); viewmodel.hand.position.set(0, 0.01, -0.05); viewmodel.group.add(viewmodel.hand);
+    camera.add(viewmodel.group);
+    if (!camera.parent) scene.add(camera);
+  }
+  viewmodel.group.visible = true;
+  if (viewmodel.id !== weapons.cur) {
+    viewmodel.id = weapons.cur;
+    viewmodel.hand.clear();
+    if (weapons.cur !== 'vuist') {
+      // the models hang from the hand of the walker; turn them to point forward and fit them in the hand
+      const m = weaponMesh(weapons.cur), wrap = new THREE.Group(); wrap.add(m);
+      if (['pistool', 'kanon', 'discodel'].includes(weapons.cur)) m.rotation.y = Math.PI; else m.rotation.x = Math.PI / 2;
+      wrap.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(wrap), size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
+      const sc = Math.min(1, 0.42 / Math.max(size.x, size.y, size.z));
+      m.position.sub(c);
+      wrap.scale.setScalar(sc);
+      // the grip in the fist: long things reach forward from it
+      wrap.position.set(0, 0.03, -size.z * sc * 0.45);
+      viewmodel.hand.add(wrap);
+    }
+  }
+  viewmodel.t += dt * (Math.abs(veh.speed) > 0.5 ? 9 : 2);
+  const bob = Math.sin(viewmodel.t) * (Math.abs(veh.speed) > 0.5 ? 0.018 : 0.006);
+  const sw = weapons.swing > 0 ? Math.sin((0.3 - weapons.swing) / 0.3 * Math.PI) : 0;
+  viewmodel.group.position.set(0.2 - sw * 0.08, -0.19 + bob + sw * 0.04, -0.42 - sw * 0.2);
+  viewmodel.group.rotation.set(sw * 0.4, 0.08, 0);
+}
+// the reticle: in the middle in first person; ahead of you with a gun or a throwing weapon
+const _r = new THREE.Vector3();
+function updateReticle() {
+  const el = $('reticle');
+  if (!weapons || mode !== 'foot' || paused) { el.className = ''; return; }
+  const w = WEAPONS[weapons.cur] || {}, fp = cam.mode === 3;
+  const aimed = w.gun || w.ranged;
+  if (!fp && !aimed) { el.className = ''; return; }
+  let x = innerWidth / 2, y = innerHeight / 2;
+  if (!fp) {
+    const d = w.gun ? 18 : 12;
+    _r.set(veh.pos.x + Math.sin(veh.heading) * d, veh.pos.y + 1.4, veh.pos.z + Math.cos(veh.heading) * d).project(camera);
+    if (_r.z > 1) { el.className = ''; return; }
+    x = (_r.x + 1) / 2 * innerWidth; y = (1 - _r.y) / 2 * innerHeight;
+  }
+  el.style.transform = `translate(${x}px, ${y}px)`;
+  el.className = 'show' + (weapons.cur === 'vuist' ? ' dot' : '') + (weapons.aimTarget(veh) ? ' hit' : '');
+}
+// eye height and how far forward of the vehicle's origin, per mode
+const EYE = { foot: [1.72, 0.15], bike: [1.9, 0.1], car: [1.2, 0.25, -0.38], boat: [2.1, 0.5], plane: [1.35, 1.2], heli: [1.3, 1.4], bird: [0.35, 0.75], train: [2.6, 4] };
+const _e = new THREE.Vector3();
+function fpCamera(dt) {
+  const [up, fwd, left = 0] = EYE[mode] || [1.7, 0];
+  const p = veh.mesh.position, h = veh.heading;
+  if (cam.dragT > 0) cam.dragT -= dt; else if (mode !== 'foot') cam.yaw *= Math.exp(-dt * 1.5);
+  const flying = mode === 'plane' || mode === 'bird' || mode === 'heli';
+  _e.set(p.x + Math.sin(h) * fwd + Math.cos(h) * left, p.y + up, p.z + Math.cos(h) * fwd - Math.sin(h) * left);
+  camera.position.copy(_e);
+  const yaw = h + (mode === 'foot' ? 0 : cam.yaw), pitch = cam.fpPitch + (flying ? (veh.pitch || 0) : 0);
+  cam.look.set(_e.x + Math.sin(yaw) * Math.cos(pitch), _e.y + Math.sin(pitch), _e.z + Math.cos(yaw) * Math.cos(pitch));
+  camera.lookAt(cam.look);
+  if (flying && veh.bank) camera.rotateZ(-veh.bank * 0.7);
+  cam.pos.copy(_e); cam.init = false;
+}
 function updateCamera(dt) {
   const c = veh.cam;
+  const fp = cam.mode === 3;
+  // in first person you don't see yourself, and the near plane comes close
+  if (cam.fpMesh && cam.fpMesh !== veh.mesh) cam.fpMesh.visible = true;   // the car you just left
+  cam.fpMesh = veh.mesh;
+  veh.mesh.visible = !fp;
+  if (mode === 'foot') veh.fp = fp;
+  const near = fp ? 0.2 : 1;
+  if (camera.near !== near) { camera.near = near; camera.fov = fp ? 72 : 62; camera.updateProjectionMatrix(); }
+  if (fp) fpCamera(dt); else {
   const flying = mode === 'plane' || mode === 'bird';
   const presets = [[1, 1], [0.55, 0.7], [3.2, 3.5]];
   const [dm, hm] = presets[cam.mode];
@@ -307,6 +402,11 @@ function updateCamera(dt) {
   } else _d.multiplyScalar(frac);
   const target = _f.copy(veh.mesh.position).add(_d);
   target.y += c.height * hm * 0.5 * Math.max(frac, 0.5);
+  // aiming a gun or something to throw: the camera moves over your right shoulder
+  const wpn = WEAPONS[weapons?.cur] || {}, aim = mode === 'foot' && cam.mode !== 2 && (wpn.gun || wpn.ranged);
+  cam.shoulder = (cam.shoulder || 0) + ((aim ? 1 : 0) - (cam.shoulder || 0)) * Math.min(1, dt * 5);
+  const sh = cam.shoulder * 0.9, rx = -Math.cos(veh.heading) * sh, rz = Math.sin(veh.heading) * sh;
+  target.x += rx; target.z += rz; target.y -= cam.shoulder * 0.5;
   if (frac < 1) cam.pos.lerp(target, 0.5);
   const g = world.surfaceAt(target.x, target.z, 1e5) + 1.2;
   if (target.y < g) target.y = g;
@@ -315,7 +415,10 @@ function updateCamera(dt) {
   cam.pos.lerp(target, k);
   camera.position.copy(cam.pos);
   cam.look.copy(veh.mesh.position); cam.look.y += c.look;
+  cam.look.x += rx + Math.sin(veh.heading) * sh * 3; cam.look.z += rz + Math.cos(veh.heading) * sh * 3;
   camera.lookAt(cam.look);
+  }
+  updateViewmodel(dt, fp);
   // after a few beers the world starts to sway
   const tip = game?.tipsy || 0;
   if (tip > 0.01) {
@@ -386,7 +489,7 @@ function updateHud(dt) {
   drawMinimap();
   // money, wanted level, job, hints
   $('money').textContent = '€ ' + game.money.toLocaleString('nl-NL');
-  $('fries').textContent = game.fries ? `Gejatte patat: ${game.fries}` : '';
+  $('fries').textContent = game.fries ? `Gejatte friet: ${game.fries}` : '';
   $('crosses').textContent = game.got.size ? `✚ ${game.got.size}/${game.crosses.length} kruisjes` : '';
   $('stars').textContent = game.stars ? '★'.repeat(game.stars) + '☆'.repeat(5 - game.stars) : '';
   const m = game.mission;
@@ -880,7 +983,7 @@ function startBike(x, z, toward, exact) {
 const POLICE_HQ = { x: 11218, z: 10428, n: 'Politiebureau Stieltjesstraat' };
 function busted({ fine, stars, fries, count }) {
   const o = $('busted');
-  $('bustedInfo').innerHTML = `${'★'.repeat(stars)}<br>Boete € ${fine}${mode !== 'foot' ? ' · voertuig in beslag genomen' : ''}${fries ? ` · ${fries} zakken patat in beslag` : ''}<br><small>${count}e keer opgepakt</small>`;
+  $('bustedInfo').innerHTML = `${'★'.repeat(stars)}<br>Boete € ${fine}${mode !== 'foot' ? ' · voertuig in beslag genomen' : ''}${fries ? ` · ${fries} zakken friet in beslag` : ''}<br><small>${count}e keer opgepakt</small>`;
   o.classList.add('show');
   paused = true;
   setTimeout(() => {
@@ -912,7 +1015,7 @@ function toggleGull() {
   if (mode === 'bird') {
     const b = veh, g = world.surfaceAt(b.pos.x, b.pos.z, b.pos.y + 1);
     birdFromJob = false;
-    if (game.mission?.type === 'fries') game.failMission('Patatroof gestopt');
+    if (game.mission?.type === 'fries') game.failMission('Frietroof gestopt');
     setMode('foot', b.pos.x, b.pos.z);
     toast(b.pos.y - g > 20 ? 'Pfoe! Uit de lucht geploft en weer op twee benen' : 'Weer op twee benen');
     return;
@@ -925,7 +1028,7 @@ function toggleGull() {
   setMode('bird', x, z);
   veh.pos.y = Math.max(y + 6, terrain.heightAt(x, z) + 8);
   veh.speed = veh.o.cruise;
-  toast('Kraaa! Je bent een meeuw. Op zoek naar patat…');
+  toast('Kraaa! Je bent een meeuw. Op zoek naar friet…');
   sound.gull?.();
 }
 function toggleSound() {
@@ -1010,10 +1113,13 @@ function buildMenus() {
 const MP_COLORS = ['#e8336b', '#1e8ad8', '#2fb35a', '#f2a71a', '#8a4fd8', '#e0602a', '#17b3a8', '#d8d040'];
 function renderMultiplayer() {
   if (!mp) return;
+  $('mpToggle').textContent = 'Online spelen: ' + (mp.enabled ? 'aan' : 'uit');
+  $('mpToggle').classList.toggle('on', mp.enabled);
   const st = $('mpStatus');
-  if (!mp.online) { st.textContent = 'Samen spelen werkt als je het spel als artifact in Claude opent, met mensen met wie het gedeeld is.'; $('mpList').replaceChildren(); return; }
-  const others = mp.players().filter(p => !p.sameTab);
-  st.textContent = (mp.code ? `Kamer "${mp.code}": ` : 'Iedereen die het spel nu open heeft: ') + (others.length ? `${others.length} andere speler${others.length > 1 ? 's' : ''}` : 'nog niemand anders. Deel het artifact en speel tegelijk!');
+  const n = mp.count();
+  if (!mp.enabled) st.textContent = 'Je speelt alleen. Zet online spelen aan om anderen te zien.';
+  else if (!mp.online) st.textContent = 'Verbinden…';
+  else st.textContent = (mp.code ? `Kamer "${mp.code}"` : 'Openbare lobby') + ` via ${mp.via}: ` + (n ? `${n} andere speler${n > 1 ? 's' : ''}` : 'nog niemand anders. Stuur je vrienden de link en dezelfde kamercode!');
   const list = [];
   for (const o of mp.dots()) {
     const row = document.createElement('div'); row.className = 'p';
@@ -1027,8 +1133,10 @@ function renderMultiplayer() {
 }
 function setupMultiplayer() {
   $('mpName').value = mp.name;
+  $('mpCode').value = mp.code;
   $('mpName').onchange = (e) => { mp.setName(e.target.value); e.target.value = mp.name; };
   $('mpCode').onchange = async (e) => { await mp.setCode(e.target.value); e.target.value = mp.code; renderMultiplayer(); };
+  $('mpToggle').onclick = async () => { await mp.setEnabled(!mp.enabled); renderMultiplayer(); };
   const box = $('mpColors');
   box.replaceChildren(...MP_COLORS.map(c => {
     const b = document.createElement('button'); b.style.background = c; b.setAttribute('aria-label', 'Kleur ' + c);
@@ -1039,7 +1147,7 @@ function setupMultiplayer() {
   let joined = 0;
   mp.onChange = () => {
     renderMultiplayer();
-    const n = mp.players().filter(p => !p.sameTab).length;
+    const n = mp.count();
     if (n > joined) toast(n === 1 ? 'Er speelt iemand mee!' : `${n} spelers spelen mee`);
     joined = n;
   };
@@ -1067,13 +1175,8 @@ async function boot(saved) {
     world = new World(scene, terrain, meta, BASE);
     await world.init(img, renderer);
     world.setShops(shops);
-    {
-      // ground surfaces from the BGT; in the centre they replace the drawn road strips
-      const load = (f) => fetchBytes(BASE + f).then(b => gunzip(b)).then(buf => JSON.parse(new TextDecoder().decode(buf)));
-      const surf = await load('surfaces.txt').catch(() => null);
-      if (surf) world.setSquares(surf, [10950, 9820, 12750, 10950]);
-      else world.setSquares(await load('squares.txt').catch(() => []));
-    }
+    // ground surfaces from the BGT, loaded per tile with the buildings
+    world.setSurfaceIndex(await fetch(BASE + 'surf/index.json').then(r => r.ok ? r.json() : null).catch(() => null));
     favCafes = shops.filter(s => FAV_CAFES.has(s[7])).map(s => ({ x: s[0] + s[2] * 4, z: s[1] + s[3] * 4, n: s[7] }));
     world.setProps(await fetch(BASE + 'props.json').then(r => r.ok ? r.json() : []).catch(() => []));
     world.sharp = new Set(await fetch(BASE + 'hires.json').then(r => r.ok ? r.json() : []).catch(() => []));
@@ -1148,7 +1251,7 @@ async function boot(saved) {
     }
     $('start').onclick = () => { sound.start(); if (weather === 'regen') setTimeout(() => sound.rain?.(1), 300); $('loader').classList.add('gone'); toast(isTouch ? 'Stuur met de joystick links' : 'WASD of pijltjes om te rijden · H voor hulp'); };
     window.claude?.hot?.snapshot?.(() => ({ mode, x: veh.pos.x, z: veh.pos.z, h: veh.heading, time: timeName }));
-    window.nijmegen = { teleport, setMode, applyTime, get veh() { return veh; }, cam, get game() { return game; }, get world() { return world; }, scene, camera, THREE, renderer };
+    window.nijmegen = { teleport, setMode, applyTime, get veh() { return veh; }, cam, get game() { return game; }, get weapons() { return weapons; }, get mp() { return mp; }, get world() { return world; }, scene, camera, THREE, renderer };
     requestAnimationFrame(loop);
   } catch (e) {
     console.error(e);
@@ -1177,6 +1280,7 @@ function loop(now) {
   const alt = veh.pos.y - terrain.heightAt(veh.pos.x, veh.pos.z);
   world.update(veh.pos.x + Math.sin(veh.heading) * Math.min(300, veh.speed * 4), veh.pos.z + Math.cos(veh.heading) * Math.min(300, veh.speed * 4), alt, 5);
   updateCamera(dt);
+  updateReticle();
   updateHud(dt);
   renderer.render(scene, camera);
   fpsAcc += dt; fpsN++;

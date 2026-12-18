@@ -25,7 +25,7 @@ Een open-world browsergame van Nijmegen en omstreken, in de geest van GTA maar d
 
 Je kunt op drie manieren spelen:
 
-- **Als artifact in Claude.** Alleen deze versie heeft [samen spelen](#samen-spelen).
+- **Als artifact in Claude.**
 - **Via GitHub Pages**, vanuit de repo `sirolf102253/grand-theft-meeuw-nijmegen` (branch `main`).
 - **Lokaal**, met een willekeurige statische webserver:
 
@@ -51,9 +51,12 @@ Het introscherm laat je in het centrum beginnen, of op een van de plekken onder 
 | Traumaheli | Spatie/E stijgen, Ctrl/Q dalen, W/S vooruit en achteruit, A/D draaien, Shift snel | joystick, knoppen |
 | Meeuw | Spatie flappen, sturen als het vliegtuig, landen op daken kan | joystick, Snel, Flap |
 | Slaan en wapens | G slaan of het wapen gebruiken, X wisselen | Slaan, tik op het wapen |
+| Eerste persoon | C tot "Eerste persoon", klik voor muisbesturing (Esc laat los), W/S lopen, A/D zijwaarts | sleep om rond te kijken |
 | Overal | F instappen, stelen, kopen of uitstappen; 4 of de knop Meeuw: meeuw worden en terug; J klussen; M kaart; N dag/avond/nacht; B weer; C camera; R terugzetten; T toeter; V geluid; H hulp; Esc menu | knoppen bovenin en rechts |
 
-Slepen is rondkijken, scrollen of knijpen is zoomen. Op de kaart (M, of tik op de minimap) tik je ergens om erheen te springen.
+Slepen is rondkijken, scrollen of knijpen is zoomen.
+
+**Camera.** C wisselt tussen achtervolgen, dichtbij, hoog overzicht en eerste persoon. In eerste persoon zie je je vuist of wapen rechtsonder. In voertuigen zit je achter het stuur of in de cockpit. Met een wapen verschijnt een **vizier**, dat rood kleurt als je iemand raakt. Met een pistool, het frikandelkanon of de discodel schuift de achtervolgcamera over je rechterschouder, met het vizier voor je uit. Op de kaart (M, of tik op de minimap) tik je ergens om erheen te springen.
 
 ## Gameplay
 
@@ -80,7 +83,7 @@ Je begint lopend. Voertuigen vind je, steel je of koop je:
 | Nijmeegse klassiekers | Op de fiets langs Blonde Pater, Samson, Camelot en Café Jos. |
 | Bruggenrace | Met de auto over de Waalbrug en De Oversteek en terug naar het Valkhof. |
 | Snelbinder-sprint | Op de fiets van Lent over de Snelbinder naar het station. |
-| Patatroof | Als meeuw 5 zakken patat jatten binnen 2 minuten. |
+| Frietroof | Als meeuw 5 zakken friet jatten binnen 2 minuten. |
 
 Van de races, de kroegentochten en de heli-klus worden records bijgehouden.
 
@@ -124,7 +127,7 @@ Wie je mept, valt om, staat weer op en belt de politie. Bij de gladius, de knupp
 
 Overtredingen leveren wantedsterren op: stelen, aanrijden, slaan en schieten. De politie zet de achtervolging in en rijdt je klem; vanaf 4 sterren komt er een politieheli met zoeklicht. Als ze je pakken:
 
-- krijg je een boete en raak je je gejatte patat en je klus kwijt;
+- krijg je een boete en raak je je gejatte friet en je klus kwijt;
 - word je vrijgelaten bij het politiebureau aan de Stieltjesstraat.
 
 De sterren kwijtraken kan in een spuiterij: rij langzaam naar binnen (🔧 op de minimap zolang je gezocht wordt). Overspuiten kost € 100.
@@ -132,7 +135,7 @@ De sterren kwijtraken kan in een spuiterij: rij langzaam naar binnen (🔧 op de
 ### Verzamelen en kleine dingen
 
 - 50 Vierdaagsekruisjes, verspreid over de stad, sommige hoog. Wie alles vindt, krijgt € 1000.
-- Gejatte patat: als meeuw duik je op mensen met een zak patat.
+- Gejatte friet: als meeuw duik je op mensen met een zak friet.
 - De tamboerijnvrouw en de Romeinse legionair lopen soms rond; je krijgt pas een melding als je echt dichtbij bent.
 - Een reuzenbadeend op de Waal, zwermen meeuwen, dag en nacht, zon, bewolking en regen.
 
@@ -176,23 +179,31 @@ Gebouwen komen uit de 3D BAG en krijgen een gevelshader met ramen, deuren, winke
 
 **Ondergrond:**
 
-- In het centrum, van de Waalkade tot het Keizer Karelplein en van het station tot het Hunnerpark, komt alle ondergrond uit de BGT: rijbanen (asfalt of klinkers), rode fietspaden, stoepen, pleinen, bermen, groen en erven. Daar sluiten straten en gebouwen precies op elkaar aan.
-- Buiten het centrum zijn wegen stroken langs hartlijnen. Voetgangersgebieden en pleinen komen wel overal uit de BGT, en voetpaden ook in de centra van Elst en Wijchen.
+- In heel Nijmegen tussen de Waalkade en de Goffert (van de Wolfskuil tot de Hunnerberg) en in de kernen van Lent, Elst, Wijchen en Beuningen komt alle ondergrond uit de BGT: rijbanen (asfalt of klinkers), rode fietspaden, stoepen, pleinen, bermen, groen en erven. Daar sluiten straten en gebouwen precies op elkaar aan.
+- Stoepen en pleinen liggen een stoeprand hoger dan de straat. Wegmarkeringen staan daar alleen op de grote wegen.
+- Langs de voet van elk gebouw ligt een zachte contactschaduw op de grond.
+- Daarbuiten zijn wegen stroken langs hartlijnen; voetgangersgebieden en pleinen komen wel overal uit de BGT.
 
 ## Samen spelen
 
-Iedereen die het spel tegelijk als artifact in Claude open heeft, ziet de anderen lopen, fietsen, rijden, varen en vliegen. Ze hebben een eigen kleur en een naamkaartje en staan als gekleurde stip op de minimap.
+Spelers zien elkaar lopen, fietsen, rijden, varen en vliegen, met een eigen kleur en een naamkaartje. Op de minimap staan ze als gekleurde stip. Het werkt overal: op GitHub Pages, lokaal en in het artifact. Claude is er niet voor nodig.
 
-- Naam en kleur kies je in het menu onder "Samen spelen".
-- Met een **kamercode** speel je alleen met mensen die dezelfde code invullen; zonder code zit iedereen samen.
+- In het menu onder "Samen spelen" zet je online spelen aan of uit, en kies je naam, kleur en eventueel een **kamercode**.
+- Met dezelfde kamercode zien vrienden elkaar, waar ze ook spelen. Zonder code zit je in de openbare lobby.
+- Een kamer heeft hooguit 12 spelers.
 - "Ga naar" zet je naast een medespeler.
 
 Hoe het werkt (`js/multiplayer.js`):
 
-- Het gebruikt de `room`-capability van het artifact. Elke speler deelt tien keer per seconde zijn presence: positie, richting, voertuig, snelheid, naam en kleur. De anderen glijden er vloeiend naartoe.
-- Er wordt niets opgeslagen en er is geen server van het spel zelf.
-- Buiten claude.ai (GitHub Pages, lokaal) is er geen room en blijft het spel singleplayer.
-- Alleen mensen met wie het artifact gedeeld is, kunnen meedoen. Delen gaat via de deelknop in Claude.
+- Elke speler stuurt tien keer per seconde zijn toestand naar de anderen: positie, richting, voertuig, snelheid, naam en kleur. De anderen glijden er vloeiend naartoe. Wie zes seconden niets stuurt, verdwijnt.
+- Er zijn drie verbindingen, die naast elkaar lopen. Een speler die via twee wegen binnenkomt, telt één keer.
+  1. **Internet, peer-to-peer:** [Trystero](https://github.com/dmotz/trystero) 0.27 via jsDelivr, met WebRTC.
+     - Openbare Nostr-relays stellen de browsers alleen aan elkaar voor; de spelgegevens gaan rechtstreeks van browser naar browser, versleuteld.
+     - De kamercode is ook het wachtwoord van die kennismaking.
+     - Achter heel strenge firewalls kan een rechtstreekse verbinding mislukken; er is geen TURN-server.
+  2. **De Claude-room:** als het spel als artifact draait, ook via de `room`-capability van het artifact.
+  3. **Tabbladen:** in dezelfde browser via een BroadcastChannel.
+- Er is geen eigen server en er wordt niets opgeslagen. Wat anderen sturen, wordt gecontroleerd voordat het in beeld komt.
 - Je ziet elkaar, maar je kunt elkaar nog niet raken. Klussen en geld zijn per speler.
 
 ## Databronnen
@@ -221,11 +232,11 @@ python3 tools/process.py /tmp/raw data   # terrein, gebouwen, bomen, wegen, wate
 python3 tools/details.py /tmp/raw data   # straatmeubilair en landmark-contouren uit OSM
 python3 tools/hires.py /tmp/raw data     # scherpe luchtfoto's voor het centrum
 python3 tools/squares.py data/squares.json   # BGT-voetgangersgebieden (en voetpaden in de centra)
-python3 tools/surfaces.py data           # BGT-ondergrond van het centrum -> surfaces.txt
+python3 tools/surfaces.py data           # BGT-ondergrond van de gebieden -> surf/s_I_J.txt per tegel
 ```
 
 - `pack_aerial.py` pakt de luchtfototegels per 2 × 2 km in, voor hosts met een limiet op het aantal bestanden.
-- De BGT-downloads duren elk 10–20 minuten. PDOK geeft soms een 500-fout; de scripts splitsen dan het vak in vieren en proberen opnieuw.
+- `squares.py` duurt 10–20 minuten, `surfaces.py` ruim een uur. PDOK geeft soms een 500-fout; de scripts splitsen dan het vak in vieren en proberen opnieuw.
 - `squares.py` kan met een tweede argument (`voetpad`) alleen die functie ophalen en toevoegen.
 
 ## Dataformaten
@@ -233,7 +244,7 @@ python3 tools/surfaces.py data           # BGT-ondergrond van het centrum -> sur
 Alles in `data/`:
 
 - **Coördinaten:** wereldcoördinaten in meters: `x = RD_x − 176000` (oost), `z = 439000 − RD_y` (zuid), `y` = hoogte t.o.v. NAP. Tegels zijn 1 km² (`i` = kolom, `j` = rij).
-- **Gecomprimeerde bestanden:** `terrain.txt`, `blocks/*.json`, `squares.txt` en `surfaces.txt` zijn gzip in base64. De browser pakt ze uit met `DecompressionStream`.
+- **Gecomprimeerde bestanden:** `terrain.txt`, `blocks/*.json`, `squares.txt` en `surf/*.txt` zijn gzip in base64. De browser pakt ze uit met `DecompressionStream`.
 
 | Bestand | Inhoud |
 |---|---|
@@ -245,8 +256,9 @@ Alles in `data/`:
 | `shops.json` | winkels en horeca: `[x, z, nx, nz, breedte, maaiveld, categorie, naam]`; (nx, nz) wijst van de gevel naar de straat |
 | `props.json` | straatmeubilair: `[type, x, z, extra]` |
 | `landmarks.json` | contouren voor de handgemaakte landmarks |
-| `squares.txt` | BGT-voetgangersgebieden: `[[soort, ring, gat…]]`, ringen als platte lijst in decimeters |
-| `surfaces.txt` | BGT-ondergrond: centrum volledig, daarbuiten de pleinen. Soorten 0 tegels, 1 klinkers, 2 asfalt, 3 klinkerweg, 4 rood asfalt fietspad, 5 rode klinker fietspad, 6 groen, 7 erf, 8 zand/grind |
+| `squares.txt` | BGT-voetgangersgebieden: `[[soort, ring, gat…]]`, ringen als platte lijst in decimeters; invoer voor `surfaces.py` |
+| `surf/s_I_J.txt` | BGT-ondergrond per km², geladen met de tegel: binnen de gebieden alles, daarbuiten de pleinen. Soorten 0 tegels, 1 klinkers, 2 asfalt, 3 klinkerweg, 4 rood asfalt fietspad, 5 rode klinker fietspad, 6 groen, 7 erf, 8 zand/grind |
+| `surf/index.json` | de gebieden (rechthoeken) waar de BGT de wegstroken vervangt, en welke tegels een bestand hebben |
 
 ## Code
 
@@ -254,14 +266,14 @@ Alles in `js/`, zonder bundler:
 
 | Module | Wat |
 |---|---|
-| `main.js` | opstarten en laden, renderer, lucht en dag/nacht, weer, besturing (toetsenbord en touch), camera, HUD, minimap en kaart, menu's, plekken (`PLACES`), aanlegplaatsen, vliegveld, helipad, arrestatie |
-| `world.js` | terreinraster, tegels streamen, gebouwen met de gevelshader, bomen, wegen, bruggen en decks, water, winkelpuien en terrassen, BGT-ondergrond, natuurkunde-queries (`surfaceAt`, `holdDeck`, `passable`, `roadNear`) |
+| `main.js` | opstarten en laden, renderer, lucht en dag/nacht, weer, besturing (toetsenbord en touch), camera (ook eerste persoon, met wapen in beeld en vizier), HUD, minimap en kaart, menu's, plekken (`PLACES`), aanlegplaatsen, vliegveld, helipad, arrestatie |
+| `world.js` | terreinraster, tegels streamen, gebouwen met de gevelshader en contactschaduw, bomen, wegen, bruggen en decks, water, winkelpuien en terrassen, BGT-ondergrond met stoepranden, natuurkunde-queries (`surfaceAt`, `holdDeck`, `passable`, `roadNear`) |
 | `landmarks.js` | de handgemaakte gebouwen en hun zones |
 | `game.js` | de spellaag: lopen (`Walker`), fiets, voetgangers, verkeer, geparkeerde en dealerauto's, politie, treinen, klussen, spuiterijen, kruisjes, badeend en meeuwen |
 | `vehicles.js` | auto (met schade), vliegtuig, boot, meeuw, traumaheli en politieheli |
 | `weapons.js` | vuisten, zeldzame wapens, bloed, de discodel-party |
 | `quests.js` | de 23 questgevers |
-| `multiplayer.js` | samen spelen via de artifact-room |
+| `multiplayer.js` | samen spelen: peer-to-peer (Trystero), artifact-room en tabbladen |
 | `props.js` | straatmeubilair als instanced modellen |
 | `audio.js` | alle geluiden, gesynthetiseerd |
 | `effects.js` | explosies |
@@ -274,7 +286,7 @@ Een paar dingen die handig zijn om te weten:
   - 8 Lindenberg, 9 stationshallen, 10 politiebureau, 11 stadhuis.
 - **`STYLE_ZONES`** (`world.js`) wijst een vlak of lijn een gevelsoort en kleur toe. **`LANDMARK_ZONES`** (`landmarks.js`) verbergt BAG-gebouwen waar een handgemaakt model staat.
 - **Hoogte en natuurkunde.** `World.surfaceAt(x, z, yMax)` geeft het hoogste rijdbare oppervlak onder `yMax`. Dat is het terrein of een brugdek; waar decks overlappen wint het dek dat het dichtst bij je hoogte ligt. Extra vloeren, zoals de galerij van de Marikenstraat, voeg je toe met `World.addDeck`.
-- **Ondergrond in het centrum.** Binnen de centrumrechthoek (`[10950, 9820, 12750, 10950]`, in `main.js`) tekent `buildRoads` geen wegstroken, stoepen en bermen voor wegen op maaiveldniveau. De BGT-vlakken nemen het over; de hartlijnen blijven voor verkeer, voetgangers en markeringen.
+- **BGT-ondergrond.** Binnen de gebieden uit `surf/index.json` tekent `buildRoads` geen wegstroken, stoepen en bermen voor wegen op maaiveldniveau. De BGT-vlakken (`buildSquares`) nemen het over, met stoepranden. De hartlijnen blijven voor verkeer, voetgangers en de markeringen op grote wegen.
 - **Opslag.** Geld, records, wapens, klussen, instellingen en je naam staan in `localStorage` onder `nijmegen3d.*`.
 
 ## Ontwikkelen en testen
@@ -282,18 +294,18 @@ Een paar dingen die handig zijn om te weten:
 - Lokaal serveren met `python3 -m http.server` in ``.
 - Testen gaat met Playwright en Chromium (SwiftShader). `window.nijmegen` geeft toegang tot `teleport`, `setMode`, `world`, `game`, `veh`, `renderer` en meer.
 - De startknop pulseert; klik hem in tests met `{ force: true }`.
-- Voor een multiplayertest kun je `window.claude = { use: async () => fakeRoom }` injecteren met `addInitScript`.
+- Multiplayer test je met twee aparte browsercontexten (peer-to-peer over internet, binnen ongeveer 10 seconden verbonden), of met twee pagina's in één context (BroadcastChannel). `window.nijmegen.mp` en `window.nijmegen.weapons` zijn beschikbaar voor tests.
 
 ## Uitrollen
 
 - **Broncode:** deze map in de repo `sirolf102253/ages`.
 - **GitHub Pages:** de inhoud van `` wordt naar de repo `sirolf102253/grand-theft-meeuw-nijmegen` (branch `main`) gekopieerd.
-- **Artifact in Claude:** dezelfde bestanden. Het artifact declareert de `room`-capability voor samen spelen.
+- **Artifact in Claude:** dezelfde bestanden. Het artifact declareert de `room`-capability als extra verbinding voor samen spelen.
 
 ## Bekende beperkingen en ideeën
 
-- Buiten het centrum zijn wegen nog stroken met een geschatte breedte. Dezelfde BGT-aanpak kan wijk voor wijk worden uitgebreid; vergroot dan de rechthoek in `tools/surfaces.py` en `main.js`.
+- Buiten de BGT-gebieden zijn wegen nog stroken met een geschatte breedte. Uitbreiden kan door rechthoeken toe te voegen aan `AREAS` in `tools/surfaces.py` en het script opnieuw te draaien.
 - Verkeer en voetgangers volgen de OSM/TOP10NL-hartlijnen, niet de BGT-vlakken.
-- Multiplayer: je ziet elkaar, maar er zijn nog geen gedeelde klussen, races of gevechten.
+- Multiplayer: je ziet elkaar, maar er zijn nog geen gedeelde klussen, races of gevechten. Zonder TURN-server lukt peer-to-peer niet achter elke firewall.
 - De Holdeurn ligt net buiten de kaart; de gladius ligt daar aan de kaartrand.
 - The Black Fox staat niet in OpenStreetMap; de plek is Kelfkensbos 32, volgens een gemeentelijke vergunning.
