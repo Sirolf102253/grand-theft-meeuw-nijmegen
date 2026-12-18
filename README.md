@@ -232,7 +232,7 @@ python3 tools/process.py /tmp/raw data   # terrein, gebouwen, bomen, wegen, wate
 python3 tools/details.py /tmp/raw data   # straatmeubilair en landmark-contouren uit OSM
 python3 tools/hires.py /tmp/raw data     # scherpe luchtfoto's voor het centrum
 python3 tools/squares.py data/squares.json   # BGT-voetgangersgebieden (en voetpaden in de centra)
-python3 tools/surfaces.py data           # BGT-ondergrond van de gebieden -> surf/s_I_J.txt per tegel
+python3 tools/surfaces.py data           # BGT-ondergrond van de gebieden -> surf/*.json
 ```
 
 - `pack_aerial.py` pakt de luchtfototegels per 2 × 2 km in, voor hosts met een limiet op het aantal bestanden.
@@ -244,7 +244,7 @@ python3 tools/surfaces.py data           # BGT-ondergrond van de gebieden -> sur
 Alles in `data/`:
 
 - **Coördinaten:** wereldcoördinaten in meters: `x = RD_x − 176000` (oost), `z = 439000 − RD_y` (zuid), `y` = hoogte t.o.v. NAP. Tegels zijn 1 km² (`i` = kolom, `j` = rij).
-- **Gecomprimeerde bestanden:** `terrain.txt`, `blocks/*.json`, `squares.txt` en `surf/*.txt` zijn gzip in base64. De browser pakt ze uit met `DecompressionStream`.
+- **Gecomprimeerde bestanden:** `terrain.txt`, `blocks/*.json`, `squares.txt` en de tegels in `surf/*.json` zijn gzip in base64. De browser pakt ze uit met `DecompressionStream`.
 
 | Bestand | Inhoud |
 |---|---|
@@ -257,8 +257,8 @@ Alles in `data/`:
 | `props.json` | straatmeubilair: `[type, x, z, extra]` |
 | `landmarks.json` | contouren voor de handgemaakte landmarks |
 | `squares.txt` | BGT-voetgangersgebieden: `[[soort, ring, gat…]]`, ringen als platte lijst in decimeters; invoer voor `surfaces.py` |
-| `surf/s_I_J.txt` | BGT-ondergrond per km², geladen met de tegel: binnen de gebieden alles, daarbuiten de pleinen. Soorten 0 tegels, 1 klinkers, 2 asfalt, 3 klinkerweg, 4 rood asfalt fietspad, 5 rode klinker fietspad, 6 groen, 7 erf, 8 zand/grind |
-| `surf/index.json` | de gebieden (rechthoeken) waar de BGT de wegstroken vervangt, en welke tegels een bestand hebben |
+| `surf/b_BI_BJ.json`, `surf/rest.json` | BGT-ondergrond per km² (gzip in base64), gebundeld per 2 × 2 km waar de gebieden liggen en in `rest.json` voor de losse pleinen daarbuiten; geladen met de tegel. Binnen de gebieden alles, daarbuiten de pleinen. Soorten 0 tegels, 1 klinkers, 2 asfalt, 3 klinkerweg, 4 rood asfalt fietspad, 5 rode klinker fietspad, 6 groen, 7 erf, 8 zand/grind |
+| `surf/index.json` | de gebieden (rechthoeken) waar de BGT de wegstroken vervangt, en in welke bundel elke tegel zit |
 
 ## Code
 

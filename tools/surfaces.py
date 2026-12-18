@@ -121,6 +121,25 @@ with ThreadPoolExecutor(8) as ex:
                 if rings: out.append([k] + rings)
         print(f'{done}/{len(jobs)} {len(out)}', file=sys.stderr, flush=True)
 
+def pack(dst, tiles):
+    """Bundle the tiles: per 2 x 2 km where the areas are, one file for the scattered squares elsewhere.
+    Writes dst/<bundle>.json ({"i_j": base64 gzip JSON}) and dst/index.json."""
+    def in_area(i, j):
+        return any(A[0] < (i + 1) * 1000 and A[2] > i * 1000 and A[1] < (j + 1) * 1000 and A[3] > j * 1000 for A in AREAS)
+    bundles, where = {}, {}
+    for key, qs in tiles.items():
+        i, j = map(int, key.split('_'))
+        name = f'b_{i >> 1}_{j >> 1}' if in_area(i, j) else 'rest'
+        bundles.setdefault(name, {})[key] = base64.b64encode(gzip.compress(json.dumps(qs, separators=(',', ':')).encode(), 9)).decode()
+        where[key] = name
+    total = 0
+    for name, b in bundles.items():
+        path = os.path.join(dst, name + '.json')
+        json.dump(b, open(path, 'w'), separators=(',', ':'))
+        total += os.path.getsize(path)
+    json.dump({'areas': AREAS, 'tiles': where}, open(os.path.join(dst, 'index.json'), 'w'), separators=(',', ':'))
+    print(len(bundles), 'files,', total, 'bytes')
+
 def centroid(r):
     return sum(r[0::2]) / (len(r) / 2) / 10, sum(r[1::2]) / (len(r) / 2) / 10
 
@@ -141,10 +160,5 @@ for q in out:
 dst = os.path.join(DATA, 'surf')
 os.makedirs(dst, exist_ok=True)
 for f in os.listdir(dst): os.remove(os.path.join(dst, f))
-total = 0
-for (i, j), qs in tiles.items():
-    path = os.path.join(dst, f's_{i}_{j}.txt')
-    open(path, 'wb').write(base64.b64encode(gzip.compress(json.dumps(qs, separators=(',', ':')).encode(), 9)))
-    total += os.path.getsize(path)
-json.dump({'areas': AREAS, 'tiles': sorted(f'{i}_{j}' for i, j in tiles)}, open(os.path.join(dst, 'index.json'), 'w'), separators=(',', ':'))
-print(len(out), 'surfaces in', len(tiles), 'tiles,', total, 'bytes')
+pack(dst, {f'{i}_{j}': qs for (i, j), qs in tiles.items()})
+print(len(out), 'surfaces in', len(tiles), 'tiles')

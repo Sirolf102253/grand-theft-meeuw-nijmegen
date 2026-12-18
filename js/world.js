@@ -1122,10 +1122,12 @@ export class World {
       // the BGT surfaces of this tile, if it has any
       const sk = `${t.i}_${t.j}`;
       if (this.surfTiles?.has(sk) && !this.squaresByTile.has(t.j * NT + t.i)) {
+        const name = this.surfTiles.get(sk);
         try {
-          const raw = await fetchBytes(`${this.base}surf/s_${sk}.txt`);
-          this.addSurfaces(t.j * NT + t.i, JSON.parse(new TextDecoder().decode(await gunzip(raw))));
-        } catch { /* no surfaces: the drawn strips stay */ this.surfTiles.delete(sk); }
+          if (!this.surfBundles.has(name)) this.surfBundles.set(name, fetch(`${this.base}surf/${name}.json`).then(r => { if (!r.ok) throw new Error(name); return r.json(); }));
+          const bundle = await this.surfBundles.get(name);
+          this.addSurfaces(t.j * NT + t.i, JSON.parse(new TextDecoder().decode(await gunzip(new TextEncoder().encode(bundle[sk])))));
+        } catch { /* no surfaces: the drawn strips stay */ this.surfBundles.delete(name); this.surfTiles.delete(sk); }
       }
       t.data = parseTile(await gunzip(new TextEncoder().encode(b64)), t.i, t.j);
       // roads on dikes and ramps lie above the 10 m terrain: drive on their real height
@@ -1956,7 +1958,9 @@ export class World {
   // where the BGT surfaces replace the drawn road strips, and which tiles have a surface file
   setSurfaceIndex(index) {
     this.surfaceAreas = index?.areas || [];
-    this.surfTiles = new Set(index?.tiles || []);
+    // tile "i_j" -> the bundle file that holds it
+    this.surfTiles = new Map(Object.entries(index?.tiles || {}));
+    this.surfBundles = new Map();
   }
   inSurfaceArea(x, z, margin = 0) {
     for (const A of this.surfaceAreas || []) if (x > A[0] + margin && x < A[2] - margin && z > A[1] + margin && z < A[3] - margin) return true;
