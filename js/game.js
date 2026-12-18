@@ -208,8 +208,11 @@ export class Walker {
     const target = inp.y > 0.05 ? inp.y * (inp.boost ? 7 : 2.4) : (inp.y < -0.05 ? inp.y * 1.6 : 0);
     this.speed += (target - this.speed) * Math.min(1, dt * 8);
     this.heading -= inp.x * 2.8 * dt;
+    const ox = this.pos.x, oz = this.pos.z;
     this.pos.x += Math.sin(this.heading) * this.speed * dt;
     this.pos.z += Math.cos(this.heading) * this.speed * dt;
+    // railings: on a gallery or bridge you stay on it, unless you jump
+    if (this.vy <= 0) W.holdDeck(ox, oz, this.pos);
     for (const b of W.buildingsNear(this.pos.x, this.pos.z, tmp)) {
       if (b.top < this.pos.y + 0.5 || b.ground > this.pos.y + 3 || passable(b, this.pos.x, this.pos.z)) continue;
       const po = pushOut(b, this.pos.x, this.pos.z, 0.4);

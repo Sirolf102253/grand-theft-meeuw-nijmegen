@@ -847,7 +847,7 @@ export class World {
       this.setTerrain(t, 50);
     }
     this.buildBridgeArches();
-    buildLandmarks(this.scene, this.terrain, this.meta.lm || {});
+    buildLandmarks(this.scene, this.terrain, this.meta.lm || {}, this);
   }
 
   tileAt(x, z) {
@@ -1774,6 +1774,42 @@ export class World {
       P.push(cx - tx, y0, cz - tz, cx + tx, y0, cz + tz, cx + tx, y1, cz + tz, cx - tx, y0, cz - tz, cx + tx, y1, cz + tz, cx - tx, y1, cz - tz);
       U.push(u0, 0, u0 + 0.5, 0, u0 + 0.5, 1, u0, 0, u0 + 0.5, 1, u0, 1);
     }
+    // the name in orange letters on the roof edge of the block on the Ridderstraat
+    const LX = 12150.1, LZ = 10122.9;
+    if (b.top - b.ground > 10) {
+      let best = null, bd = 30;
+      for (let k = 0; k < n; k++) {
+        const ax = ring[k * 2], az = ring[k * 2 + 1], bx = ring[((k + 1) % n) * 2], bz = ring[((k + 1) % n) * 2 + 1];
+        const len = Math.hypot(bx - ax, bz - az); if (len < 7) continue;
+        const ex = bx - ax, ez = bz - az, t = Math.min(1, Math.max(0, ((LX - ax) * ex + (LZ - az) * ez) / (len * len)));
+        const d = Math.hypot(ax + ex * t - LX, az + ez * t - LZ);
+        if (d < bd) { bd = d; best = [ax, az, bx, bz, len]; }
+      }
+      // only on the tallest block close to the entrance
+      const tallest = this.buildingsNear(LX, LZ, []).filter(o => o.minx < LX + 30 && o.maxx > LX - 30 && o.minz < LZ + 30 && o.maxz > LZ - 30).sort((p, q) => q.top - p.top)[0];
+      if (best && tallest === b) {
+        const [ax, az, bx, bz, len] = best;
+        const tex = new THREE.CanvasTexture((() => {
+          const c = document.createElement('canvas'); c.width = 512; c.height = 160;
+          const g = c.getContext('2d');
+          g.textAlign = 'center'; g.textBaseline = 'middle';
+          g.fillStyle = '#e0781f'; g.font = '700 86px Barlow, Arial, sans-serif'; g.fillText('lindenberg', 256, 58);
+          g.fillStyle = '#f4efe6'; g.font = '600 40px Barlow, Arial, sans-serif'; g.fillText('huis voor de kunsten', 256, 128);
+          return c;
+        })());
+        tex.colorSpace = THREE.SRGBColorSpace;
+        const w = Math.min(9, len * 0.8), h = w * 160 / 512;
+        const sign = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ map: tex, transparent: true, alphaTest: 0.4, side: THREE.DoubleSide, emissive: 0x331a00 }));
+        const mx = (ax + bx) / 2, mz = (az + bz) / 2;
+        // face away from the building
+        let nx = (bz - az) / len, nz = -(bx - ax) / len;
+        if (pointInBuilding(b, mx + nx * 2, mz + nz * 2)) { nx = -nx; nz = -nz; }
+        sign.position.set(mx + nx * 0.3, b.top + h / 2 + 0.2, mz + nz * 0.3);
+        sign.lookAt(mx + nx * 10, b.top + h / 2 + 0.2, mz + nz * 10);
+        sign.userData.ownMat = true;
+        meshes.push(sign);
+      }
+    }
     if (!P.length) return;
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
@@ -2144,6 +2180,14 @@ export class World {
 
   // ---------------------------------------------------------- queries for physics
   // Highest drivable surface at or below yMax (terrain or bridge deck).
+  // floors that are not in the map data: galleries, footbridges and stairs of landmarks
+  addDeck(d) {
+    this.customDecks ||= new Map();
+    const keys = new Set();
+    for (const [x, z] of [[d.ax, d.az], [d.bx, d.bz], [(d.ax + d.bx) / 2, (d.az + d.bz) / 2]]) { const t = this.tileAt(x, z); if (t) keys.add(t.j * NT + t.i); }
+    for (const k of keys) { let a = this.customDecks.get(k); if (!a) this.customDecks.set(k, a = []); a.push(d); }
+  }
+
   // keeps something on a bridge deck: a step off the side that would drop it more than 1.5 m
   // becomes a slide along the edge (only while on the deck; jumping off still works)
   holdDeck(ox, oz, pos) {
@@ -2182,6 +2226,8 @@ export class World {
       if (tile.data && tile.data !== 'loading') for (const d of tile.data.decks) test(d);
       const lent = this.foreign?.get(tile.j * NT + tile.i);
       if (lent) for (const e of lent) if (e.t.data === e.data) test(e.d);
+      const own = this.customDecks?.get(tile.j * NT + tile.i);
+      if (own) for (const d of own) test(d);
     };
     if (t) {
       check(t);

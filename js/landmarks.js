@@ -710,42 +710,106 @@ function zweefvliegveld(scene, T) {
   scene.add(grp);
 }
 
-// Marikenstraat: the raised gallery along the west side with its railing, blue footbridges
-// across the street and tall white light columns
-function marikenstraat(scene, T) {
+// Marikenstraat: a street on two levels. The raised gallery along the west side, three blue
+// footbridges across, and stairs down at both ends are real floors you can walk on (W.addDeck);
+// below them the street carries on. Tall white light columns stand along the lower street.
+function marikenstraat(scene, T, W) {
   const grp = new THREE.Group();
-  const concrete = new THREE.MeshLambertMaterial({ color: 0x8d8a84 });
+  const concrete = new THREE.MeshLambertMaterial({ color: 0x8d8a84, side: THREE.DoubleSide });
+  const paving = new THREE.MeshLambertMaterial({ map: canvasTex(64, 64, (g, w, h) => {
+    g.fillStyle = '#9b958c'; g.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y += 16) for (let x = 0; x < w; x += 16) { g.fillStyle = `hsl(35,6%,${52 + Math.random() * 8}%)`; g.fillRect(x + 1, y + 1, 14, 14); }
+  }), side: THREE.DoubleSide });
   const railMat = new THREE.MeshLambertMaterial({ map: canvasTex(128, 32, (g, w, h) => {
     g.clearRect(0, 0, w, h); g.fillStyle = '#3c4146';
     for (let x = 0; x < w; x += 8) g.fillRect(x, 0, 3, h);
     g.fillRect(0, 0, w, 4); g.fillRect(0, h - 3, w, 3);
   }), transparent: true, alphaTest: 0.5, side: THREE.DoubleSide });
   const blue = new THREE.MeshLambertMaterial({ color: 0x2a3f7a, side: THREE.DoubleSide });
+  const H = 4.6, HW = 1.6;
   const up = [[11988.5, 10355.2], [12015.5, 10302.1], [12031.6, 10261.3], [12052.5, 10212.8]];
-  const H = 4.6;
+  // the gallery floor follows the street below at a constant height
+  const pts = [];
   for (let k = 0; k + 1 < up.length; k++) {
-    const [ax, az] = up[k], [bx, bz] = up[k + 1], len = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / len, uz = (bz - az) / len;
-    const nx = uz, nz = -ux;   // towards the street (east)
-    for (let d = 0; d < len; d += 6) {
-      const x = ax + ux * d, z = az + uz * d, g0 = T.heightAt(x, z);
-      const slab = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.35, 6.1), concrete);
-      slab.position.set(x + ux * 3 + nx * 1.4, g0 + H, z + uz * 3 + nz * 1.4); slab.rotation.y = Math.atan2(ux, uz); grp.add(slab);
-      const pier = new THREE.Mesh(new THREE.BoxGeometry(0.45, H, 0.45), concrete);
-      pier.position.set(x + nx * 2.8, g0 + H / 2, z + nz * 2.8); grp.add(pier);
-      const rail = new THREE.Mesh(new THREE.PlaneGeometry(6, 1.1), railMat);
-      rail.position.set(x + ux * 3 + nx * 3, g0 + H + 0.7, z + uz * 3 + nz * 3); rail.rotation.y = Math.atan2(ux, uz) + Math.PI / 2; grp.add(rail);
+    const [ax, az] = up[k], [bx, bz] = up[k + 1], len = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(len / 3));
+    for (let q = 0; q < n; q++) { const x = ax + (bx - ax) * q / n, z = az + (bz - az) * q / n; pts.push([x, z]); }
+  }
+  pts.push(up[up.length - 1]);
+  const ys = pts.map(([x, z]) => T.heightAt(x, z) + H);
+  for (let k = 0; k < 3; k++) for (let q = 1; q + 1 < ys.length; q++) ys[q] = (ys[q - 1] + ys[q] * 2 + ys[q + 1]) / 4;
+  const galleryY = (x, z) => {
+    let best = Infinity, y = ys[0];
+    for (let q = 0; q + 1 < pts.length; q++) {
+      const [ax, az] = pts[q], [bx, bz] = pts[q + 1], ex = bx - ax, ez = bz - az, l2 = ex * ex + ez * ez || 1;
+      const t = Math.min(1, Math.max(0, ((x - ax) * ex + (z - az) * ez) / l2));
+      const d = Math.hypot(ax + ex * t - x, az + ez * t - z);
+      if (d < best) { best = d; y = ys[q] + (ys[q + 1] - ys[q]) * t; }
+    }
+    return y;
+  };
+  // floor, edges, railings and piers along the strip
+  const F = [], FU = [], S = [], R = [], RU = [];
+  const quad = (arr, a, b, c, d) => arr.push(...a, ...b, ...c, ...a, ...c, ...d);
+  let run = 0;
+  for (let q = 0; q + 1 < pts.length; q++) {
+    const [ax, az] = pts[q], [bx, bz] = pts[q + 1], len = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / len, uz = (bz - az) / len;
+    const nx = uz, nz = -ux, ya = ys[q], yb = ys[q + 1];
+    const L = (x, z, y, s) => [x + nx * HW * s, y, z + nz * HW * s];
+    quad(F, L(ax, az, ya, -1), L(bx, bz, yb, -1), L(bx, bz, yb, 1), L(ax, az, ya, 1));
+    FU.push(0, run / 3, 0, (run + len) / 3, 1, (run + len) / 3, 0, run / 3, 1, (run + len) / 3, 1, run / 3);
+    for (const sd of [-1, 1]) {
+      quad(S, L(ax, az, ya, sd), L(bx, bz, yb, sd), L(bx, bz, yb - 0.4, sd), L(ax, az, ya - 0.4, sd));
+      quad(S, L(ax, az, ya - 0.4, -1), L(bx, bz, yb - 0.4, -1), L(bx, bz, yb - 0.4, 1), L(ax, az, ya - 0.4, 1));
+      quad(R, L(ax, az, ya, sd), L(bx, bz, yb, sd), L(bx, bz, yb + 1.1, sd), L(ax, az, ya + 1.1, sd));
+      RU.push(run / 4, 0, (run + len) / 4, 0, (run + len) / 4, 1, run / 4, 0, (run + len) / 4, 1, run / 4, 1);
+    }
+    W?.addDeck({ ax, ay: ya - 0.2, az, bx, by: yb - 0.2, bz, hw: HW - 0.1 });
+    if (q % 3 === 0) {
+      const px = ax + nx * (HW - 0.3), pz = az + nz * (HW - 0.3), g0 = T.heightAt(px, pz);
+      const pier = new THREE.Mesh(new THREE.BoxGeometry(0.45, ya - 0.4 - g0, 0.45), concrete);
+      pier.position.set(px, (ya - 0.4 + g0) / 2, pz); grp.add(pier);
+    }
+    run += len;
+  }
+  const mesh = (P, U, mat) => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+    if (U) g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
+    g.computeVertexNormals();
+    grp.add(new THREE.Mesh(g, mat));
+  };
+  mesh(F, FU, paving); mesh(S, null, concrete); mesh(R, RU, railMat);
+  // stairs down at both ends, straight on along the gallery
+  for (const [i0, i1] of [[0, 1], [pts.length - 1, pts.length - 2]]) {
+    const [ex, ez] = pts[i0], [px, pz] = pts[i1], l = Math.hypot(ex - px, ez - pz), ux = (ex - px) / l, uz = (ez - pz) / l;
+    const LEN = 10, top = ys[i0], fx = ex + ux * LEN, fz = ez + uz * LEN, bot = T.heightAt(fx, fz);
+    W?.addDeck({ ax: ex, ay: top - 0.2, az: ez, bx: fx, by: bot, bz: fz, hw: 1.3 });
+    const steps = 18;
+    for (let k = 0; k < steps; k++) {
+      const t0 = k / steps, y = top + (bot - top) * (k + 1) / steps;
+      const st = new THREE.Mesh(new THREE.BoxGeometry(2.6, Math.max(0.2, y - bot + 0.05), LEN / steps + 0.02), concrete);
+      st.position.set(ex + ux * LEN * (t0 + 0.5 / steps), (y + bot) / 2, ez + uz * LEN * (t0 + 0.5 / steps));
+      st.rotation.y = Math.atan2(ux, uz); grp.add(st);
+    }
+    for (const sd of [-1, 1]) {
+      const rail = new THREE.Mesh(new THREE.PlaneGeometry(LEN * 1.06, 1.0), railMat);
+      rail.position.set(ex + ux * LEN / 2 + uz * 1.3 * sd, (top + bot) / 2 + 0.9, ez + uz * LEN / 2 - ux * 1.3 * sd);
+      rail.rotation.set(0, Math.atan2(ux, uz) - Math.PI / 2, 0); rail.rotateZ(Math.atan2(top - bot, LEN) * (1)); grp.add(rail);
     }
   }
-  // footbridges across the street, with blue sides
+  // footbridges across the street to the east side, level with the gallery, with blue sides
   for (const [[ax, az], [bx, bz]] of [[[12031.6, 10261.3], [12039.7, 10264.8]], [[12015.5, 10302.1], [12023.9, 10305.8]], [[11997.4, 10340.1], [12004.8, 10343.7]]]) {
-    const ux = bx - ax, uz = bz - az, l = Math.hypot(ux, uz), ex = ax + ux / l * 16, ez = az + uz / l * 16;
-    const mx = (ax + ex) / 2, mz = (az + ez) / 2, g0 = T.heightAt(mx, mz), rot = Math.atan2(ux, uz);
-    const deck = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.3, 16), concrete); deck.position.set(mx, g0 + H, mz); deck.rotation.y = rot; grp.add(deck);
+    const ux = bx - ax, uz = bz - az, l = Math.hypot(ux, uz), dx = ux / l, dz = uz / l;
+    const sx = ax + dx * (HW - 0.2), sz = az + dz * (HW - 0.2), ex = ax + dx * 16, ez = az + dz * 16;
+    const y = galleryY(ax, az), mx = (sx + ex) / 2, mz = (sz + ez) / 2, len = Math.hypot(ex - sx, ez - sz), rot = Math.atan2(dx, dz);
+    W?.addDeck({ ax: sx, ay: y - 0.2, az: sz, bx: ex, by: y - 0.2, bz: ez, hw: 1.2 });
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.35, len), concrete); deck.position.set(mx, y - 0.18, mz); deck.rotation.y = rot; grp.add(deck);
+    const top = new THREE.Mesh(new THREE.PlaneGeometry(2.5, len), paving); top.rotation.set(-Math.PI / 2, 0, rot); top.position.set(mx, y + 0.005, mz); grp.add(top);
     for (const s of [-1, 1]) {
-      const side = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.1, 16), blue);
-      side.position.set(mx + Math.cos(rot) * 1.3 * s, g0 + H + 0.7, mz - Math.sin(rot) * 1.3 * s); side.rotation.y = rot; grp.add(side);
-      const arc = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.35, 16), blue);
-      arc.position.set(mx + Math.cos(rot) * 1.3 * s, g0 + H - 0.4, mz - Math.sin(rot) * 1.3 * s); arc.rotation.y = rot; grp.add(arc);
+      const side = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.1, len), blue);
+      side.position.set(mx + Math.cos(rot) * 1.3 * s, y + 0.55, mz - Math.sin(rot) * 1.3 * s); side.rotation.y = rot; grp.add(side);
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.45, len), blue);
+      beam.position.set(mx + Math.cos(rot) * 1.3 * s, y - 0.55, mz - Math.sin(rot) * 1.3 * s); beam.rotation.y = rot; grp.add(beam);
     }
   }
   // light columns: white, with a glowing slot
@@ -786,7 +850,7 @@ function mariken(scene, T) {
   scene.add(grp);
 }
 
-export function buildLandmarks(scene, terrain, lm = {}) {
+export function buildLandmarks(scene, terrain, lm = {}, world = null) {
   faculties(scene, terrain, lm.faculties);
   elstChurch(scene, terrain, lm.church);
   orientPlaza(scene, terrain, lm.orient);
@@ -799,6 +863,6 @@ export function buildLandmarks(scene, terrain, lm = {}) {
   valkhofMuseum(scene, terrain);
   gymnasium(scene, terrain);
   zweefvliegveld(scene, terrain);
-  marikenstraat(scene, terrain);
+  marikenstraat(scene, terrain, world);
   mariken(scene, terrain);
 }
