@@ -259,6 +259,11 @@ const keys = new Set();
 const input = { x: 0, y: 0, boost: false, slow: false, action: false, up: false, down: false };
 addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT') return;
+  if ($('intro').classList.contains('show')) return;
+  if ($('newGameConfirm').classList.contains('show')) {
+    if (e.code === 'Escape') closePanels();
+    return;
+  }
   keys.add(e.code);
   if (e.code === 'KeyC') cycleCam();
   if (e.code === 'KeyM') toggleMap();
@@ -993,6 +998,16 @@ function resetToStart() {
 
 // settings kept in this browser only
 const SKEY = 'nijmegen3d';
+const INTRO_KEY = 'nijmegen3d.intro';
+const PROGRESS_KEYS = ['nijmegen3d.money', 'nijmegen3d.best', 'nijmegen3d.quests', 'nijmegen3d.kruisjes', 'nijmegen3d.wapens'];
+let hasExistingGame = false, needsIntro = false, introPlace = null;
+function storageGet(key) { try { return localStorage.getItem(key); } catch { return null; } }
+function storageSet(key, value) { try { localStorage.setItem(key, value); } catch {} }
+function storageRemove(key) { try { localStorage.removeItem(key); } catch {} }
+function hasStoredGame(saved) {
+  if (Number.isFinite(saved?.x) && Number.isFinite(saved?.z)) return true;
+  return PROGRESS_KEYS.some(key => storageGet(key) !== null);
+}
 function loadSettings() { try { return JSON.parse(localStorage.getItem(SKEY)) || {}; } catch { return {}; } }
 function saveSettings() {
   if (!world) return;
@@ -1107,20 +1122,60 @@ function toggleSound() {
   saveSettings();
   toast(sound.on ? 'Geluid aan' : 'Geluid uit');
 }
-function resetAll() {
-  game.reset(); game.money = 0; game.saveMoney(); game.resetCrosses(); weapons.reset(); syncWeapon();
-  try { localStorage.removeItem(SKEY); } catch {}
-  world.quality = isTouch ? 0.8 : 1;
-  if (!sound.on) toggleSound();
-  $('quality').value = String(world.quality);
-  applyTime('dag');
-  resetToStart();
-  toast('Alles is gereset');
+function resetProgress() {
+  game.reset();
+  game.money = 0; game.fries = 0; game.busts = 0; game.friesBoost = false;
+  game.saveMoney(); game.resetCrosses();
+  weapons.reset(); quests.reset(); syncWeapon();
+  storageRemove('nijmegen3d.best');
+  parked = false; bikeParked = false; pendingPlace = null;
+  vehicles.car.repair();
+  vehicles.bird.o.cruise = 13;
+  setMode('foot', START.x, START.z);
+  veh.place(START.x, START.z, START.h);
+  if (document.pointerLockElement) document.exitPointerLock();
+  cam.mode = 0; cam.zoom = 1; cam.yaw = 0; cam.pitch = 0.16; cam.fpPitch = 0; cam.dragT = 0; cam.init = false;
+}
+function startPlaying(message) {
+  sound.start();
+  if (raining) setTimeout(() => sound.rain?.(1), 300);
+  $('loader').classList.add('gone');
+  toast(message || (isTouch ? 'Stuur met de joystick links' : 'WASD of pijltjes om te rijden · H voor hulp'));
+}
+function requestNewGame() {
+  keys.clear();
+  openPanel('newGameConfirm');
+  $('cancelNewGame').focus();
+}
+function showIntro(place = null) {
+  introPlace = place;
+  needsIntro = true;
+  storageSet(INTRO_KEY, 'pending');
+  keys.clear();
+  openPanel('intro');
+  $('beginNewGame').focus();
+}
+function finishIntro() {
+  storageSet(INTRO_KEY, 'seen');
+  needsIntro = false; hasExistingGame = true;
+  const place = introPlace;
+  introPlace = null;
+  closePanels();
+  startPlaying(isTouch ? 'Tik op Meeuw om te transformeren' : 'Druk op 4 om een meeuw te worden · H voor hulp');
+  if (place) {
+    teleport(place.x, place.z, place.mode);
+    toast(place.name);
+  }
+}
+function confirmNewGame() {
+  resetProgress();
+  hasExistingGame = true;
+  showIntro();
 }
 
 let paused = false;
 function closePanels() { document.querySelectorAll('.panel.show').forEach(p => p.classList.remove('show')); paused = false; }
-function openPanel(id) { closePanels(); $(id).classList.add('show'); paused = id === 'menu'; }
+function openPanel(id) { closePanels(); $(id).classList.add('show'); paused = ['menu', 'newGameConfirm', 'intro'].includes(id); }
 function toggleMenu() { if ($('menu').classList.contains('show')) closePanels(); else openPanel('menu'); }
 
 // ------------------------------------------------------------------ on the home screen
@@ -1190,13 +1245,11 @@ function buildMenus() {
   $('resetBtn').onclick = respawn;
   $('rVeh').onclick = () => { closePanels(); respawn(); };
   $('rStart').onclick = () => { closePanels(); resetToStart(); };
-  let armed = 0;
-  $('rAll').onclick = () => {
-    const b = $('rAll');
-    if (Date.now() - armed > 4000) { armed = Date.now(); b.textContent = 'Zeker weten? Tik nog eens'; b.classList.add('warn'); setTimeout(() => { b.textContent = 'Alles resetten'; b.classList.remove('warn'); }, 4000); return; }
-    armed = 0; b.textContent = 'Alles resetten'; b.classList.remove('warn');
-    closePanels(); resetAll();
-  };
+  $('newGameMenu').onclick = requestNewGame;
+  $('newGame').onclick = requestNewGame;
+  $('cancelNewGame').onclick = closePanels;
+  $('confirmNewGame').onclick = confirmNewGame;
+  $('beginNewGame').onclick = finishIntro;
   $('minimap').onclick = toggleMap;
   $('time').onclick = cycleTime;
   $('cycleBtn').onclick = toggleCycle;
@@ -1258,6 +1311,10 @@ function setupMultiplayer() {
 // ------------------------------------------------------------------ boot
 async function boot(saved) {
   const status = $('status'), bar = $('bar');
+  hasExistingGame = hasStoredGame(saved);
+  const introState = storageGet(INTRO_KEY);
+  needsIntro = introState === 'pending' || (!hasExistingGame && introState !== 'seen');
+  if (hasExistingGame && introState === null) storageSet(INTRO_KEY, 'seen');
   const mb = (n) => (n / 1048576).toFixed(1);
   try {
     status.textContent = 'Hoogtekaart laden…';
@@ -1337,22 +1394,37 @@ async function boot(saved) {
     if (isTouch) { document.body.classList.add('touch'); setupTouch(); }
     status.textContent = 'Klaar';
     $('start').disabled = false;
-    $('start').textContent = 'Start';
+    $('newGame').disabled = false;
+    $('start').textContent = needsIntro && hasExistingGame ? 'Intro voortzetten' : hasExistingGame ? 'Doorgaan' : 'Nieuwe game';
+    $('newGame').hidden = !hasExistingGame;
     // choose where to begin
     const picks = $('picks');
     for (const [n, x, z, md] of [...PLACES, ['Verrassing', -1, -1]]) {
       const b = document.createElement('button');
       b.textContent = n;
       b.onclick = () => {
-        $('start').onclick();
-        let px = x, pz = z, pm = md;
-        if (x < 0) [, px, pz, pm] = PLACES[Math.floor(Math.random() * PLACES.length)];
-        teleport(px, pz, pm === 'boat' ? 'boat' : 'foot');
-        toast(x < 0 ? 'Verrassing: ' + PLACES.find(p => p[1] === px)[0] : n);
+        let px = x, pz = z, pm = md, name = n;
+        if (x < 0) { const p = PLACES[Math.floor(Math.random() * PLACES.length)]; [, px, pz, pm] = p; name = `Verrassing: ${p[0]}`; }
+        const place = { x: px, z: pz, mode: pm === 'boat' ? 'boat' : 'foot', name };
+        if (needsIntro || !hasExistingGame) {
+          if (!hasExistingGame) { resetProgress(); hasExistingGame = true; }
+          showIntro(place);
+          return;
+        }
+        startPlaying();
+        teleport(place.x, place.z, place.mode);
+        toast(place.name);
       };
       picks.appendChild(b);
     }
-    $('start').onclick = () => { sound.start(); if (raining) setTimeout(() => sound.rain?.(1), 300); $('loader').classList.add('gone'); toast(isTouch ? 'Stuur met de joystick links' : 'WASD of pijltjes om te rijden · H voor hulp'); };
+    $('start').onclick = () => {
+      if (needsIntro || !hasExistingGame) {
+        if (!hasExistingGame) { resetProgress(); hasExistingGame = true; }
+        showIntro();
+        return;
+      }
+      startPlaying();
+    };
     window.claude?.hot?.snapshot?.(() => ({ mode, x: veh.pos.x, z: veh.pos.z, h: veh.heading, time: timeName }));
     window.nijmegen = { teleport, setMode, applyTime, get veh() { return veh; }, cam, get game() { return game; }, get weapons() { return weapons; }, get mp() { return mp; }, get world() { return world; }, scene, camera, THREE, renderer };
     requestAnimationFrame(loop);

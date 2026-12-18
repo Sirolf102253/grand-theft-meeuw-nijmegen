@@ -152,7 +152,12 @@ export class Quests {
   }
   get total() { return QUESTS.length; }
   save() { try { localStorage.setItem('nijmegen3d.quests', JSON.stringify([...this.done])); } catch {} }
-  reset() { this.done.clear(); this.save(); }
+  reset() {
+    this.done.clear(); this.save();
+    this.game.mission = null; this.busyT = 0;
+    this.clearProp();
+    for (const g of this.givers) { this.despawn(g); g.leaving = 0; }
+  }
 
   // put a giver on the nearest path or pavement, never inside a building
   place(g) {
