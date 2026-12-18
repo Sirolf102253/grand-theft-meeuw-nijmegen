@@ -401,7 +401,97 @@ function orientPlaza(scene, T, o) {
   scene.add(grp);
 }
 
+// name boards on the Radboud University buildings, and the big sign on top of the Erasmus tower
+function signTex(text, bg, fg, w = 1024, h = 128, font = 'Barlow Condensed, Arial Narrow, Arial, sans-serif') {
+  return canvasTex(w, h, (g) => {
+    g.fillStyle = bg; g.fillRect(0, 0, w, h);
+    g.fillStyle = fg; let fs = h * 0.72; g.font = `800 ${fs}px ${font}`;
+    while (g.measureText(text).width > w * 0.92 && fs > 10) { fs -= 4; g.font = `800 ${fs}px ${font}`; }
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, w / 2, h / 2 + 4);
+  }, false);
+}
+function faculties(scene, T, list) {
+  for (const f of list || []) {
+    const r = f.r; if (!r || r.length < 3) continue;
+    const cx = r.reduce((s, p) => s + p[0], 0) / r.length, cz = r.reduce((s, p) => s + p[1], 0) / r.length;
+    let best = null;
+    for (let k = 0; k < r.length - 1; k++) {
+      const L = Math.hypot(r[k + 1][0] - r[k][0], r[k + 1][1] - r[k][1]);
+      if (!best || L > best.L) best = { L, a: r[k], b: r[k + 1] };
+    }
+    const { L, a, b } = best;
+    const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
+    let nx = -(b[1] - a[1]) / L, nz = (b[0] - a[0]) / L;
+    if ((mx - cx) * nx + (mz - cz) * nz < 0) { nx = -nx; nz = -nz; }
+    const g0 = f.ground ?? T.heightAt(mx + nx * 3, mz + nz * 3);
+    const h = Math.min((f.top ?? g0 + f.levels * 3.6) - g0, f.levels * 3.9 + 2);
+    const w = Math.min(L * 0.7, f.n.length * 0.75 + 3), hh = w / 8;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, hh), new THREE.MeshBasicMaterial({ map: signTex(f.n, '#20262c', '#ffffff') }));
+    m.position.set(mx + nx * 0.4, g0 + Math.max(3.5, h - hh - 1.2), mz + nz * 0.4);
+    m.rotation.y = Math.atan2(nx, nz);
+    scene.add(m);
+    if (f.n === 'Erasmusgebouw' && f.top) {
+      const tex = signTex('RADBOUD UNIVERSITEIT', '#be311e', '#ffffff', 1024, 96);
+      for (const s of [1, -1]) {
+        const big = new THREE.Mesh(new THREE.PlaneGeometry(Math.min(L * 0.9, 34), Math.min(L * 0.9, 34) * 96 / 1024), new THREE.MeshBasicMaterial({ map: tex }));
+        const [tx, tz] = f.topxy || [cx, cz];
+        big.position.set(tx + nx * s * 0.15, f.top + 2.4, tz + nz * s * 0.15);
+        big.rotation.y = Math.atan2(nx * s, nz * s);
+        scene.add(big);
+      }
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.3, Math.min(L * 0.9, 34)), new THREE.MeshLambertMaterial({ color: 0x555a60 }));
+      frame.position.set(...(f.topxy ? [f.topxy[0], f.top + 0.6, f.topxy[1]] : [cx, f.top + 0.6, cz])); frame.rotation.y = Math.atan2(nx, nz) + Math.PI / 2; scene.add(frame);
+    }
+  }
+}
+
+// De Grote Kerk in Elst (1484): brick hall church with a tall west tower and a slate spire, 51 m (3D BAG)
+function elstChurch(scene, T, c) {
+  if (!c || !c.rect) return;
+  const R = c.rect;
+  // long side from R[0] to R[1]; the tower sits at the west end (the smaller x)
+  let A = R[0], B = R[1], C = R[2], D = R[3];
+  const len01 = Math.hypot(B[0] - A[0], B[1] - A[1]), len12 = Math.hypot(C[0] - B[0], C[1] - B[1]);
+  if (len12 > len01) { [A, B, C, D] = [B, C, D, A]; }
+  const L = Math.hypot(B[0] - A[0], B[1] - A[1]), W = Math.hypot(C[0] - B[0], C[1] - B[1]);
+  const cx = (A[0] + B[0] + C[0] + D[0]) / 4, cz = (A[1] + B[1] + C[1] + D[1]) / 4;
+  let dx = (B[0] - A[0]) / L, dz = (B[1] - A[1]) / L;
+  if (dx > 0) { dx = -dx; dz = -dz; }                // local +x points west
+  LANDMARK_ZONES.push({ x0: Math.min(...R.map(p => p[0])) - 1, x1: Math.max(...R.map(p => p[0])) + 1, z0: Math.min(...R.map(p => p[1])) - 1, z1: Math.max(...R.map(p => p[1])) + 1 });
+  const g0 = (c.ground ?? T.heightAt(cx, cz)) - 0.5, topH = (c.top ? c.top - g0 : 52);
+  const grp = new THREE.Group();
+  const wallMat = new THREE.MeshLambertMaterial({ map: gothicTex('#8e5b44', '#26303a') });
+  const plainMat = new THREE.MeshLambertMaterial({ map: brickTex('#8e5b44'), side: THREE.DoubleSide });
+  const roofMat = new THREE.MeshLambertMaterial({ map: slateTex(), side: THREE.DoubleSide });
+  const towerMat = new THREE.MeshLambertMaterial({ map: gothicTex('#86503b', '#1c2126') });
+  const hw = Math.min(W / 2, 11), x0 = -L / 2, x1 = L / 2;
+  const ts = Math.min(10.5, W * 0.48), shaft = Math.max(28, topH * 0.68);
+  // nave and aisles (east of the tower), then a narrower choir with a five-sided end
+  const naveEnd = x1 - 16;
+  grp.add(prism(rect(x0 + 0.5, -hw, naveEnd, hw), 0, 13, wallMat, 8, 13));
+  grp.add(gable(x0 + 0.5, -hw, naveEnd, hw, 13, 25, true, roofMat, plainMat));
+  const ch = hw * 0.68;
+  grp.add(prism([[naveEnd, -ch], [x1 - 4, -ch], [x1, -ch * 0.45], [x1, ch * 0.45], [x1 - 4, ch], [naveEnd, ch]], 0, 12, wallMat, 8, 12));
+  grp.add(gable(naveEnd, -ch, x1 - 4, ch, 12, 21, true, roofMat, plainMat));
+  const apse = new THREE.Mesh(new THREE.ConeGeometry(ch * 1.05, 8, 6), roofMat); apse.position.set(x1 - 3, 16, 0); grp.add(apse);
+  // the west tower: brick shaft with buttresses and a slate spire with four small corner spires
+  const tx = x0 - ts / 2 + 0.5;
+  grp.add(prism(rect(tx - ts / 2, -ts / 2, tx + ts / 2, ts / 2), 0, shaft, towerMat, ts, shaft / 3));
+  for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) grp.add(prism(rect(tx + sx * ts / 2 - 1, sz * ts / 2 - 1, tx + sx * ts / 2 + 1, sz * ts / 2 + 1), 0, shaft * 0.82, plainMat, 4, 4, plainMat));
+  grp.add(octStage(tx, 0, shaft, shaft + 1, ts * 0.72, ts * 0.72, plainMat));
+  grp.add(octStage(tx, 0, shaft + 1, topH - 1.5, ts * 0.62, 0.12, roofMat));
+  for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) grp.add(octStage(tx + sx * ts * 0.4, sz * ts * 0.4, shaft + 1, shaft + 6, 0.7, 0.05, roofMat, 6));
+  const gold = new THREE.MeshPhongMaterial({ color: 0xd4a73a, shininess: 90 });
+  const cock = new THREE.Mesh(new THREE.SphereGeometry(0.35, 8, 6), gold); cock.position.set(tx, topH - 1.2, 0); grp.add(cock);
+  const cross = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.6, 0.1), gold); cross.position.set(tx, topH - 0.2, 0); grp.add(cross);
+  grp.position.set(cx, g0, cz);
+  grp.rotation.y = Math.atan2(-dz, dx);
+  scene.add(grp);
+}
+
 export function buildLandmarks(scene, terrain, lm = {}) {
+  faculties(scene, terrain, lm.faculties);
+  elstChurch(scene, terrain, lm.church);
   orientPlaza(scene, terrain, lm.orient);
   pannenkoekenboot(scene, terrain);
   kruittoren(scene, terrain);

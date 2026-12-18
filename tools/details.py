@@ -90,5 +90,30 @@ if best:
     rect = [[round(x, 2), round(z, 2)] for x, z in list(Polygon(ring).minimum_rotated_rectangle.exterior.coords)[:4]]
     lm['orient'] = {'n': 'Orient Plaza', 'r': ring, 'rect': rect, 'entrance': orient_node, 'park': park,
                     'facade': [fac[1], fac[2]] if fac else None, 'top': top, 'ground': ground}
+# heights from the 3D BAG for the faculty buildings and the church
+import glob as _g
+from shapely.geometry import Polygon as _P, Point as _Pt
+_parts = []
+for fn in _g.glob(f'{RAW}/bag/*.json'):
+    for f in json.load(open(fn))['features']:
+        pr = f['properties']
+        if pr.get('b3_h_70p') is None or not f.get('geometry'):
+            continue
+        c = f['geometry']['coordinates'][0]
+        _parts.append((sum(p[0] for p in c) / len(c) - X0, Y1 - sum(p[1] for p in c) / len(c), pr['b3_h_70p'], pr.get('b3_h_maaiveld')))
+def _heights(ring):
+    poly = _P(ring).buffer(2)
+    tops = [(t, g, x, z) for x, z, t, g in _parts if poly.contains(_Pt(x, z))]
+    if not tops:
+        return None, None, None
+    t = max(tops)
+    gs = [q[1] for q in tops if q[1] is not None]
+    return t[0], (min(gs) if gs else None), [round(t[2], 1), round(t[3], 1)]
+for f in lm['faculties']:
+    f['top'], f['ground'], f['topxy'] = _heights(f['r'])
+if lm['church']:
+    c = lm['church']
+    c['top'], c['ground'], _ = _heights(c['r'])
+    c['rect'] = [[round(x, 2), round(z, 2)] for x, z in list(_P(c['r']).minimum_rotated_rectangle.exterior.coords)[:4]]
 json.dump(lm, open(f'{OUT}/landmarks.json', 'w'), separators=(',', ':'))
 print('props', len(props), 'faculties', len(lm['faculties']), 'ovatonde parts', len(lm['ovatonde']), 'orient', bool(lm['orient']))
