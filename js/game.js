@@ -161,6 +161,26 @@ function rubberDuck() {
   return g;
 }
 
+// a yellow commuter train carriage, 25 m; cab at the front (+z) if cab
+function trainCar(cab) {
+  const Y = '#f2c318', B = '#1d2f5a', G = '#3a3f46', W = '#20262c';
+  const parts = [
+    coloredBox(2.9, 0.5, 24, 0, 0.75, 0, '#222'),
+    coloredBox(2.95, 1.25, 24, 0, 1.6, 0, Y),
+    coloredBox(2.97, 1.0, 22.6, 0, 2.75, -0.2, W),
+    coloredBox(2.95, 0.55, 24, 0, 3.5, 0, Y),
+    coloredBox(2.6, 0.35, 23.6, 0, 3.95, 0, G),
+    coloredBox(2.98, 0.12, 24, 0, 2.18, 0, B),
+  ];
+  for (const z of [-7, 4]) for (const s of [-1, 1]) parts.push(coloredBox(0.05, 2.3, 1.4, s * 1.49, 2.0, z, '#e0a800'));
+  if (cab) {
+    parts.push(coloredBox(2.95, 2.2, 1.6, 0, 2.15, 12.6, Y), coloredBox(2.6, 1.0, 0.25, 0, 2.95, 13.45, W),
+      coloredBox(0.4, 0.2, 0.1, -0.9, 1.3, 13.45, '#fff8d0'), coloredBox(0.4, 0.2, 0.1, 0.9, 1.3, 13.45, '#fff8d0'),
+      coloredBox(2.6, 0.25, 0.2, 0, 0.9, 13.4, '#c8102e'), coloredBox(0.15, 0.8, 0.9, 0, 4.4, 9, '#111'));
+  }
+  return merge(parts);
+}
+
 const SHIRTS = ['#c0392b', '#2e86c1', '#27ae60', '#f1c40f', '#8e44ad', '#ecf0f1', '#34495e', '#e67e22', '#16a085', '#d35400', '#7f8c8d'];
 const SKINS = ['#f1c7a6', '#e0b08f', '#c68e6a', '#8d5b3c', '#5c3a24'];
 
@@ -244,6 +264,7 @@ export class Game {
     this.mission = null;
     this.maxCars = api.touch ? 9 : 16;
     this.maxPeds = api.touch ? 22 : 40;
+    this.trains = []; this.maxTrains = api.touch ? 2 : 3;
     this.maxBikes = api.touch ? 5 : 10;
     this.maxIdle = api.touch ? 8 : 16;
     this.fries = 0;
@@ -280,7 +301,7 @@ export class Game {
     for (const t of this.world.tiles) {
       if (!t.data || t.data === 'loading' || t.dist > 1100) continue;
       for (const r of t.data.roads) {
-        if (r.kind > 5 || r.kind === 4) continue;
+        if (r.kind === 6) continue;   // runways; cycle paths and rails are part of the network too
         const p = r.pts, n = p.length / 3;
         if (n < 2) continue;
         if (!r.cum) {
@@ -822,7 +843,79 @@ export class Game {
     this.gulls.instanceMatrix.needsUpdate = true;
   }
 
+  // ---------------------------------------------------------- trains on the real railway
+  spawnTrain(px, pz) {
+    const at = this.randomRoadPoint(px, pz, 350, 1000, [7]);
+    if (!at) return null;
+    const n = 3 + (Math.random() < 0.4 ? 1 : 0);
+    const cars = [];
+    for (let k = 0; k < n; k++) {
+      const m = new THREE.Mesh(trainCar(k === 0 || k === n - 1), vcMat);
+      if (k === n - 1) m.userData.flip = true;
+      this.scene.add(m); cars.push(m);
+    }
+    const tr = { r: at.r, s: at.s, dir: Math.random() < 0.5 ? 1 : -1, speed: 0, target: rnd(24, 33), cars, trail: [], hornT: 0, stopT: 0, pos: new THREE.Vector3(), heading: 0 };
+    // run it a little so the carriages have a trail to follow
+    for (let k = 0; k < 130; k++) this.moveTrain(tr, 1);
+    this.trains.push(tr);
+    return tr;
+  }
+  moveTrain(tr, dist) {
+    tr.s += tr.dir * dist;
+    if (tr.s > tr.r.len || tr.s < 0) this.next(tr, [7]);
+    const q = this.sample(tr.r, tr.s, tmpS);
+    const hx = q.dx * tr.dir, hz = q.dz * tr.dir;
+    const off = tr.r.width >= 7 ? 1.75 : 0;          // keep right on double track
+    const y = (tr.r.bridge ? q.y : Math.max(q.y, this.world.terrain.heightAt(q.x, q.z))) + 0.45;
+    const x = q.x - hz * off, z = q.z + hx * off;
+    const last = tr.trail[tr.trail.length - 1];
+    if (!last || Math.hypot(x - last[0], z - last[2]) > 1) { tr.trail.push([x, y, z]); if (tr.trail.length > 140) tr.trail.shift(); }
+    tr.pos.set(x, y, z);
+  }
+  updateTrains(dt, player, playerMode) {
+    const px = player.pos.x, pz = player.pos.z;
+    if (this.trains.length < this.maxTrains && this.roads.some(r => r.kind === 7)) this.spawnTrain(px, pz);
+    for (const tr of [...this.trains]) {
+      if (Math.hypot(tr.pos.x - px, tr.pos.z - pz) > 1600) { tr.cars.forEach(m => { this.scene.remove(m); m.geometry.dispose(); }); this.trains.splice(this.trains.indexOf(tr), 1); continue; }
+      tr.speed += Math.max(-4 * dt, Math.min(1.2 * dt, tr.target - tr.speed));
+      this.moveTrain(tr, tr.speed * dt);
+      // place the carriages along the trail behind the front
+      let need = 0, k = tr.trail.length - 1, acc = 0;
+      tr.cars.forEach((m, i) => {
+        need = i * 25.6 + 12;
+        while (k > 0 && acc + Math.hypot(tr.trail[k][0] - tr.trail[k - 1][0], tr.trail[k][2] - tr.trail[k - 1][2]) < need) { acc += Math.hypot(tr.trail[k][0] - tr.trail[k - 1][0], tr.trail[k][2] - tr.trail[k - 1][2]); k--; }
+        const a = tr.trail[Math.max(0, k)], b = tr.trail[Math.min(tr.trail.length - 1, k + 12)] || a;
+        m.position.set(a[0], a[1], a[2]);
+        m.rotation.y = Math.atan2(b[0] - a[0], b[2] - a[2]) + (m.userData.flip ? Math.PI : 0);
+      });
+      // horn when it comes near you
+      const d = Math.hypot(tr.pos.x - px, tr.pos.z - pz);
+      tr.hornT -= dt;
+      if (d < 120 && tr.hornT < 0) { tr.hornT = 9; this.sound.trainHorn?.(1 - d / 140); }
+      // anything on the track gets hit
+      if (playerMode === 'car' || playerMode === 'foot') {
+        for (const m of tr.cars) {
+          const dx = px - m.position.x, dz = pz - m.position.z;
+          const fx = Math.sin(m.rotation.y), fz = Math.cos(m.rotation.y);
+          const along = dx * fx + dz * fz, side = dx * fz - dz * fx;
+          if (Math.abs(along) < 13 && Math.abs(side) < 2.2 && Math.abs(player.pos.y - m.position.y) < 4) {
+            const push = Math.sign(side || 1);
+            player.pos.x += fz * push * 6; player.pos.z -= fx * push * 6;
+            if (player.vy !== undefined) player.vy = 9;
+            player.speed = 0;
+            this.sound.crash(1.2); this.sound.trainHorn?.(1);
+            this.api.toast(pick(['Aangereden door de Sprinter!', 'Pas op voor de trein!', 'De Sprinter wint altijd']));
+            tr.speed *= 0.5;
+            break;
+          }
+        }
+      }
+    }
+  }
+
   reset() {
+    for (const tr of this.trains || []) tr.cars.forEach(m => this.scene.remove(m));
+    this.trains = [];
     for (const c of [...this.cars, ...this.police]) this.removeCar(c);
     for (const p of this.peds) this.scene.remove(p.mesh);
     this.peds = [];
@@ -841,6 +934,7 @@ export class Game {
     this.updateDuck(dt, player, playerMode);
     this.updateGulls(dt);
     this.updatePolice(dt, player, playerMode);
+    this.updateTrains(dt, player, playerMode);
     this.updateMission(dt, player);
   }
 }

@@ -662,11 +662,13 @@ async function boot(saved) {
       new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = BASE + 'overview.jpg'; }),
     ]);
     meta = m; ovImg = img;
+    meta.lm = await fetch(BASE + 'landmarks.json').then(r => r.ok ? r.json() : {}).catch(() => ({}));
     const shops = await fetch(BASE + 'shops.json').then(r => r.ok ? r.json() : []).catch(() => []);
     bar.style.width = '45%';
     world = new World(scene, terrain, meta, BASE);
     await world.init(img, renderer);
     world.setShops(shops);
+    world.setProps(await fetch(BASE + 'props.json').then(r => r.ok ? r.json() : []).catch(() => []));
     world.sharp = new Set(await fetch(BASE + 'hires.json').then(r => r.ok ? r.json() : []).catch(() => []));
     buildAreaIndex();
     vehicles.car = new Car(world); vehicles.plane = new Plane(world); vehicles.boat = new Boat(world); vehicles.bird = new Bird(world);

@@ -127,6 +127,11 @@ export class Sound {
   }
   ok() { return this.ctx && this.ctx.state === 'running'; }
 
+  trainHorn(vol = 1) {
+    if (!this.ok()) return;
+    // two-tone train horn
+    for (const [f, at] of [[370, 0], [311, 0.55]]) { this.tone('sawtooth', f, f, 0.5, 0.22 * vol + 0.01, at); this.tone('square', f * 1.5, f * 1.5, 0.5, 0.08 * vol + 0.01, at); }
+  }
   horn() {
     if (!this.ok()) return;
     // a silly three-tone honk

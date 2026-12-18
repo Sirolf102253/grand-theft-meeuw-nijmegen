@@ -295,7 +295,114 @@ function pannenkoekenboot(scene, T) {
   scene.add(g);
 }
 
-export function buildLandmarks(scene, terrain) {
+// Orient Plaza (Kerkenbos), after a photo of the building: cream walls with tall round-arched
+// windows between red pilasters, a green tiled roof skirt with a red fascia, a set-back upper
+// storey with small red-framed windows, a green hipped pagoda roof with upturned corners and a
+// small turret, a red entrance awning with the name and purple flags.
+const at3 = (m, x, y, z) => { m.position.set(x, y, z); return m; };
+function orientPlaza(scene, T, o) {
+  if (!o || !o.rect) return;
+  const R = o.rect;
+  // the long side runs from R[0] to R[1]
+  const cx = R.reduce((s, p) => s + p[0], 0) / 4, cz = R.reduce((s, p) => s + p[1], 0) / 4;
+  const ux = (R[1][0] - R[0][0]), uz = (R[1][1] - R[0][1]), Lu = Math.hypot(ux, uz);
+  const vx = (R[3][0] - R[0][0]), vz = (R[3][1] - R[0][1]), Lv = Math.hypot(vx, vz);
+  const ang = Math.atan2(ux, uz);                    // local +z along the long side
+  let xs = Math.min(Lu, Lv), zs = Math.max(Lu, Lv);
+  const long = Lu >= Lv;
+  const rot = long ? ang : Math.atan2(vx, vz);
+  LANDMARK_ZONES.push({ x0: Math.min(...R.map(p => p[0])) - 1, x1: Math.max(...R.map(p => p[0])) + 1, z0: Math.min(...R.map(p => p[1])) - 1, z1: Math.max(...R.map(p => p[1])) + 1 });
+  const g0 = (o.ground || T.heightAt(cx, cz)) - 0.3;
+  const H1 = 8.4, H2 = 11.4, top = o.top ? o.top - g0 : 14.2;
+  const arch = new THREE.MeshLambertMaterial({ map: canvasTex(128, 256, (g, w, h) => {
+    g.fillStyle = '#efe9dc'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#b3121b'; g.fillRect(0, 0, 12, h); g.fillRect(w - 12, 0, 12, h);      // red pilasters
+    g.fillStyle = '#2a3440'; g.beginPath(); g.moveTo(26, h - 14); g.lineTo(26, 92); g.arc(64, 92, 38, Math.PI, 0); g.lineTo(102, h - 14); g.closePath(); g.fill();
+    g.strokeStyle = '#efe9dc'; g.lineWidth = 3; g.beginPath(); g.moveTo(64, 56); g.lineTo(64, h - 14); g.moveTo(26, 150); g.lineTo(102, 150); g.stroke();
+    g.fillStyle = 'rgba(160,190,210,.25)'; g.fillRect(30, 100, 30, 120);
+  }) });
+  const upper = new THREE.MeshLambertMaterial({ map: canvasTex(128, 128, (g, w, h) => {
+    g.fillStyle = '#efe9dc'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#b3121b'; g.fillRect(36, 30, 56, 64); g.fillStyle = '#26303a'; g.fillRect(42, 36, 44, 52);
+    g.fillStyle = '#b3121b'; g.fillRect(62, 36, 4, 52);
+  }) });
+  const tiles = new THREE.MeshLambertMaterial({ map: canvasTex(128, 128, (g, w, h) => {
+    g.fillStyle = '#1f6f63'; g.fillRect(0, 0, w, h);
+    for (let x = 0; x < w; x += 12) { g.fillStyle = 'rgba(255,255,255,.2)'; g.fillRect(x, 0, 4, h); g.fillStyle = 'rgba(0,0,0,.28)'; g.fillRect(x + 9, 0, 3, h); }
+    for (let y = 0; y < h; y += 16) { g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(0, y, w, 2); }
+  }), side: THREE.DoubleSide });
+  const red = new THREE.MeshLambertMaterial({ color: 0xb3121b }), white = new THREE.MeshLambertMaterial({ color: 0xefe9dc });
+  const grp = new THREE.Group();
+  // walls of a centred rectangle in local coordinates (x across, z along)
+  const ring = (hx, hz) => [[-hx, -hz], [hx, -hz], [hx, hz], [-hx, hz]];
+  grp.add(prism(ring(xs / 2, zs / 2), 0, H1, arch, 4.4, H1));
+  const capTop = (hx, hz, y, mat) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(hx * 2, hz * 2), mat); m.rotation.x = -Math.PI / 2; m.position.y = y; grp.add(m); };
+  // red fascia and the green roof skirt, sloping in to the upper storey
+  grp.add(prism(ring(xs / 2 + 0.15, zs / 2 + 0.15), H1 - 0.5, H1, red, 4, 1));
+  const skirt = (hx0, hz0, y0, hx1, hz1, y1) => {
+    const P = [], U = [];
+    const a = ring(hx0, hz0), b = ring(hx1, hz1);
+    for (let k = 0; k < 4; k++) {
+      const p0 = a[k], p1 = a[(k + 1) % 4], q0 = b[k], q1 = b[(k + 1) % 4];
+      P.push(p0[0], y0, p0[1], p1[0], y0, p1[1], q1[0], y1, q1[1], p0[0], y0, p0[1], q1[0], y1, q1[1], q0[0], y1, q0[1]);
+      const L0 = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) / 3;
+      U.push(0, 0, L0, 0, L0, 1, 0, 0, L0, 1, 0, 1);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
+    geo.computeVertexNormals();
+    grp.add(new THREE.Mesh(geo, tiles));
+  };
+  skirt(xs / 2 + 1.6, zs / 2 + 1.6, H1 - 0.3, xs / 2 - 3, zs / 2 - 3, H1 + 1.4);
+  // the set-back upper storey and the hipped pagoda roof
+  grp.add(prism(ring(xs / 2 - 3, zs / 2 - 3), H1 + 1.2, H2, upper, 3.2, H2 - H1));
+  grp.add(prism(ring(xs / 2 - 2.85, zs / 2 - 2.85), H2 - 0.4, H2, red, 4, 1));
+  const ridgeH = Math.max(H2 + 2.2, top - 0.8);
+  skirt(xs / 2 - 1.6, zs / 2 - 1.6, H2 - 0.2, 0.6, zs / 2 - 1.6 - (xs / 2 - 2.2), ridgeH);
+  capTop(0.6, zs / 2 - 1.6 - (xs / 2 - 2.2), ridgeH, tiles);
+  const gold = new THREE.MeshPhongMaterial({ color: 0xd4a73a, shininess: 80, specular: 0xffe7a0 });
+  // upturned corners on both roofs
+  for (const [hx, hz, y] of [[xs / 2 + 1.6, zs / 2 + 1.6, H1 - 0.3], [xs / 2 - 1.6, zs / 2 - 1.6, H2 - 0.2]]) {
+    for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+      const c = new THREE.Mesh(new THREE.ConeGeometry(0.28, 1.5, 6), tiles);
+      c.position.set(sx * hx, y + 0.45, sz * hz); c.rotation.set(sz * 0.8, 0, -sx * 0.8); grp.add(c);
+    }
+  }
+  // the turret in the middle of the ridge with a spike, and spikes at the ridge ends
+  const tur = new THREE.Mesh(new THREE.ConeGeometry(2.4, 2.0, 4, 1), tiles); tur.rotation.y = Math.PI / 4; tur.position.y = ridgeH + 1.3; grp.add(tur);
+  grp.add(prism(ring(1.3, 1.3), ridgeH, ridgeH + 0.4, red, 2, 1));
+  for (const z of [0, -(zs / 2 - 1.6 - (xs / 2 - 2.2)), zs / 2 - 1.6 - (xs / 2 - 2.2)]) {
+    const sp = new THREE.Mesh(new THREE.ConeGeometry(0.12, z === 0 ? 1.6 : 1.0, 6), gold); sp.position.set(0, ridgeH + (z === 0 ? 3.0 : 0.5), z); grp.add(sp);
+  }
+  // entrance on the side facing the car park: red awning with the name, purple flags
+  const toPark = Math.atan2(o.park[0] - cx, o.park[1] - cz) - rot;
+  const side = Math.abs(Math.sin(toPark)) > Math.abs(Math.cos(toPark)) ? [Math.sign(Math.sin(toPark)), 0] : [0, Math.sign(Math.cos(toPark))];
+  const ex = side[0] * (xs / 2 + 1.6), ez = side[1] * (zs / 2 + 1.6);
+  const aw = new THREE.Group();
+  aw.add(at3(new THREE.Mesh(new THREE.BoxGeometry(7, 0.5, 3.2), red), 0, 3.6, 0));
+  for (const s of [-3.3, 3.3]) aw.add(at3(new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 3.4, 8), white), s, 1.7, 1.4));
+  const name = canvasTex(512, 64, (g, w, h) => { g.fillStyle = '#b3121b'; g.fillRect(0, 0, w, h); g.fillStyle = '#ffffff'; g.font = 'italic 600 44px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('Orient Plaza', w / 2, h / 2 + 2); }, false);
+  const nm = new THREE.Mesh(new THREE.PlaneGeometry(6.8, 0.85), new THREE.MeshBasicMaterial({ map: name })); nm.position.set(0, 3.6, 1.62); aw.add(nm);
+  aw.position.set(ex - side[0] * 1.4, 0, ez - side[1] * 1.4);
+  aw.rotation.y = Math.atan2(side[0], side[1]);
+  grp.add(aw);
+  const purple = new THREE.MeshLambertMaterial({ color: 0x7a2a7a, side: THREE.DoubleSide });
+  for (let k = 0; k < 3; k++) {
+    const f = new THREE.Group();
+    f.add(at3(new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 8, 6), white), 0, 4, 0));
+    f.add(at3(new THREE.Mesh(new THREE.PlaneGeometry(0.9, 2.6), purple), 0.5, 6.4, 0));
+    const along = (k - 1) * 2.2 + 8;
+    f.position.set(side[0] ? side[0] * (xs / 2 + 9) : along, 0, side[1] ? side[1] * (zs / 2 + 9) : along);
+    grp.add(f);
+  }
+  grp.position.set(cx, g0, cz);
+  grp.rotation.y = rot;
+  scene.add(grp);
+}
+
+export function buildLandmarks(scene, terrain, lm = {}) {
+  orientPlaza(scene, terrain, lm.orient);
   pannenkoekenboot(scene, terrain);
   kruittoren(scene, terrain);
   stevenskerk(scene, terrain);

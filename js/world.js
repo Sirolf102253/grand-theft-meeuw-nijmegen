@@ -1,6 +1,7 @@
 // World data: terrain grid, streamed 1 km tiles (aerial, buildings, trees, roads, water).
 import * as THREE from 'three';
 import { buildLandmarks, inLandmark } from './landmarks.js';
+import { buildProps } from './props.js';
 
 export const SIZE = 17000;
 export const TILE = 1000;
@@ -542,7 +543,7 @@ export class World {
       this.setTerrain(t, 50);
     }
     this.buildBridgeArches();
-    buildLandmarks(this.scene, this.terrain);
+    buildLandmarks(this.scene, this.terrain, this.meta.lm || {});
   }
 
   tileAt(x, z) {
@@ -1294,9 +1295,19 @@ export class World {
       meshes.push(pts);
     }
     this.buildShops(t, meshes);
+    buildProps(this, t, meshes);
     meshes.forEach(m => t.group.add(m));
     t.roads = meshes;
     t.state.roads = true;
+  }
+
+  setProps(list) {
+    this.propsByTile = new Map();
+    for (const s of list) {
+      const key = Math.floor(s[2] / TILE) * NT + Math.floor(s[1] / TILE);
+      let a = this.propsByTile.get(key); if (!a) this.propsByTile.set(key, a = []);
+      a.push(s);
+    }
   }
 
   setShops(list) {
