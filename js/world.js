@@ -629,7 +629,7 @@ export class World {
       // sharp centre photos only close by: on phones just the tile you are in
       const sharpR = this.lite ? 1 : 450;
       t.want.sharp = this.sharp?.has(`${t.i}_${t.j}`) && d < sharpR;
-      if (t.state.sharp && d > sharpR + 250) this.dropSharp(t);
+      if (t.state.sharp && t.state.sharp !== 'failed' && d > sharpR + 250) this.dropSharp(t);
       if (t.state.build && d > R.build + 400) this.drop(t, 'build');
       if (t.state.trees && d > R.trees + 300) this.drop(t, 'trees');
       if (t.state.roads && d > R.roads + 400) this.drop(t, 'roads');
@@ -655,17 +655,31 @@ export class World {
     return this.tiles.filter(t => t.data === 'loading' || t.state.tex === 'loading').length;
   }
 
+  // the 1 km photos come four to a file (2 x 2 km); each tile shows its quarter
   loadTex(t) {
     t.state.tex = 'loading';
-    this.texLoader.load(`${this.base}tiles/a_${t.i}_${t.j}.jpg`, (tex) => {
-      if (t.state.tex !== 'loading') { tex.dispose(); return; }
+    const key = `${t.i >> 1}_${t.j >> 1}`;
+    this.quads ||= new Map();
+    let q = this.quads.get(key);
+    if (!q) {
+      q = { users: 0, promise: new Promise((res, rej) => this.texLoader.load(`${this.base}tiles/q_${key}.jpg`, res, undefined, rej)) };
+      this.quads.set(key, q);
+    }
+    q.users++;
+    t.quad = q;
+    q.promise.then((base) => {
+      if (t.state.tex !== 'loading') return;
+      const tex = base.clone();
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.anisotropy = this.anisotropy;
       tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+      tex.repeat.set(0.5, 0.5);
+      tex.offset.set((t.i & 1) * 0.5, (t.j & 1) ? 0 : 0.5);
+      tex.needsUpdate = true;
       t.hiTex = tex;
       t.state.tex = true;
       this.applyMap(t);
-    }, undefined, () => { t.state.tex = false; });
+    }, () => { t.state.tex = false; q.users--; this.quads.delete(key); });
   }
 
   // the sharpest photo the tile has loaded: 0.5 m in the centre, 1.3 m elsewhere, 8 m far away
@@ -676,6 +690,11 @@ export class World {
 
   dropTex(t) {
     if (t.hiTex) { t.hiTex.dispose(); t.hiTex = null; }
+    if (t.quad && --t.quad.users <= 0) {
+      t.quad.promise.then(b => b.dispose(), () => {});
+      for (const [k, v] of this.quads) if (v === t.quad) this.quads.delete(k);
+    }
+    t.quad = null;
     t.state.tex = false;
     this.applyMap(t);
   }
@@ -690,7 +709,7 @@ export class World {
       t.sharpTex = tex;
       t.state.sharp = true;
       this.applyMap(t);
-    }, undefined, () => { t.state.sharp = false; });
+    }, undefined, () => { t.state.sharp = 'failed'; });
   }
 
   dropSharp(t) {
@@ -1379,7 +1398,30 @@ export class World {
           curve.push(new THREE.Vector3(mx + ux * tt - uz * off, y, mz + uz * tt + ux * off));
         }
         const c = new THREE.CatmullRomCurve3(curve);
-        grp.add(new THREE.Mesh(new THREE.TubeGeometry(c, 80, s.twin ? 1.6 : 2.6, 6), s.mat));
+        grp.add(new THREE.Mesh(new THREE.TubeGeometry(c, 80, s.twin ? 1.3 : 2.6, 6), s.mat));
+        if (s.twin) {
+          // the Waalbrug's arches are trusses: an upper chord, with verticals and diagonals in between
+          const depth = (k) => 2.5 + 5.5 * Math.sin(Math.PI * k / 40);
+          const upper = curve.map((p, k) => p.clone().setY(p.y + depth(k)));
+          grp.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(upper), 80, 1.0, 6), s.mat));
+          const parts = [];
+          const strut = (p, q, r) => {
+            const len = p.distanceTo(q);
+            const g = new THREE.CylinderGeometry(r, r, len, 5).toNonIndexed();
+            g.applyMatrix4(new THREE.Matrix4().compose(p.clone().add(q).multiplyScalar(0.5), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), q.clone().sub(p).normalize()), new THREE.Vector3(1, 1, 1)));
+            parts.push(g);
+          };
+          for (let k = 1; k < 40; k++) {
+            strut(curve[k], upper[k], 0.35);
+            strut(k % 2 ? curve[k] : upper[k], k % 2 ? upper[k + 1] : curve[k + 1], 0.28);
+          }
+          const P = [], N = [];
+          for (const g of parts) { P.push(...g.attributes.position.array); N.push(...g.attributes.normal.array); }
+          const tg = new THREE.BufferGeometry();
+          tg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+          tg.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
+          grp.add(new THREE.Mesh(tg, s.mat));
+        }
         // hangers
         for (let k = 2; k < 40; k += 2) {
           const top = curve[k];

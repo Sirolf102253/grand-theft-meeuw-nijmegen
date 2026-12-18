@@ -118,6 +118,11 @@ body.touch .kb{display:none}
 #bar{height:100%;width:0;background:var(--acc);transition:width .3s}
 #status{font-size:14px;opacity:.85;margin:8px 0 14px;color:#fff}
 #start{background:var(--acc);color:#111;border:0;font:800 24px 'Barlow Condensed',system-ui;min-height:54px;padding:0 40px;border-radius:12px;box-shadow:0 6px 0 #a88900}
+#picks{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;max-width:760px}
+@media (max-width:700px){#picks{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}#picks button{flex:none}#picks::before{display:none}}
+#picks:empty{display:none}
+#picks::before{content:'Of begin bij:';width:100%;font-size:14px;color:#fff;opacity:.85}
+#picks button{min-height:36px;padding:0 12px;font-size:14px;background:rgba(14,20,28,.65)}
 #start:disabled{opacity:.6;box-shadow:none}
 #src{font-size:13px;opacity:.75;margin-top:14px;color:#fff}
 @media (prefers-reduced-motion:reduce){#gull{animation:none}}
@@ -158,6 +163,7 @@ body.touch .kb{display:none}
     <button id="gotoBtn">Ga naar</button>
     <button id="mapBtn">Kaart</button>
     <button id="time">Tijd: dag</button>
+    <button id="weatherBtn">Weer: zon</button>
     <button id="camBtn">Camera</button>
     <button id="helpBtn">Besturing</button>
     <button id="soundBtn">Geluid: aan</button>
@@ -191,7 +197,7 @@ body.touch .kb{display:none}
     <tr><td>Vliegtuig</td><td><span class="kb"><kbd>W</kbd> stijgen, <kbd>S</kbd> dalen, <kbd>A</kbd><kbd>D</kbd> bochten, <kbd>Shift</kbd> vol gas, <kbd>Ctrl</kbd> langzaam. </span>Rustig aan de grond zetten kan; te steil is neerstorten.</td></tr>
     <tr><td>Boot</td><td>Vaar over de Waal, het Maas-Waalkanaal en de plassen. Op het droge loop je vast.</td></tr>
     <tr><td>Vogel</td><td><span class="kb"><kbd>Spatie</kbd> flappen, </span>stuur als het vliegtuig. Je kunt landen op daken.</td></tr>
-    <tr><td>Overal</td><td><span class="kb"><kbd>1</kbd>–<kbd>4</kbd> voertuig, <kbd>M</kbd> kaart, <kbd>N</kbd> dag/nacht, <kbd>C</kbd> camera, <kbd>5</kbd> lopen, <kbd>F</kbd> in/uitstappen, <kbd>J</kbd> klussen, <kbd>R</kbd> terugzetten, <kbd>T</kbd> toeter, <kbd>V</kbd> geluid, <kbd>Esc</kbd> menu. </span>Sleep om rond te kijken, scroll of knijp om te zoomen.</td></tr>
+    <tr><td>Overal</td><td><span class="kb"><kbd>1</kbd>–<kbd>4</kbd> voertuig, <kbd>M</kbd> kaart, <kbd>N</kbd> dag/nacht, <kbd>B</kbd> weer, <kbd>C</kbd> camera, <kbd>5</kbd> lopen, <kbd>F</kbd> in/uitstappen, <kbd>J</kbd> klussen, <kbd>R</kbd> terugzetten, <kbd>T</kbd> toeter, <kbd>V</kbd> geluid, <kbd>Esc</kbd> menu. </span>Sleep om rond te kijken, scroll of knijp om te zoomen.</td></tr>
   </table>
   <p>Gebouwd met open data: AHN (hoogte en bomen), 3D BAG (gebouwen), BRT TOP10NL (wegen, spoor, water), CBS wijken en buurten, en PDOK luchtfoto's.</p>
 </div></div>
@@ -246,6 +252,7 @@ body.touch .kb{display:none}
     <div id="prog"><div id="bar"></div></div>
     <div id="status">Laden…</div>
     <button id="start" disabled>Even geduld</button>
+    <div id="picks"></div>
     <div id="src">Bronnen: AHN, 3D BAG, BRT TOP10NL, CBS, PDOK luchtfoto, © OpenStreetMap-bijdragers</div>
   </div>
 </div>

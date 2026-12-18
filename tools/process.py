@@ -485,12 +485,14 @@ for i in range(NT):
     for j in range(NT):
         rx, ry = X0 + i * 1000, Y1 - (j + 1) * 1000
         im = Image.open(f'{RAW}/aerial/{rx}_{ry}.jpg').convert('RGB')
-        im.resize((768, 768), Image.LANCZOS).save(f'{OUT}/tiles/a_{i}_{j}.jpg', quality=70, optimize=True, progressive=True)
         s = 2048 / NT
         x0, y0 = round(i * s), round(j * s)
         x1, y1 = round((i + 1) * s), round((j + 1) * s)
         ov.paste(im.resize((x1 - x0, y1 - y0), Image.LANCZOS), (x0, y0))
 ov.save(f'{OUT}/overview.jpg', quality=78, optimize=True, progressive=True)
+# 1 km tiles packed per 2 x 2 km (see pack_aerial.py)
+import subprocess
+subprocess.run([sys.executable, os.path.join(os.path.dirname(__file__), 'pack_aerial.py'), RAW, OUT], check=True)
 ov.resize((512, 512), Image.LANCZOS).save(f'{OUT}/overview_small.jpg', quality=75)
 
 # ---------------------------------------------------------------- tile binaries

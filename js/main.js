@@ -61,6 +61,35 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(20000, 32, 16), skyMat);
 sky.renderOrder = -1;
 scene.add(sky);
 
+// rain: short streaks in a box that follows the camera
+const RAIN_N = isTouch ? 1500 : 4000;
+const rainPos = new Float32Array(RAIN_N * 6);
+for (let i = 0; i < RAIN_N; i++) { const x = (Math.random() - 0.5) * 90, y = Math.random() * 50, z = (Math.random() - 0.5) * 90; rainPos.set([x, y, z, x - 0.05, y - 0.9, z], i * 6); }
+const rainGeo = new THREE.BufferGeometry();
+rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3));
+const rain = new THREE.LineSegments(rainGeo, new THREE.LineBasicMaterial({ color: 0xc9d4de, transparent: true, opacity: 0.45, fog: false }));
+rain.frustumCulled = false; rain.visible = false;
+scene.add(rain);
+function updateRain(dt) {
+  if (!rain.visible) return;
+  const p = rainGeo.attributes.position.array;
+  for (let i = 0; i < RAIN_N; i++) {
+    let y = p[i * 6 + 1] - 22 * dt;
+    if (y < -5) y += 50;
+    p[i * 6 + 1] = y; p[i * 6 + 4] = y - 0.9;
+  }
+  rainGeo.attributes.position.needsUpdate = true;
+  rain.position.set(camera.position.x, camera.position.y - 20, camera.position.z);
+}
+function cycleWeather() {
+  weather = { zon: 'bewolkt', bewolkt: 'regen', regen: 'zon' }[weather];
+  applyTime(timeName);
+  sound.rain?.(weather === 'regen' ? 1 : 0);
+  toast({ zon: 'De zon breekt door', bewolkt: 'Het betrekt…', regen: pick(['Typisch Nijmeegs weertje', 'Daar komt de bui', 'Fietsers, pak je poncho']) }[weather]);
+  saveSettings();
+}
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
+
 const TIMES = {
   dag: { sun: [-0.45, 0.78, 0.5], sunC: '#fff3e0', sunI: 2.6, sky: '#bcd4ec', gnd: '#6b6455', hemiI: 2.2, top: '#3f7fcf', hor: '#c6dcec', fog: '#bdd2e2', glow: '#fff2d0', night: 0, stars: 0 },
   avond: { sun: [-0.8, 0.13, 0.58], sunC: '#ffad6a', sunI: 2.2, sky: '#b49aa6', gnd: '#5a4a40', hemiI: 1.2, top: '#36507f', hor: '#f0a878', fog: '#d6a184', glow: '#ffb070', night: 0.45, stars: 0 },
@@ -72,9 +101,17 @@ let world, terrain, meta;
 const vehicles = {};
 let mode = 'car', veh;
 
+// weather on top of the time of day: 0 sun, 0.6 clouds, 1 rain
+const WEATHER = { zon: 0, bewolkt: 0.6, regen: 1 };
+let weather = 'zon', weatherFog = 1;
 function applyTime(name) {
   timeName = name;
-  const t = TIMES[name];
+  const t0 = TIMES[name], w = WEATHER[weather];
+  const night = t0.night > 0.9;
+  const grey = (c, g) => '#' + new THREE.Color(c).lerp(new THREE.Color(night ? '#141820' : g), w * 0.85).getHexString();
+  const t = { ...t0, sunI: t0.sunI * (1 - 0.65 * w), hemiI: t0.hemiI * (1 + 0.15 * w), top: grey(t0.top, '#7d868f'), hor: grey(t0.hor, '#a7aeb4'),
+    fog: grey(t0.fog, '#a2a9af'), glow: '#' + new THREE.Color(t0.glow).multiplyScalar(1 - w).getHexString(), stars: t0.stars * (1 - w), sky: grey(t0.sky, '#b5bcc2') };
+  weatherFog = 1 - 0.55 * w;
   const d = new THREE.Vector3(...t.sun).normalize();
   sun.position.copy(d).multiplyScalar(1000);
   sun.color.set(t.sunC); sun.intensity = t.sunI;
@@ -83,6 +120,7 @@ function applyTime(name) {
   skyMat.uniforms.top.value.set(t.top); skyMat.uniforms.hor.value.set(t.hor);
   skyMat.uniforms.sunDir.value.copy(d); skyMat.uniforms.sunGlow.value.set(t.glow);
   skyMat.uniforms.stars.value = t.stars;
+  rain.visible = weather === 'regen';
   if (world) {
     const u = world.wallMat.uniforms;
     u.sunDir.value.copy(d);
@@ -94,6 +132,7 @@ function applyTime(name) {
     for (const v of Object.values(vehicles)) v.setNight(t.night);
   }
   $('time').textContent = 'Tijd: ' + { dag: 'dag', avond: 'avond', nacht: 'nacht' }[name];
+  $('weatherBtn').textContent = 'Weer: ' + weather;
   saveSettings();
 }
 
@@ -106,6 +145,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyC') cycleCam();
   if (e.code === 'KeyM') toggleMap();
   if (e.code === 'KeyN') cycleTime();
+  if (e.code === 'KeyB') cycleWeather();
   if (e.code === 'KeyR') respawn();
   if (e.code === 'KeyT') { sound.horn(); game?.honk(veh); }
   if (e.code === 'KeyF') toggleEnter();
@@ -232,8 +272,8 @@ function updateCamera(dt) {
   sky.position.copy(camera.position);
   const alt = Math.max(0, camera.position.y - terrain.heightAt(camera.position.x, camera.position.z));
   const fogMul = timeName === 'nacht' ? 0.7 : 1;
-  scene.fog.near = (500 + alt * 2) * fogMul;
-  scene.fog.far = Math.min(16000, 3600 + alt * 9) * fogMul * world.quality * (isTouch ? 0.75 : 1);
+  scene.fog.near = (500 + alt * 2) * fogMul * weatherFog * weatherFog;
+  scene.fog.far = Math.min(16000, 3600 + alt * 9) * fogMul * world.quality * (isTouch ? 0.75 : 1) * weatherFog;
   world.viewFar = scene.fog.far + 300;
 }
 
@@ -491,7 +531,7 @@ const SKEY = 'nijmegen3d';
 function loadSettings() { try { return JSON.parse(localStorage.getItem(SKEY)) || {}; } catch { return {}; } }
 function saveSettings() {
   if (!world) return;
-  try { localStorage.setItem(SKEY, JSON.stringify({ time: timeName, quality: world.quality, sound: sound.on, skin })); } catch {}
+  try { localStorage.setItem(SKEY, JSON.stringify({ time: timeName, quality: world.quality, sound: sound.on, skin, weather })); } catch {}
 }
 // soundtrack: off, an own chiptune, or a music file the player picks
 let musicEl = null, musicMode = 'uit', skin = 'standaard';
@@ -601,6 +641,7 @@ function buildMenus() {
   };
   $('minimap').onclick = toggleMap;
   $('time').onclick = cycleTime;
+  $('weatherBtn').onclick = cycleWeather;
   $('camBtn').onclick = () => { closePanels(); cycleCam(); };
   $('helpBtn').onclick = () => openPanel('help');
   document.querySelectorAll('.close').forEach(b => b.onclick = closePanels);
@@ -636,6 +677,7 @@ async function boot(saved) {
     const settings = loadSettings();
     world.quality = settings.quality || (isTouch ? 0.8 : 1);
     $('quality').value = String(world.quality);
+    if (WEATHER[settings.weather] !== undefined) weather = settings.weather;
     applyTime(saved.time || settings.time || 'dag');
     sound.on = settings.sound !== false;
     $('soundBtn').textContent = 'Geluid: ' + (sound.on ? 'aan' : 'uit');
@@ -666,7 +708,21 @@ async function boot(saved) {
     status.textContent = 'Klaar';
     $('start').disabled = false;
     $('start').textContent = 'Start';
-    $('start').onclick = () => { sound.start(); $('loader').classList.add('gone'); toast(isTouch ? 'Stuur met de joystick links' : 'WASD of pijltjes om te rijden · H voor hulp'); };
+    // choose where to begin
+    const picks = $('picks');
+    for (const [n, x, z, md] of [...PLACES, ['Verrassing', -1, -1]]) {
+      const b = document.createElement('button');
+      b.textContent = n;
+      b.onclick = () => {
+        $('start').onclick();
+        let px = x, pz = z, pm = md;
+        if (x < 0) [, px, pz, pm] = PLACES[Math.floor(Math.random() * PLACES.length)];
+        teleport(px, pz, pm || 'car');
+        toast(x < 0 ? 'Verrassing: ' + PLACES.find(p => p[1] === px)[0] : n);
+      };
+      picks.appendChild(b);
+    }
+    $('start').onclick = () => { sound.start(); if (weather === 'regen') setTimeout(() => sound.rain?.(1), 300); $('loader').classList.add('gone'); toast(isTouch ? 'Stuur met de joystick links' : 'WASD of pijltjes om te rijden · H voor hulp'); };
     window.claude?.hot?.snapshot?.(() => ({ mode, x: veh.pos.x, z: veh.pos.z, h: veh.heading, time: timeName }));
     window.nijmegen = { teleport, setMode, get veh() { return veh; }, cam, get game() { return game; }, get world() { return world; }, scene, camera, THREE, renderer };
     requestAnimationFrame(loop);
@@ -682,6 +738,7 @@ function loop(now) {
   last = now;
   readInput();
   if (!paused) { veh.update(dt, input); game.update(dt, veh, mode); effects.update(dt); }
+  updateRain(dt);
   sound.update(dt, paused ? 'foot' : mode, veh, input);
   if (pendingPlace && mode === 'car') {
     pendingPlace.t -= dt;

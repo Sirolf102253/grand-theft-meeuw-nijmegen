@@ -227,5 +227,18 @@ export class Sound {
     if (!this.ok()) return;
     this.tone('sawtooth', 700, 1100, 0.15, 0.2); this.tone('sawtooth', 1100, 380, 0.45, 0.2, 0.15);
   }
+  rain(level) {
+    if (!this.ctx) return;
+    if (!this.rainN) {
+      const c = this.ctx;
+      const s = c.createBufferSource(); s.buffer = this.noise; s.loop = true; s.start();
+      const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 1200;
+      const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 7000;
+      const g = c.createGain(); g.gain.value = 0;
+      s.connect(hp).connect(lp).connect(g).connect(this.master);
+      this.rainN = g;
+    }
+    this.rainN.gain.setTargetAtTime(level * 0.18, this.ctx.currentTime, 0.8);
+  }
   ding() { if (this.ok()) { this.tone('sine', 1320, 1320, 0.25, 0.25); this.tone('sine', 1760, 1760, 0.4, 0.2, 0.12); } }
 }
