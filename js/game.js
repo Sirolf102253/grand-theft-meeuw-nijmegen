@@ -745,6 +745,7 @@ export class Game {
           }
           p.vel.set(Math.sin(player.heading) * v * 0.9 + dx / d * 3, 6 + v * 0.45, Math.cos(player.heading) * v * 0.9 + dz / d * 3); p.yelled = false;
           player.speed *= 0.85;
+          if (v > 10) this.api.blood?.(p.pos, 1);
           this.sound.crash(0.5);
           this.api.toast(pick(['Oeps! Die vloog', 'Hela! Voetganger gelanceerd', 'Sorry meneer!']));
           this.addHeat(1);

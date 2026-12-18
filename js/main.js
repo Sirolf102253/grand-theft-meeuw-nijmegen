@@ -372,6 +372,7 @@ function updateHud(dt) {
   hudT -= dt;
   if (hudT <= 0) {
     hudT = 0.4;
+    syncWeapon();
     const a = areaAt(veh.pos.x, veh.pos.z);
     const street = (mode === 'car' || alt < 30) ? world.roadNameNear(veh.pos.x, veh.pos.z, mode === 'car' ? 16 : 30) : '';
     const water = mode === 'boat' ? waterName() : '';
@@ -533,7 +534,7 @@ function syncWeapon() {
   $('weapon').textContent = `${w.icon} ${w.name}`;
   $('weapon').style.display = mode === 'foot' ? '' : 'none';
   $('bPunch').style.display = mode === 'foot' ? '' : 'none';
-  $('bPunch').textContent = weapons.cur === 'vuist' ? 'Slaan' : weapons.cur === 'kanon' ? 'Vuur' : weapons.cur === 'tamboerijn' ? 'Tsjing' : 'Mep';
+  $('bPunch').textContent = { vuist: 'Slaan', kanon: 'Vuur', tamboerijn: 'Tsjing', pistool: 'Schiet', discodel: 'Gooi' }[weapons.cur] || 'Mep';
 }
 function syncModeUI() {
   syncWeapon();
@@ -1012,8 +1013,8 @@ async function boot(saved) {
     setupMoorings(); setupAirfield();
     effects = new Effects(scene);
     vehicles.plane.onExplode = (p, s) => effects.explode(p, s);
-    game = new Game(scene, world, sound, { toast, touch: isTouch, areaAt, areas: () => meta.areas, startCar, startBird, startBike, startHeli, busted, mode: () => mode, repaint: (c) => vehicles.car.mesh.userData.paint.color.set(c), helipad: () => HELIPAD, places: () => meta.places, stations: () => (meta.pois || []).filter(p => p.t === 'treinstation') });
-    weapons = new Weapons(game, scene, { ...sound, tone: (...a) => sound.tone(...a), ding: () => sound.ding(), crash: (v) => sound.crash(v), tambourine: (v) => sound.tambourine?.(v) }, { toast, touch: isTouch });
+    game = new Game(scene, world, sound, { toast, touch: isTouch, areaAt, areas: () => meta.areas, startCar, startBird, startBike, startHeli, busted, mode: () => mode, blood: (p, n) => weapons?.blood(p, n), repaint: (c) => vehicles.car.mesh.userData.paint.color.set(c), helipad: () => HELIPAD, places: () => meta.places, stations: () => (meta.pois || []).filter(p => p.t === 'treinstation') });
+    weapons = new Weapons(game, scene, { ...sound, tone: (...a) => sound.tone(...a), burst: (...a) => sound.burst(...a), ding: () => sound.ding(), crash: (v) => sound.crash(v), tambourine: (v) => sound.tambourine?.(v) }, { toast, touch: isTouch });
     syncWeapon();
     const settings = loadSettings();
     world.quality = settings.quality || (isTouch ? 0.8 : 1);

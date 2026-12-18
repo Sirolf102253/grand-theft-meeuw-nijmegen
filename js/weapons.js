@@ -8,11 +8,15 @@ export const WEAPONS = {
   kip: { name: 'Rubberen kip', icon: '🐔', reach: 2.0, power: 1.4, heat: 0.25, from: 'het Goffertpark' },
   kanon: { name: 'Frikandelkanon', icon: '🌭', ranged: true, heat: 0.5, from: 'een snackbar bij de Grote Markt' },
   tamboerijn: { name: 'Tamboerijn', icon: '🪘', area: 11, heat: 0.15, from: 'de tamboerijnvrouw (sla haar en ze laat hem vallen)' },
-  gladius: { name: 'Gladius', icon: '🗡️', reach: 2.4, power: 2.3, heat: 0.7, from: 'het Valkhof (of de Romein)' },
+  gladius: { name: 'Gladius', icon: '🗡️', reach: 2.4, power: 2.3, heat: 0.7, blood: 1, from: 'het Valkhof (of de Romein)' },
+  knuppel: { name: 'Honkbalknuppel', icon: '🏏', reach: 2.3, power: 2.0, heat: 0.8, blood: 1, from: 'de sportvelden bij De Goffert' },
+  pistool: { name: 'Pistool', icon: '🔫', gun: true, heat: 1.1, blood: 2, from: 'het Kronenburgerpark' },
+  discodel: { name: 'Discodel', icon: '🪩', ranged: true, disco: true, heat: 0.2, from: 'Cafetaria Keizer Karelplein' },
 };
-const ORDER = ['vuist', 'gladiool', 'kip', 'kanon', 'tamboerijn', 'gladius'];
+const ORDER = ['vuist', 'gladiool', 'kip', 'kanon', 'tamboerijn', 'discodel', 'knuppel', 'gladius', 'pistool'];
 // where the rare ones lie, waiting to be found
-const SPOTS = [['gladiool', 12016, 10836], ['kip', 9870, 12417], ['kanon', 11801, 10119], ['gladius', 12318, 10214]];
+const SPOTS = [['gladiool', 12016, 10836], ['kip', 9870, 12417], ['kanon', 11801, 10119], ['gladius', 12318, 10214],
+  ['discodel', 11507, 10642], ['knuppel', 10125, 13045], ['pistool', 11432, 10152]];
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const lam = (c) => new THREE.MeshLambertMaterial({ color: c });
 
@@ -33,6 +37,17 @@ function weaponMesh(id) {
   } else if (id === 'tamboerijn') {
     add(new THREE.TorusGeometry(0.15, 0.03, 6, 16), lam(0x8a5a2b), 0, -0.62, 0.05);
     add(new THREE.CircleGeometry(0.14, 16), new THREE.MeshLambertMaterial({ color: 0xf1e2c0, side: THREE.DoubleSide }), 0, -0.62, 0.05);
+  } else if (id === 'knuppel') {
+    add(new THREE.CylinderGeometry(0.05, 0.025, 0.85, 8), lam(0xb88a52), 0, -0.85, 0);
+  } else if (id === 'pistool') {
+    add(new THREE.BoxGeometry(0.05, 0.08, 0.26), lam(0x1d1f22), 0, -0.62, 0.1);
+    add(new THREE.BoxGeometry(0.045, 0.14, 0.06), lam(0x2a2c30), 0, -0.68, 0.0);
+  } else if (id === 'discodel') {
+    // a frikandel with a fat stripe of discodip, in its paper tray
+    const del = add(new THREE.CylinderGeometry(0.055, 0.055, 0.42, 8), lam(0x7a3e1c), 0, -0.68, 0.08, Math.PI / 2);
+    for (let k = 0; k < 4; k++) add(new THREE.BoxGeometry(0.09, 0.03, 0.06), lam(k % 2 ? 0xf28a3a : 0xf2b8c8), 0, -0.63, -0.08 + k * 0.08);
+    add(new THREE.BoxGeometry(0.14, 0.04, 0.48), lam(0xf4f1ea), 0, -0.74, 0.08);
+    del.userData.del = true;
   } else if (id === 'gladius') {
     add(new THREE.BoxGeometry(0.05, 0.75, 0.02), new THREE.MeshPhongMaterial({ color: 0xc9d0d4, shininess: 120 }), 0, -0.95, 0);
     add(new THREE.BoxGeometry(0.2, 0.04, 0.05), lam(0xd4a73a), 0, -0.56, 0);
@@ -45,6 +60,7 @@ export class Weapons {
   constructor(game, scene, sound, api) {
     this.game = game; this.scene = scene; this.sound = sound; this.api = api;
     try { this.owned = new Set(JSON.parse(localStorage.getItem('nijmegen3d.wapens')) || []); } catch { this.owned = new Set(); }
+    if (this.owned.delete('discodel')) this.owned.add('discodel');
     this.owned.add('vuist');
     this.cur = 'vuist'; this.cool = 0; this.swing = 0; this.held = null; this.heldOn = null;
     this.pickups = SPOTS.map(([id, x, z]) => ({ id, x, z }));
@@ -67,6 +83,23 @@ export class Weapons {
     if (this.held) { this.held.userData.id = this.cur; walker.mesh.userData.arms[1].add(this.held); }
     this.heldOn = walker.mesh;
   }
+  // a little blood: a few red drops and a small splat on the ground that fades away
+  blood(pos, amount = 1) {
+    const g = this.game;
+    this.drops ||= []; this.splats ||= [];
+    const mat = this.bloodMat ||= new THREE.MeshLambertMaterial({ color: 0x8a0c10 });
+    for (let k = 0; k < 6 * amount; k++) {
+      const m = new THREE.Mesh(this.dropGeo ||= new THREE.BoxGeometry(0.07, 0.07, 0.07), mat);
+      m.position.set(pos.x, pos.y + 1.2, pos.z);
+      this.scene.add(m);
+      this.drops.push({ m, v: new THREE.Vector3((Math.random() - 0.5) * 3, 1.5 + Math.random() * 2.5, (Math.random() - 0.5) * 3), t: 0 });
+    }
+    const gy = g.world.surfaceAt(pos.x, pos.z, pos.y + 1) + 0.04;
+    const splat = new THREE.Mesh(new THREE.CircleGeometry(0.35 + 0.25 * amount * Math.random(), 10), new THREE.MeshLambertMaterial({ color: 0x6e0a0d, transparent: true, opacity: 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }));
+    splat.rotation.x = -Math.PI / 2; splat.position.set(pos.x + (Math.random() - 0.5), gy, pos.z + (Math.random() - 0.5));
+    this.scene.add(splat); this.splats.push({ m: splat, t: 0 });
+    while (this.splats.length > 30) { const o = this.splats.shift(); this.scene.remove(o.m); o.m.geometry.dispose(); o.m.material.dispose(); }
+  }
   knock(p, dx, dz, power, msg) {
     const g = this.game;
     if (p.state === 'down') return;
@@ -83,13 +116,44 @@ export class Weapons {
     const w = this.info, g = this.game;
     this.cool = w.ranged ? 0.6 : 0.45; this.swing = 0.3;
     const fx = Math.sin(player.heading), fz = Math.cos(player.heading);
+    if (w.gun) {
+      // a shot: the first person in the line of fire within 45 m goes down, bleeding a little
+      let best = null, bd = 45;
+      for (const p of g.peds) {
+        if (p.state === 'down') continue;
+        const dx = p.pos.x - player.pos.x, dz = p.pos.z - player.pos.z, d = Math.hypot(dx, dz);
+        if (d > bd || d < 0.3) continue;
+        if ((dx * fx + dz * fz) / d < 0.985 - 0.5 / d) continue;
+        best = p; bd = d;
+      }
+      this.sound.burst?.('highpass', 2500, 300, 0.22, 1.0); this.sound.tone?.('square', 160, 50, 0.1, 0.4);
+      this.flash(player, fx, fz);
+      for (const p of g.peds) if (p.state !== 'down' && Math.hypot(p.pos.x - player.pos.x, p.pos.z - player.pos.z) < 30 && p !== best) { p.state = 'flee'; p.t = 4; }
+      if (best) {
+        const dx = best.pos.x - player.pos.x, dz = best.pos.z - player.pos.z, d = Math.hypot(dx, dz) || 1;
+        this.knock(best, dx / d, dz / d, 0.7, pick(['Geraakt!', 'Au! Mijn been!', 'Iemand schiet!']));
+        best.t = 4.5;
+        this.blood(best.pos, w.blood);
+        g.addHeat(1.0);
+      }
+      g.addHeat(w.heat);
+      if (Math.random() < 0.3) this.api.toast(pick(['Schoten in de binnenstad! Iedereen rent weg', 'PANG! Dat hoort de hele buurt']));
+      return;
+    }
     if (w.ranged) {
-      // a frikandel, launched in an arc
-      const m = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.45, 8), lam(0x7a3e1c));
+      // a frikandel, launched in an arc (or a disco ball)
+      const m = w.disco ? weaponMesh('discodel') : new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.45, 8), lam(0x7a3e1c));
+      if (w.disco) { m.scale.setScalar(1.6); m.children.forEach(c => { c.position.y += 0.68; }); }
       m.rotation.x = Math.PI / 2;
       m.position.set(player.pos.x + fx * 0.8, player.pos.y + 1.4, player.pos.z + fz * 0.8);
       this.scene.add(m);
-      this.shots.push({ m, v: new THREE.Vector3(fx * 22, 5.5, fz * 22), t: 0, landed: 0 });
+      this.shots.push({ m, v: new THREE.Vector3(fx * (w.disco ? 14 : 22), w.disco ? 7 : 5.5, fz * (w.disco ? 14 : 22)), t: 0, landed: 0, disco: !!w.disco });
+      if (w.disco) {
+        // one discodel at a time: the cafetaria fries a new one in a minute
+        this.owned.delete('discodel'); this.cur = 'vuist'; this.save();
+        this.pickups.push({ id: 'discodel', x: SPOTS.find(q => q[0] === 'discodel')[1], z: SPOTS.find(q => q[0] === 'discodel')[2], later: 60 });
+        this.api.toast('Discodel met extra discodip… gooien maar!');
+      }
       this.sound.tone?.('square', 180, 60, 0.12, 0.25);
       g.addHeat(w.heat * 0.5);
       return;
@@ -112,15 +176,57 @@ export class Weapons {
       const msg = this.cur === 'kip' ? pick(['PIEP!', 'Geslagen met een rubberen kip. Dit gebeurt echt.', 'Pok pok PIEP']) :
         this.cur === 'gladiool' ? pick(['Bloemetje!', 'Gladiolen in je gezicht', 'Vierdaagse-groeten!']) :
         this.cur === 'gladius' ? pick(['Voor Noviomagus!', 'Veni, vidi, ploink', 'Romeinse les']) :
+        this.cur === 'knuppel' ? pick(['Homerun!', 'BONK', 'Die komt hard aan']) :
         pick(['Au!', 'Hé! Waar was dat voor nodig?', 'Ik bel de politie!', 'Mijn bril!']);
       this.knock(p, dx / d, dz / d, w.power, msg);
+      if (w.blood) this.blood(p.pos, w.blood);
     }
     if (this.cur === 'kip') this.sound.tone?.('square', 1400, 2200, 0.18, 0.25);
     if (hit) { this.sound.crash?.(0.12 * (this.cur === 'gladius' ? 2 : 1)); g.addHeat(w.heat); }
     else this.sound.tone?.('sine', 300, 120, 0.08, 0.08);
   }
+  flash(player, fx, fz) {
+    const f = new THREE.Mesh(new THREE.SphereGeometry(0.18, 6, 4), new THREE.MeshBasicMaterial({ color: 0xffd060 }));
+    f.position.set(player.pos.x + fx * 0.9 + fz * 0.3, player.pos.y + 1.35, player.pos.z + fz * 0.9 - fx * 0.3);
+    this.scene.add(f); setTimeout(() => { this.scene.remove(f); f.geometry.dispose(); }, 60);
+  }
+  // the disco ball lands: coloured lights sweep round and everyone nearby dances, police included
+  party(pos) {
+    const grp = new THREE.Group();
+    const ball = new THREE.Mesh(new THREE.IcosahedronGeometry(0.6, 1), new THREE.MeshPhongMaterial({ color: 0xdfe6ee, shininess: 150, specular: 0xffffff, flatShading: true }));
+    ball.position.set(0, 4, 0); grp.add(ball);
+    const dip = new THREE.Mesh(new THREE.CircleGeometry(1.1, 12), new THREE.MeshLambertMaterial({ color: 0xf2a070, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }));
+    dip.rotation.x = -Math.PI / 2; dip.position.y = 0.05; grp.add(dip);
+    const cols = [0xff3cac, 0x3cf2ff, 0xfff03c, 0x7cff3c, 0xff7a3c];
+    for (let k = 0; k < 10; k++) {
+      const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 1.6, 14, 8, 1, true), new THREE.MeshBasicMaterial({ color: cols[k % cols.length], transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+      beam.geometry.translate(0, -7, 0); beam.position.set(0, 4, 0); beam.rotation.set(1.1, k / 10 * Math.PI * 2, 0, 'YXZ'); grp.add(beam);
+    }
+    grp.position.copy(pos);
+    this.scene.add(grp);
+    this.disco = { grp, t: 8, pos: pos.clone() };
+    for (let k = 0; k < 8; k++) setTimeout(() => this.sound.tambourine?.(0.8), k * 140);
+    this.api.toast(pick(['Discodip overal! Iedereen danst, ook de politie', 'DISCODEL! Feest op straat', 'Spetter! De discodip doet zijn werk']));
+  }
   update(dt, player, mode) {
     const g = this.game;
+    if (this.disco) {
+      const d = this.disco;
+      d.t -= dt; d.grp.rotation.y += dt * 1.6;
+      for (const p of g.peds) if (p.state !== 'down' && p.state !== 'dance' && Math.hypot(p.pos.x - d.pos.x, p.pos.z - d.pos.z) < 16) { p.state = 'dance'; p.t = Math.max(1, d.t); }
+      for (const c of g.police) if (Math.hypot(c.pos.x - d.pos.x, c.pos.z - d.pos.z) < 20) { c.speed = 0; c.pos.x -= Math.sin(c.heading) * 0.2; c.pos.z -= Math.cos(c.heading) * 0.2; }
+      if (d.t < 0) { this.scene.remove(d.grp); this.disco = null; }
+    }
+    // blood drops fall and disappear, splats fade
+    for (const b of [...(this.drops || [])]) {
+      b.t += dt; b.v.y -= 12 * dt; b.m.position.addScaledVector(b.v, dt);
+      if (b.t > 0.9) { this.scene.remove(b.m); this.drops.splice(this.drops.indexOf(b), 1); }
+    }
+    for (const sp of [...(this.splats || [])]) {
+      sp.t += dt;
+      if (sp.t > 20) sp.m.material.opacity = Math.max(0, 0.85 - (sp.t - 20) / 10);
+      if (sp.t > 30) { this.scene.remove(sp.m); sp.m.geometry.dispose(); sp.m.material.dispose(); this.splats.splice(this.splats.indexOf(sp), 1); }
+    }
     this.t += dt; this.cool -= dt;
     if (mode === 'foot') {
       this.equip(player);
@@ -134,6 +240,7 @@ export class Weapons {
     const px = player.pos.x, pz = player.pos.z;
     for (const q of [...this.pickups]) {
       if (this.owned.has(q.id)) { if (q.mesh) this.scene.remove(q.mesh); this.pickups.splice(this.pickups.indexOf(q), 1); continue; }
+      if (q.later > 0) { q.later -= dt; continue; }
       const d = Math.hypot(q.x - px, q.z - pz);
       if (d < 500 && !q.mesh) {
         const y = g.world.surfaceAt(q.x, q.z, 1e4) + 1.4;
@@ -159,6 +266,10 @@ export class Weapons {
         s.m.position.addScaledVector(s.v, dt);
         s.m.rotation.z += dt * 12;
         for (const p of g.peds) {
+          if (s.disco && p.state !== 'down' && Math.hypot(p.pos.x - s.m.position.x, p.pos.z - s.m.position.z) < 1.4 && Math.abs(p.pos.y + 1 - s.m.position.y) < 1.6) {
+            this.api.toast(pick(['Discodel tegen je kop!', 'Hé, discodip op mijn jas!'])); this.party(p.pos); s.landed = 1; s.t = 99; break;
+          }
+          if (s.disco) continue;
           if (p.state === 'down') continue;
           if (Math.hypot(p.pos.x - s.m.position.x, p.pos.z - s.m.position.z) < 1.2 && Math.abs(p.pos.y + 1 - s.m.position.y) < 1.4) {
             const l = Math.hypot(s.v.x, s.v.z) || 1;
@@ -168,9 +279,12 @@ export class Weapons {
           }
         }
         const gy = g.world.surfaceAt(s.m.position.x, s.m.position.z, s.m.position.y + 1);
-        if (s.m.position.y < gy + 0.06) { s.m.position.y = gy + 0.06; s.landed = 1; s.m.rotation.set(Math.PI / 2, 0, Math.random() * 6); }
+        if (s.m.position.y < gy + 0.06) {
+          s.m.position.y = gy + 0.06; s.landed = 1; s.m.rotation.set(Math.PI / 2, 0, Math.random() * 6);
+          if (s.disco) { this.party(s.m.position); s.t = 99; }
+        }
       }
-      if (s.t > 6) { this.scene.remove(s.m); s.m.geometry.dispose(); this.shots.splice(this.shots.indexOf(s), 1); }
+      if (s.t > 6) { this.scene.remove(s.m); s.m.geometry?.dispose(); this.shots.splice(this.shots.indexOf(s), 1); }
     }
   }
   dots(px, pz, r) { return this.pickups.filter(q => Math.hypot(q.x - px, q.z - pz) < r); }
