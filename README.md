@@ -37,7 +37,7 @@ python3 -m http.server 8000
 
 Op een telefoon zet je het spel op je startscherm met de knop **📲 Op startscherm zetten** in het menu. In Chrome en op Android vraagt de browser het dan zelf; op iPhone en iPad legt het spel uit hoe het via Delen werkt. Het spel start daarna schermvullend, met een eigen icoon. `manifest.webmanifest`, de iconen en de service worker (`sw.js`, die code altijd eerst vers ophaalt) staan in ``.
 
-Het introscherm laat je in het centrum beginnen, of op een van de plekken onder "Of begin bij". Je begint altijd lopend.
+Het introscherm laat je in het centrum beginnen, of op een van de plekken onder "Of begin bij". Nieuwe spelers krijgen eerst de korte intro over de beet van een radioactieve meeuw. Bestaande spelers kunnen met **Doorgaan** verder spelen. Via **Nieuwe game**, op het title screen of in het menu, wis je na bevestiging je geld, wapens, klussen, kruisjes, friet en records; je instellingen en multiplayerinstellingen blijven bewaard. Je begint een nieuwe game lopend bij het Valkhof of op je gekozen plek.
 
 ## Besturing
 
