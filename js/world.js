@@ -338,7 +338,7 @@ void main(){
     #include <colorspace_fragment>
     #include <fog_fragment>
     return;
-  } else if (kind > 5.5) {     // Stedelijk Gymnasium: 1950s, light brick between stone piers, a grid of tall windows, grey panels with reliefs
+  } else if (kind > 5.5 && kind < 6.5) {     // Stedelijk Gymnasium: 1950s, light brick between stone piers, a grid of tall windows, grey panels with reliefs
     float bay = 3.5, fh = 3.7;
     vec2 c6 = vec2(u / bay, v / fh), aw = fwidth(c6) * 1.2;
     cell = floor(c6); f = fract(c6);
@@ -353,6 +353,22 @@ void main(){
     base = mix(base, pc, panel * (1.0 - pier));
     win *= 1.0 - pier;
     stoneM = step(topV - 0.7, v) * step(0.5, topV);
+  } else if (kind > 6.5 && kind < 7.5) {   // Marikenstraat: groups of narrow upright windows, shop fronts below
+    vec2 c7 = vec2(u / 0.9, v / 3.3), aw = fwidth(c7) * 1.2;
+    cell = floor(c7); f = fract(c7);
+    float grp = step(0.35, fract(floor(u / 0.9) / 4.0 + 0.1));       // three windows, then brick
+    win = aaBox(f, vec4(0.25, 0.75, 0.08, 0.92), aw) * grp * step(4.2, v);
+    frame = (aaBox(f, vec4(0.18, 0.82, 0.04, 0.96), aw) - aaBox(f, vec4(0.25, 0.75, 0.08, 0.92), aw)) * grp * step(4.2, v);
+    if (v < 4.2) { shop = step(0.45, v) * step(v, 3.5) * step(0.04, fract(u / 6.0)) * step(fract(u / 6.0), 0.96); win = shop; frame = 0.0; cell = vec2(floor(u / 6.0), 0.0); fascia = step(3.5, v) * step(v, 4.05); }
+  } else if (kind > 7.5 && kind < 8.5) {   // De Lindenberg: plain brown brick, ribbon windows in orange frames
+    float fh = 3.6, fl = floor(v / fh), fy = fract(v / fh);
+    vec2 aw = fwidth(vec2(u, v / fh)) * 1.2;
+    cell = vec2(floor(u / 2.0), fl); f = vec2(fract(u / 2.0), fy);
+    float band = step(0.5, hash(vec2(fl, sd))) + step(fl, 0.5);
+    win = smoothstep(0.3 - aw.y, 0.3 + aw.y, fy) * (1.0 - smoothstep(0.72 - aw.y, 0.72 + aw.y, fy)) * clamp(band, 0.0, 1.0) * step(0.15, fract(u / 14.0)) * step(fract(u / 14.0), 0.85);
+    mull = win * (1.0 - step(0.03, min(fract(u / 2.0), 1.0 - fract(u / 2.0))));
+    stoneM = 0.0;
+    frame = clamp(band, 0.0, 1.0) * step(0.15, fract(u / 14.0)) * step(fract(u / 14.0), 0.85) * (smoothstep(0.26, 0.3, fy) * (1.0 - smoothstep(0.76, 0.8, fy))) * (1.0 - win);
   } else if (kind > 3.5) {     // old town house: tall windows with sills and lintels over a shop or a door
     float bay = 2.3 + 0.8 * hash(vec2(sd, 21.0)), fh = 3.1 + 0.5 * hash(vec2(sd, 22.0));
     float g0 = 3.6;                                              // a taller ground floor
@@ -392,7 +408,7 @@ void main(){
     return;
   }
   // brick bond, visible up close and fading out with distance
-  if (kind < 0.5 || (kind > 3.5 && kind < 4.5 && dot(vColor, vec3(0.3, 0.59, 0.11)) < 0.6) || (kind > 5.5) || (kind < 1.5 && hash(vec2(sd, 3.0)) < 0.35)) {
+  if (kind < 0.5 || (kind > 3.5 && kind < 4.5 && dot(vColor, vec3(0.3, 0.59, 0.11)) < 0.6) || (kind > 5.5 && kind < 8.5) || (kind < 1.5 && hash(vec2(sd, 3.0)) < 0.35)) {
     vec2 bb = vec2(u / 0.22 + 0.5 * mod(floor(v / 0.075), 2.0), v / 0.075);
     vec2 fb = fract(bb), wb = fwidth(bb);
     float fade = clamp(1.0 - max(wb.x, wb.y) * 1.6, 0.0, 1.0);
@@ -431,7 +447,8 @@ void main(){
     mull = shop * (1.0 - step(0.025, min(fract(u / 1.9), 1.0 - fract(u / 1.9)))) ;
   }
   vec3 col = mix(lit, mix(glass, warm, on), win);
-  col = mix(col, (shop > 0.5 ? vec3(0.14, 0.14, 0.15) : vec3(0.9, 0.88, 0.84)) * (amb + sunCol * diff), clamp(frame + mull, 0.0, 1.0));
+  vec3 frameCol = shop > 0.5 ? vec3(0.14, 0.14, 0.15) : (kind > 7.5 && kind < 8.5 ? vec3(0.85, 0.42, 0.12) : vec3(0.9, 0.88, 0.84));
+  col = mix(col, frameCol * (amb + sunCol * diff), clamp(frame + mull, 0.0, 1.0));
   col = mix(col, mix(vec3(0.12, 0.13, 0.14), vColor * 0.5, step(0.5, hash(vec2(sd, 31.0)))) * (amb + sunCol * diff) * 1.3, fascia);
   vec3 doorCol = vec3[4](vec3(0.12, 0.2, 0.14), vec3(0.08, 0.1, 0.18), vec3(0.3, 0.06, 0.05), vec3(0.06, 0.06, 0.06))[int(hash(vec2(cell.x, sd + 2.0)) * 3.99)];
   col = mix(col, doorCol * (amb + sunCol * diff) * 1.6, door);
@@ -579,7 +596,7 @@ export function makeShopMaterial(wallMat) {
   });
 }
 // the city's best-loved pubs get the full treatment
-export const FAV_CAFES = new Set(['Café Jos', 'Camelot', 'Blonde Pater', 'Samson']);
+export const FAV_CAFES = new Set(['Café Jos', 'Camelot', 'Blonde Pater', 'Samson', 'Grand Café Moenen']);
 const SHOP_KIND = {
   clothes: 1, shoes: 1, boutique: 1, fashion: 1, bag: 1, fashion_accessories: 1, jewelry: 1, sports: 1,
   bakery: 2, butcher: 2, greengrocer: 2, supermarket: 2, convenience: 2, deli: 2, cheese: 2, confectionery: 2, chocolate: 2, wine: 2, alcohol: 2, tobacco: 2, florist: 2, pastry: 2, seafood: 2, coffee: 2, tea: 2,
@@ -669,7 +686,20 @@ const WALL_FLAT = ['#c8c2b6', '#b5b0a6', '#d8d2c4', '#9c968c', '#bfb4a0', '#8f8a
 const STYLE_ZONES = [
   { x0: 12330, x1: 12400, z0: 10170, z1: 10265, hMin: 3, hMax: 30, kind: 5, color: '#dfe9ee' },
   { x0: 11205, x1: 11300, z0: 10112, z1: 10252, hMin: 6, hMax: 25, kind: 6, color: '#d6c49c' },
+  // Marikenstraat: orange brick with narrow upright windows over the shops, along both sides of the street
+  { line: [[11998.7, 10360.1], [12011.2, 10332.6], [12023.9, 10305.8], [12037.0, 10273.0], [12045.0, 10248.1], [12050.1, 10225.4], [12054.9, 10201.0]], d: 30, hMin: 6, hMax: 30, kind: 7, color: '#c4693f' },
+  // De Lindenberg, Ridderstraat: brown brick, ribbon windows in orange frames, figures on the roof
+  { x0: 12115, x1: 12185, z0: 10090, z1: 10160, hMin: 5, hMax: 25, kind: 8, color: '#7d5a48', sculpt: true },
 ];
+const nearLine = (line, x, z) => {
+  let best = Infinity;
+  for (let k = 0; k + 1 < line.length; k++) {
+    const [ax, az] = line[k], [bx, bz] = line[k + 1], ex = bx - ax, ez = bz - az, l2 = ex * ex + ez * ez || 1;
+    const t = Math.min(1, Math.max(0, ((x - ax) * ex + (z - az) * ez) / l2));
+    best = Math.min(best, Math.hypot(ax + ex * t - x, az + ez * t - z));
+  }
+  return best;
+};
 const WALL_TOWN = ['#8a4a36', '#9b5a40', '#7a4232', '#a2654a', '#6e3b2c', '#e9e3d6', '#ddd3c0', '#f1ede4', '#c9b79c', '#b3563e', '#8e7a68', '#d8cdb8'];
 const WALL_IND = ['#8d9399', '#a3a7aa', '#6f7b85', '#b8b1a2', '#7d8a7a', '#c0c4c6'];
 
@@ -1073,6 +1103,7 @@ export class World {
   // ---------------------------------------------------------- buildings
   buildBuildings(t) {
     const T = this.terrain;
+    const extraMeshes = [];
     const W = { pos: [], nor: [], col: [], wall: [] };
     const R = { pos: [], nor: [], uv: [], col: [] };
     const G = { pos: [], nor: [], uv: [], col: [] };
@@ -1146,7 +1177,8 @@ export class World {
       const area = (b.maxx - b.minx) * (b.maxz - b.minz);
       let kind, pal;
       const bcx = (b.minx + b.maxx) / 2, bcz = (b.minz + b.maxz) / 2;
-      const zone = STYLE_ZONES.find(zn => bcx > zn.x0 && bcx < zn.x1 && bcz > zn.z0 && bcz < zn.z1 && height > zn.hMin && height < zn.hMax);
+      const zone = STYLE_ZONES.find(zn => (zn.line ? nearLine(zn.line, bcx, bcz) < zn.d : bcx > zn.x0 && bcx < zn.x1 && bcz > zn.z0 && bcz < zn.z1) && height > zn.hMin && height < zn.hMax);
+      if (zone?.sculpt) this.roofFigures(b, extraMeshes);
       if (zone) { kind = zone.kind; pal = [zone.color]; }
       else if (b.flags & 2) { kind = 3; pal = WALL_IND; }
       else if (b.flags & 1 || (height < 11 && area < 260)) { kind = 0; pal = WALL_BRICK; }
@@ -1319,6 +1351,7 @@ export class World {
       g.computeBoundingSphere();
       meshes.push(new THREE.Mesh(g, this.roofTileMat));
     }
+    meshes.push(...extraMeshes);
     meshes.forEach(m => t.group.add(m));
     t.build = meshes;
     t.state.build = true;
@@ -1712,9 +1745,49 @@ export class World {
     t.state.roads = true;
   }
 
+  // rusty steel figures standing on the roof edge (De Lindenberg)
+  roofFigures(b, meshes) {
+    this.figTex ||= canvasTexture(256, (g, n) => {
+      g.clearRect(0, 0, n, n);
+      g.fillStyle = '#9a4a1e';
+      const fig = (ox, pose) => {
+        g.save(); g.translate(ox, 0);
+        g.fillRect(48, 70, 30, 90);                       // body
+        g.fillRect(44, 160, 14, 60); g.fillRect(68, 160, 14, 60);   // legs
+        g.fillRect(52, 40, 22, 26);                       // head
+        if (pose === 0) { g.fillRect(20, 60, 28, 12); g.fillRect(78, 60, 28, 12); g.beginPath(); for (const [x, y] of [[20, 30], [63, 12], [106, 30]]) { g.moveTo(x + 12, y); g.arc(x, y, 12, 0, 7); } g.fill(); }
+        else if (pose === 1) { g.fillRect(78, 50, 40, 10); g.fillRect(10, 100, 38, 10); }
+        else { g.fillRect(20, 30, 10, 50); g.fillRect(96, 30, 10, 50); g.fillRect(30, 60, 18, 10); g.fillRect(78, 60, 18, 10); }
+        g.restore();
+      };
+      fig(0, 0); fig(128, 1);
+    });
+    const mat = this.figMat ||= new THREE.MeshLambertMaterial({ map: this.figTex, transparent: true, alphaTest: 0.5, side: THREE.DoubleSide });
+    const ring = b.rings[0], n = ring.length / 2;
+    const P = [], U = [];
+    for (let k = 0; k < n; k += 2) {
+      const ax = ring[k * 2], az = ring[k * 2 + 1], bx = ring[((k + 1) % n) * 2], bz = ring[((k + 1) % n) * 2 + 1];
+      const len = Math.hypot(bx - ax, bz - az);
+      if (len < 6) continue;
+      const cx = (ax + bx) / 2, cz = (az + bz) / 2, tx = (bx - ax) / len * 1.4, tz = (bz - az) / len * 1.4, y0 = b.top, y1 = b.top + 2.8;
+      const u0 = hash(cx + cz) < 0.5 ? 0 : 0.5;
+      P.push(cx - tx, y0, cz - tz, cx + tx, y0, cz + tz, cx + tx, y1, cz + tz, cx - tx, y0, cz - tz, cx + tx, y1, cz + tz, cx - tx, y1, cz - tz);
+      U.push(u0, 0, u0 + 0.5, 0, u0 + 0.5, 1, u0, 0, u0 + 0.5, 1, u0, 1);
+    }
+    if (!P.length) return;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
+    geo.computeVertexNormals();
+    meshes.push(new THREE.Mesh(geo, mat));
+  }
+
   setProps(list) {
     this.propsByTile = new Map();
+    // artworks that are modelled as landmarks themselves
+    const own = [[11821.7, 10109.6]];
     for (const s of list) {
+      if ((s[0] === 6 || s[0] === 7) && own.some(([x, z]) => Math.hypot(s[1] - x, s[2] - z) < 6)) continue;
       const key = Math.floor(s[2] / TILE) * NT + Math.floor(s[1] / TILE);
       let a = this.propsByTile.get(key); if (!a) this.propsByTile.set(key, a = []);
       a.push(s);
@@ -1747,7 +1820,7 @@ export class World {
       chunk.forEach(([x, z, nx, nz, len, gr, cat, name], k) => {
         if (inLandmark(x - nx * 4, z - nz * 4)) return;   // the building is drawn as part of a landmark
         // no building behind this shop in the 3D data (demolished or not measured): leave it out
-        { const bx = x - nx * 2.5, bz = z - nz * 2.5; if (!this.buildingsNear(bx, bz, shopTmp).some(b => pointInBuilding(b, bx, bz))) return; }
+        { const bx = x - nx * 2.5, bz = z - nz * 2.5; if (!this.buildingsNear(bx, bz, shopTmp).some(b => pointInBuilding(b, bx, bz) && b.ground < this.terrain.heightAt(bx, bz) + 2 && b.top > this.terrain.heightAt(bx, bz) + 3)) return; }
         const fav = FAV_CAFES.has(name);
         const ground = gr > 0 ? Math.min(gr, this.terrain.heightAt(x + nx * 2, z + nz * 2) + 0.4) : this.terrain.heightAt(x + nx * 2, z + nz * 2);
         const base = Math.max(ground, this.terrain.heightAt(x + nx * 1.5, z + nz * 1.5)) + 0.05;

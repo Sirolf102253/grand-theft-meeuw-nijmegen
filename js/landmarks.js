@@ -650,6 +650,142 @@ function elstChurch(scene, T, c) {
   scene.add(grp);
 }
 
+// Zweefvliegveld Malden: two mown grass runways with white markers, a hangar, a windsock and a glider
+function zweefvliegveld(scene, T) {
+  const grp = new THREE.Group();
+  const mown = new THREE.MeshLambertMaterial({ map: canvasTex(64, 256, (g, w, h) => {
+    for (let y = 0; y < h; y += 32) { g.fillStyle = (y / 32) % 2 ? '#7fa152' : '#8db35c'; g.fillRect(0, y, w, 32); }
+    for (let k = 0; k < 400; k++) { g.fillStyle = `rgba(40,60,20,${Math.random() * 0.15})`; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
+  }), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+  const white = new THREE.MeshLambertMaterial({ color: 0xf2f2ee });
+  const strip = (ax, az, bx, bz, wd) => {
+    const len = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / len, uz = (bz - az) / len, nx = -uz * wd / 2, nz = ux * wd / 2;
+    const P = [], U = [], step = 20;
+    for (let d = 0; d < len; d += step) {
+      const d2 = Math.min(len, d + step);
+      const p = [[d, -1], [d2, -1], [d2, 1], [d, 1]].map(([t, s]) => [ax + ux * t + nx * s, az + uz * t + nz * s, t]);
+      if (p.some(q => q[1] > 16995)) continue;
+      const y = (q) => T.heightAt(q[0], q[1]) + 0.08;
+      for (const i of [0, 2, 1, 0, 3, 2]) { const q = p[i]; P.push(q[0], y(q), q[1]); U.push(i === 0 || i === 3 ? 0 : 1, q[2] / 40); }
+      // white markers along both edges
+      for (const s of [-1, 1]) {
+        const mx = ax + ux * d + nx * s, mz = az + uz * d + nz * s;
+        if (mz > 16995) continue;
+        const m = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.3, 0.5), white);
+        m.position.set(mx, T.heightAt(mx, mz) + 0.15, mz); m.rotation.y = Math.atan2(ux, uz); grp.add(m);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
+    geo.computeVertexNormals();
+    grp.add(new THREE.Mesh(geo, mown));
+  };
+  strip(12615, 16698, 13358, 17212, 50);
+  strip(13258, 16632, 12910, 17352, 50);
+  // hangar with a big door, beside the runways
+  const hx = 12800, hz = 16640, hg = T.heightAt(hx, hz);
+  const hangar = new THREE.Mesh(new THREE.BoxGeometry(34, 8, 18), new THREE.MeshLambertMaterial({ map: canvasTex(256, 64, (g, w, h) => {
+    g.fillStyle = '#9aa3a6'; g.fillRect(0, 0, w, h);
+    for (let x = 0; x < w; x += 6) { g.fillStyle = 'rgba(0,0,0,.08)'; g.fillRect(x, 0, 2, h); }
+    g.fillStyle = '#5d666b'; g.fillRect(40, 18, 176, 46);
+    g.fillStyle = '#2b5d9c'; g.font = '700 14px Barlow, Arial, sans-serif'; g.textAlign = 'center'; g.fillText('ZWEEFVLIEGVELD MALDEN', w / 2, 13);
+  }, false) }));
+  hangar.position.set(hx, hg + 4, hz); hangar.rotation.y = Math.atan2(743, 514) + Math.PI / 2; grp.add(hangar);
+  const roof = new THREE.Mesh(new THREE.CylinderGeometry(9.5, 9.5, 34, 16, 1, false, 0, Math.PI), new THREE.MeshLambertMaterial({ color: 0x7d878b, side: THREE.DoubleSide }));
+  roof.rotation.set(0, hangar.rotation.y, Math.PI / 2); roof.scale.set(1, 1, 0.35); roof.position.set(hx, hg + 8, hz); grp.add(roof);
+  // windsock
+  const wx = 12700, wz = 16690, wg = T.heightAt(wx, wz);
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 7, 6), new THREE.MeshLambertMaterial({ color: 0xdddddd }));
+  pole.position.set(wx, wg + 3.5, wz); grp.add(pole);
+  const sock = new THREE.Mesh(new THREE.ConeGeometry(0.5, 3, 10, 1, true), new THREE.MeshLambertMaterial({ color: 0xff6a00, side: THREE.DoubleSide }));
+  sock.rotation.z = -Math.PI / 2 - 0.2; sock.position.set(wx + 1.5, wg + 6.6, wz); grp.add(sock);
+  // a parked glider: long thin white wings
+  const gl = new THREE.Group();
+  gl.add(new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.8, 7), white));
+  gl.add(new THREE.Mesh(new THREE.BoxGeometry(17, 0.12, 1.0), white));
+  const fin = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.4, 0.9), white); fin.position.set(0, 0.9, -3.2); gl.add(fin);
+  const canopy = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.45, 1.6), new THREE.MeshPhongMaterial({ color: 0x223344, shininess: 90 })); canopy.position.set(0, 0.5, 1.6); gl.add(canopy);
+  const gx = 12760, gz = 16700; gl.position.set(gx, T.heightAt(gx, gz) + 0.5, gz); gl.rotation.set(0, 0.6, 0.06); grp.add(gl);
+  scene.add(grp);
+}
+
+// Marikenstraat: the raised gallery along the west side with its railing, blue footbridges
+// across the street and tall white light columns
+function marikenstraat(scene, T) {
+  const grp = new THREE.Group();
+  const concrete = new THREE.MeshLambertMaterial({ color: 0x8d8a84 });
+  const railMat = new THREE.MeshLambertMaterial({ map: canvasTex(128, 32, (g, w, h) => {
+    g.clearRect(0, 0, w, h); g.fillStyle = '#3c4146';
+    for (let x = 0; x < w; x += 8) g.fillRect(x, 0, 3, h);
+    g.fillRect(0, 0, w, 4); g.fillRect(0, h - 3, w, 3);
+  }), transparent: true, alphaTest: 0.5, side: THREE.DoubleSide });
+  const blue = new THREE.MeshLambertMaterial({ color: 0x2a3f7a, side: THREE.DoubleSide });
+  const up = [[11988.5, 10355.2], [12015.5, 10302.1], [12031.6, 10261.3], [12052.5, 10212.8]];
+  const H = 4.6;
+  for (let k = 0; k + 1 < up.length; k++) {
+    const [ax, az] = up[k], [bx, bz] = up[k + 1], len = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / len, uz = (bz - az) / len;
+    const nx = uz, nz = -ux;   // towards the street (east)
+    for (let d = 0; d < len; d += 6) {
+      const x = ax + ux * d, z = az + uz * d, g0 = T.heightAt(x, z);
+      const slab = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.35, 6.1), concrete);
+      slab.position.set(x + ux * 3 + nx * 1.4, g0 + H, z + uz * 3 + nz * 1.4); slab.rotation.y = Math.atan2(ux, uz); grp.add(slab);
+      const pier = new THREE.Mesh(new THREE.BoxGeometry(0.45, H, 0.45), concrete);
+      pier.position.set(x + nx * 2.8, g0 + H / 2, z + nz * 2.8); grp.add(pier);
+      const rail = new THREE.Mesh(new THREE.PlaneGeometry(6, 1.1), railMat);
+      rail.position.set(x + ux * 3 + nx * 3, g0 + H + 0.7, z + uz * 3 + nz * 3); rail.rotation.y = Math.atan2(ux, uz) + Math.PI / 2; grp.add(rail);
+    }
+  }
+  // footbridges across the street, with blue sides
+  for (const [[ax, az], [bx, bz]] of [[[12031.6, 10261.3], [12039.7, 10264.8]], [[12015.5, 10302.1], [12023.9, 10305.8]], [[11997.4, 10340.1], [12004.8, 10343.7]]]) {
+    const ux = bx - ax, uz = bz - az, l = Math.hypot(ux, uz), ex = ax + ux / l * 16, ez = az + uz / l * 16;
+    const mx = (ax + ex) / 2, mz = (az + ez) / 2, g0 = T.heightAt(mx, mz), rot = Math.atan2(ux, uz);
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.3, 16), concrete); deck.position.set(mx, g0 + H, mz); deck.rotation.y = rot; grp.add(deck);
+    for (const s of [-1, 1]) {
+      const side = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.1, 16), blue);
+      side.position.set(mx + Math.cos(rot) * 1.3 * s, g0 + H + 0.7, mz - Math.sin(rot) * 1.3 * s); side.rotation.y = rot; grp.add(side);
+      const arc = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.35, 16), blue);
+      arc.position.set(mx + Math.cos(rot) * 1.3 * s, g0 + H - 0.4, mz - Math.sin(rot) * 1.3 * s); arc.rotation.y = rot; grp.add(arc);
+    }
+  }
+  // light columns: white, with a glowing slot
+  const white = new THREE.MeshLambertMaterial({ color: 0xf1f1ee });
+  const glow = new THREE.MeshBasicMaterial({ color: 0xfff6e0 });
+  const main = [[11998.7, 10360.1], [12011.2, 10332.6], [12023.9, 10305.8], [12037.0, 10273.0], [12045.0, 10248.1], [12050.1, 10225.4], [12054.9, 10201.0]];
+  for (let k = 0; k + 1 < main.length; k++) {
+    const [ax, az] = main[k], [bx, bz] = main[k + 1], len = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / len, uz = (bz - az) / len;
+    for (let d = 4; d < len; d += 13) {
+      const x = ax + ux * d + uz * 3.2, z = az + uz * d - ux * 3.2, g0 = T.heightAt(x, z);
+      const col = new THREE.Mesh(new THREE.BoxGeometry(0.5, 7, 0.5), white); col.position.set(x, g0 + 3.5, z); col.rotation.y = Math.atan2(ux, uz); grp.add(col);
+      const slot = new THREE.Mesh(new THREE.BoxGeometry(0.52, 5.2, 0.16), glow); slot.position.set(x, g0 + 4.0, z); slot.rotation.y = Math.atan2(ux, uz) + Math.PI / 2; grp.add(slot);
+    }
+  }
+  scene.add(grp);
+}
+
+// Mariken van Nieumeghen (Vera van Hasselt, 1957) on the Grote Markt: bronze, on a stepped stone base
+function mariken(scene, T) {
+  const x = 11821.7, z = 10109.6, g0 = T.heightAt(x, z);
+  const grp = new THREE.Group();
+  const stone = new THREE.MeshLambertMaterial({ color: 0x8e9194 });
+  [[1.9, 0.55], [1.6, 0.55], [1.3, 0.55], [1.0, 0.55]].forEach(([w, h], k) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, w * 0.75), stone); m.position.set(0, h / 2 + k * h, -(1.9 - w) * 0.25); grp.add(m);
+  });
+  const bronze = new THREE.MeshPhongMaterial({ color: 0x3d4a3c, shininess: 40, specular: 0x556655 });
+  const top = 2.2;
+  const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.36, 0.95, 10), bronze); skirt.position.y = top + 0.75; grp.add(skirt);
+  for (const s of [-0.09, 0.09]) { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.05, 0.32, 6), bronze); l.position.set(s, top + 0.16, 0); grp.add(l); }
+  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.19, 0.6, 10), bronze); torso.position.y = top + 1.5; grp.add(torso);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), bronze); head.scale.set(1, 1.25, 1); head.position.y = top + 1.97; grp.add(head);
+  // right hand to her face, left arm down holding a bundle
+  const arm1 = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.045, 0.6, 6), bronze); arm1.position.set(0.1, top + 1.72, 0.12); arm1.rotation.set(-1.2, 0, 0.5); grp.add(arm1);
+  const arm2 = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.045, 0.65, 6), bronze); arm2.position.set(-0.21, top + 1.42, 0); arm2.rotation.z = 0.12; grp.add(arm2);
+  const bundle = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.03, 5, 10), bronze); bundle.position.set(-0.25, top + 1.05, 0.06); grp.add(bundle);
+  grp.position.set(x, g0, z);
+  grp.rotation.y = Math.PI * 0.9;
+  scene.add(grp);
+}
+
 export function buildLandmarks(scene, terrain, lm = {}) {
   faculties(scene, terrain, lm.faculties);
   elstChurch(scene, terrain, lm.church);
@@ -662,4 +798,7 @@ export function buildLandmarks(scene, terrain, lm = {}) {
   belvedere(scene, terrain);
   valkhofMuseum(scene, terrain);
   gymnasium(scene, terrain);
+  zweefvliegveld(scene, terrain);
+  marikenstraat(scene, terrain);
+  mariken(scene, terrain);
 }

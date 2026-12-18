@@ -317,10 +317,11 @@ class Flyer extends Vehicle {
     this.pitch = clamp(this.pitch, -1.1, 1.1);
     this.heading -= Math.sin(this.bank) * o.turn * dt;
     let target = inp.boost ? o.fast : (inp.slow ? o.slow : o.cruise);
+    if (this.grounded && !inp.boost && !(o.flap && inp.action)) target = inp.y > 0.1 ? o.cruise : 0;
     if (o.flap && inp.action) { target = o.fast; this.pitch = approach(this.pitch, 0.35, dt * 2); }
     this.speed = approach(this.speed, target, dt * 0.6);
     this.speed -= Math.sin(this.pitch) * 9.81 * dt * o.gravityFeel;
-    this.speed = clamp(this.speed, o.slow * 0.6, o.fast * 1.3);
+    this.speed = clamp(this.speed, this.grounded ? 0 : o.slow * 0.6, o.fast * 1.3);
     const f = this.forward(new THREE.Vector3());
     this.pos.addScaledVector(f, this.speed * dt);
     // sink when too slow
@@ -340,7 +341,8 @@ class Flyer extends Vehicle {
     const lowest = ground + o.clearance;
     if (this.pos.y < lowest) {
       const descending = this.pitch < -0.25 || this.speed > o.landMax;
-      if (o.crash && descending) { this.crash(wl > ground ? 'Plons! In het water gestort' : 'Neergestort!'); return; }
+      // rolling along the ground at speed is a take-off run, not a crash
+      if (o.crash && descending && !this.grounded) { this.crash(wl > ground ? 'Plons! In het water gestort' : 'Neergestort!'); return; }
       this.pos.y = lowest;
       if (this.pitch < 0) this.pitch = 0;
       this.grounded = true;
@@ -374,6 +376,102 @@ export class Plane extends Flyer {
     this.cam = { dist: 26, height: 7, look: 2 };
   }
   animate(dt) { this.mesh.userData.prop.rotation.z += dt * (20 + this.speed); }
+}
+
+// ------------------------------------------------------------------ trauma helicopter
+function heliModel() {
+  const g = new THREE.Group();
+  const yellow = lam(0xf2c80f), dark = lam(0x1d2226), red = lam(0xc8102e), white = lam(0xf4f4f0);
+  const glass = new THREE.MeshPhongMaterial({ color: 0x1d2a36, shininess: 90, specular: 0x99aabb });
+  g.add(box(2.0, 1.9, 4.2, yellow, 0, 1.55, 0.2));
+  g.add(box(1.86, 1.2, 1.5, glass, 0, 1.75, 2.0));
+  g.add(box(1.7, 0.7, 1.2, glass, 0, 1.15, 2.45));
+  g.add(box(2.02, 0.18, 4.22, red, 0, 1.05, 0.2));
+  g.add(box(0.5, 0.5, 4.8, yellow, 0, 1.9, -4.1));
+  g.add(box(0.12, 1.5, 0.9, yellow, 0, 2.6, -6.3));
+  g.add(box(1.6, 0.1, 0.5, yellow, 0, 2.0, -6.0));
+  g.add(box(1.0, 0.55, 2.0, dark, 0, 2.75, -0.1));
+  // a white panel with a red cross on both sides
+  for (const s of [-1, 1]) { g.add(box(0.02, 0.8, 0.8, white, s * 1.01, 1.7, -0.9)); g.add(box(0.03, 0.56, 0.16, red, s * 1.02, 1.7, -0.9)); g.add(box(0.03, 0.16, 0.56, red, s * 1.02, 1.7, -0.9)); }
+  for (const s of [-1, 1]) { g.add(box(0.1, 0.1, 3.6, dark, s * 0.95, 0.05, 0.3)); g.add(box(0.08, 0.6, 0.08, dark, s * 0.9, 0.35, 1.2)); g.add(box(0.08, 0.6, 0.08, dark, s * 0.9, 0.35, -0.6)); }
+  const rotor = new THREE.Group(); rotor.position.set(0, 3.1, -0.1);
+  rotor.add(box(11, 0.06, 0.35, dark), box(0.35, 0.06, 11, dark), box(0.3, 0.3, 0.3, dark, 0, -0.1, 0));
+  g.add(rotor); g.userData.rotor = rotor;
+  const tail = new THREE.Group(); tail.position.set(0.12, 2.6, -6.35);
+  tail.add(box(0.04, 1.8, 0.2, dark), box(0.04, 0.2, 1.8, dark));
+  g.add(tail); g.userData.tail = tail;
+  return g;
+}
+export class Heli extends Vehicle {
+  constructor(world, touch = false) {
+    super(world, heliModel());
+    this.label = 'Traumaheli';
+    this.cam = { dist: 20, height: 6, look: 2 };
+    this.touch = touch;
+    this.spool = 0; this.grounded = true; this.crashT = 0;
+    this.home = null;
+  }
+  groundAt(x, z, y) {
+    let g = this.world.surfaceAt(x, z, y + 2);
+    for (const b of this.world.buildingsNear(x, z, tmp)) if (pointInBuilding(b, x, z) && y >= b.top - 2.5) g = Math.max(g, b.top);
+    return g;
+  }
+  place(x, z, heading = this.heading, y) {
+    this.pos.set(x, y ?? this.groundAt(x, z, 1e4), z);
+    this.heading = heading; this.speed = 0; this.vy = 0; this.pitch = 0; this.bank = 0;
+    this.grounded = true;
+    this.mesh.visible = true;
+  }
+  update(dt, inp) {
+    const W = this.world;
+    if (this.crashT > 0) {
+      this.crashT -= dt;
+      if (this.crashT <= 0 && this.home) { this.place(this.home.x, this.home.z, this.heading, this.home.y); this.message = 'Nieuwe heli klaar op het dak van het Radboud'; }
+      return;
+    }
+    // Space or E: climb, Ctrl or Q: descend (on a phone the second button), W/S: nose down and fly, A/D: turn
+    const climb = (inp.action || inp.up ? 1 : 0) - (inp.slow || inp.down || (this.touch && inp.boost) ? 1 : 0);
+    this.spool = approach(this.spool, climb > 0 || !this.grounded || Math.abs(inp.y) > 0.05 ? 1 : 0.15, dt * 0.9);
+    // descending close to the ground the heli flares out by itself
+    const alt = this.pos.y - this.groundAt(this.pos.x, this.pos.z, this.pos.y);
+    let vyT = climb * 8 * this.spool;
+    if (climb < 0 && alt < 15) vyT = -1.5 - alt * 0.3;
+    this.vy = approach(this.vy, vyT, dt * 2.2);
+    const maxV = inp.boost && !this.touch ? 75 : 45;
+    this.speed = approach(this.speed, this.grounded ? 0 : inp.y * maxV, dt * 0.8);
+    this.heading -= inp.x * 1.4 * dt * (this.grounded ? 0.4 : 1);
+    this.pos.x += Math.sin(this.heading) * this.speed * dt;
+    this.pos.z += Math.cos(this.heading) * this.speed * dt;
+    this.pos.y += this.vy * dt;
+    // walls: slow brushes push you off, fast ones end the flight
+    for (const b of W.buildingsNear(this.pos.x, this.pos.z, tmp)) {
+      if (!pointInBuilding(b, this.pos.x, this.pos.z) || this.pos.y >= b.top - 0.6 || this.pos.y < b.ground - 3) continue;
+      if (Math.abs(this.speed) > 22) { this.crash('Tegen een gebouw gevlogen!'); return; }
+      this.collideBuildings(3, this.pos.y); this.speed *= 0.3;
+    }
+    this.keepInWorld();
+    const ground = this.groundAt(this.pos.x, this.pos.z, this.pos.y);
+    if (this.pos.y <= ground) {
+      if (this.vy < -9 || Math.abs(this.speed) > 25) { this.crash(W.terrain.waterAt(this.pos.x, this.pos.z) > ground ? 'Plons! De heli ligt in het water' : 'Te hard geland!'); return; }
+      this.pos.y = ground; this.vy = Math.max(0, this.vy);
+      this.grounded = true;
+    } else this.grounded = this.pos.y < ground + 0.15;
+    if (this.grounded && W.terrain.waterAt(this.pos.x, this.pos.z) > ground + 0.5) { this.crash('Plons! De heli ligt in het water'); return; }
+    this.pitch = approach(this.pitch, -this.speed / 75 * 0.35 + (this.grounded ? 0 : inp.y * -0.08), dt * 3);
+    this.bank = approach(this.bank, this.grounded ? 0 : -inp.x * 0.22, dt * 3);
+    this.mesh.position.copy(this.pos);
+    this.mesh.rotation.set(-this.pitch, this.heading, this.bank, 'YXZ');
+    this.mesh.userData.rotor.rotation.y += dt * 38 * this.spool;
+    this.mesh.userData.tail.rotation.x += dt * 60 * this.spool;
+  }
+  crash(msg) {
+    if (this.crashT > 0) return;
+    this.message = msg; this.crashT = 3.2; this.speed = 0; this.vy = 0;
+    this.mesh.visible = false;
+    this.onExplode?.(this.pos.clone(), 1.2);
+  }
+  kmh() { return Math.abs(this.speed) * 3.6; }
+  setNight() {}
 }
 
 export class Bird extends Flyer {

@@ -1,11 +1,12 @@
 // Open-world layer: walking, getting in and out of cars, traffic, pedestrians,
 // police with a wanted level, and courier jobs that pay.
 import * as THREE from 'three';
-import { pushOut, passable, SIZE, FAV_CAFES } from './world.js';
+import { pushOut, passable, pointInBuilding, SIZE, FAV_CAFES } from './world.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const rnd = (a, b) => a + Math.random() * (b - a);
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
+const hashN = (n) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
 const HORECA = new Set(['cafe', 'pub', 'bar', 'biergarten']);
 const tmp = [];
 
@@ -376,6 +377,8 @@ export class Game {
     this.graphT = 0;
     this.stars = 0; this.heat = 0; this.lostT = 0; this.bustT = 0;
     this.money = 0;
+    this.parked = []; this.parkT = 0; this.maxParked = api.touch ? 8 : 14;
+    this.dealerCars = new Map();
     this.initCrosses();
     this.mission = null;
     this.maxCars = api.touch ? 9 : 16;
@@ -555,7 +558,7 @@ export class Game {
     }
     // collisions with the player's car
     if (playerMode === 'car') {
-      for (const c of this.cars) {
+      for (const c of [...this.cars, ...this.parked]) {
         const dx = player.pos.x - c.pos.x, dz = player.pos.z - c.pos.z, d = Math.hypot(dx, dz);
         if (d < 3.4 && d > 0.01 && Math.abs(player.pos.y - c.pos.y) < 3) {
           const push = (3.4 - d) / d;
@@ -845,6 +848,23 @@ export class Game {
       this.sound.ding();
       return;
     }
+    if (type === 'heli') {
+      // an accident 1.5 to 3.5 km from the hospital, in a named neighbourhood
+      if (!this.api.startHeli()) { this.api.toast('Ga eerst naar het Radboudumc, de heli staat op het dak'); return; }
+      const pad = this.api.helipad();
+      let dest = null;
+      for (let k = 0; k < 40 && !dest; k++) {
+        const a = pick(this.api.areas()), ring = a.r[0]; if (!ring) continue;
+        const cx = ring.reduce((t, p) => t + p[0], 0) / ring.length, cz = ring.reduce((t, p) => t + p[1], 0) / ring.length;
+        const dd = Math.hypot(cx - pad.x, cz - pad.z);
+        if (dd > 1500 && dd < 3500 && this.world.terrain.waterAt(cx, cz) === 0) dest = { x: cx, z: cz, n: a.n };
+      }
+      if (!dest) dest = { x: pad.x + 2000, z: pad.z - 800, n: 'het buitengebied' };
+      this.mission = { type: 'heli', stage: 'pickup', x: dest.x, z: dest.z, name: dest.n, t: 0, limit: 240 };
+      this.api.toast(`Melding: ongeluk in ${dest.n}! Spatie om op te stijgen, vlieg erheen en land bij het baken`);
+      this.sound.siren?.(0.5, 0);
+      return;
+    }
     if (type === 'klassiek') {
       // the four classics, by bike: Blonde Pater, Samson, Camelot, then out to Café Jos
       const all = [];
@@ -911,6 +931,32 @@ export class Game {
       m.x = m.cps[m.k][0]; m.z = m.cps[m.k][1];
     }
   }
+  updateHeli(dt, player, d) {
+    const m = this.mission;
+    m.t += dt;
+    const left = m.limit - m.t;
+    m.text = m.stage === 'pickup' ? `Traumaheli: land bij het ongeluk in ${m.name}` : 'Breng de patiënt naar het Radboudumc';
+    m.info = `nog ${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`;
+    if (left <= 0) { this.failMission('Te laat… de ambulance was er eerder'); return; }
+    if (m.stage === 'pickup' && d < 150 && !m.snapped) {
+      const r = this.world.roadNear(m.x, m.z, 150);
+      if (r) { m.x = r.x; m.z = r.z; m.snapped = true; }
+    }
+    const landed = player.grounded && Math.abs(player.speed) < 4;
+    if (m.stage === 'pickup' && d < 30 && landed) {
+      const pad = this.api.helipad();
+      m.stage = 'return'; m.x = pad.x; m.z = pad.z;
+      this.sound.ding(); this.sound.scream?.();
+      this.api.toast('Patiënt aan boord! Snel terug naar het dak van het Radboud');
+    } else if (m.stage === 'return' && d < 18 && landed && player.pos.y > (this.api.helipad().y ?? 0) - 1.5) {
+      const rec = this.best('heli', m.t);
+      const prize = 200 + Math.round(left / 2) + (rec ? 100 : 0);
+      this.money += prize; this.saveMoney();
+      this.api.toast(`Patiënt afgeleverd in ${Math.floor(m.t / 60)}:${String(Math.floor(m.t % 60)).padStart(2, '0')}${rec ? ' — record!' : ''}  + € ${prize}. Held!`);
+      this.sound.ding(); setTimeout(() => this.sound.ding(), 200);
+      this.mission = null;
+    }
+  }
   updateKroeg(dt, player, d) {
     const m = this.mission;
     m.t += dt;
@@ -963,6 +1009,7 @@ export class Game {
     this.ring.position.set(m.x, gy + 1 + Math.sin(performance.now() / 300) * 0.4, m.z);
     if (m.type === 'race') return this.updateRace(dt, player, d);
     if (m.type === 'kroeg') return this.updateKroeg(dt, player, d);
+    if (m.type === 'heli') return this.updateHeli(dt, player, d);
     if (m.type === 'fries') { this.beacon.visible = false; return this.updateFriesChallenge(dt, player); }
     m.text = m.stage === 'pickup' ? 'Haal het pakketje op' : `Bezorg in ${m.name}`;
     m.info = m.stage === 'deliver' ? `nog ${Math.floor(m.t / 60)}:${String(Math.floor(m.t % 60)).padStart(2, '0')} · € ${m.reward}` : '';
@@ -1218,7 +1265,70 @@ export class Game {
     for (const c of [...this.cars, ...this.police]) this.removeCar(c);
     for (const p of this.peds) this.scene.remove(p.mesh);
     this.peds = [];
+    for (const c of [...this.parked]) this.removeParked(c);
+    this.dealerCars.clear();
     this.heat = 0; this.stars = 0; this.mission = null;
+  }
+
+  // ---------------------------------------------------------- cars to find, steal or buy
+  // parked cars along the kerb near the player, and cars on show in front of the dealers
+  updateParked(dt, player) {
+    this.parkT -= dt;
+    if (this.parkT > 0) return;
+    this.parkT = 1;
+    const px = player.pos.x, pz = player.pos.z, W = this.world, tmpB = [];
+    const free = (x, z) => !W.buildingsNear(x, z, tmpB).some(b => pointInBuilding(b, x, z)) && !this.parked.some(c => Math.hypot(c.pos.x - x, c.pos.z - z) < 5.5);
+    const add = (x, z, heading, extra = {}) => {
+      const color = extra.color || pick(CAR_COLORS);
+      const mesh = new THREE.Mesh(trafficCarGeo(color), vcMat);
+      const y = W.surfaceAt(x, z, 1e4);
+      mesh.position.set(x, y, z); mesh.rotation.y = heading;
+      this.scene.add(mesh);
+      const c = { pos: new THREE.Vector3(x, y, z), heading, color, mesh, speed: 0, hit: 0, ...extra };
+      this.parked.push(c);
+      return c;
+    };
+    for (const c of [...this.parked]) {
+      if (Math.hypot(c.pos.x - px, c.pos.z - pz) > (c.dealer ? 700 : 420)) this.removeParked(c);
+    }
+    let tries = 0;
+    while (this.parked.filter(c => !c.dealer).length < this.maxParked && tries++ < 10) {
+      const at = this.randomRoadPoint(px, pz, 30, 350, [2, 3]);
+      if (!at || at.r.width < 4.4) continue;
+      const side = Math.random() < 0.5 ? -1 : 1, off = at.r.width / 2 + 1.0;
+      const x = at.q.x - at.q.dz * off * side, z = at.q.z + at.q.dx * off * side;
+      if (!free(x, z)) continue;
+      add(x, z, Math.atan2(at.q.dx, at.q.dz) + (side > 0 ? 0 : Math.PI));
+    }
+    // three cars on show in front of each dealer close by
+    for (const list of W.shopsByTile.values()) for (const s of list) {
+      if (s[6] !== 'car' || Math.hypot(s[0] - px, s[1] - pz) > 500) continue;
+      const key = s[0] + ',' + s[1];
+      if (this.dealerCars.get(key)?.some(c => this.parked.includes(c))) continue;
+      const cars = [];
+      for (const k of [-1, 0, 1]) {
+        const x = s[0] + s[2] * 5 - s[3] * k * 3.2, z = s[1] + s[3] * 5 + s[2] * k * 3.2;
+        if (!free(x, z)) continue;
+        cars.push(add(x, z, Math.atan2(s[2], s[3]) + 0.5 * k, { dealer: s[7] || 'de dealer', price: 300 + Math.floor(hashN(x + z) * 5) * 100, color: pick(['#c8102e', '#1c1f24', '#e2e0da', '#2b4f8c', '#c9a227', '#3a3f46']) }));
+      }
+      this.dealerCars.set(key, cars);
+    }
+  }
+  removeParked(c) {
+    this.scene.remove(c.mesh); c.mesh.geometry.dispose();
+    const i = this.parked.indexOf(c); if (i >= 0) this.parked.splice(i, 1);
+  }
+  nearestParked(x, z, maxD) {
+    let best = null, bd = maxD;
+    for (const c of this.parked) { const d = Math.hypot(c.pos.x - x, c.pos.z - z); if (d < bd) { bd = d; best = c; } }
+    return best;
+  }
+  // take a parked car: bought from the dealer, or broken into
+  takeParked(c, buy) {
+    this.removeParked(c);
+    if (buy) { this.money -= c.price; this.saveMoney(); this.sound.ding(); this.api.toast(`Gekocht bij ${c.dealer} voor € ${c.price}. Rij voorzichtig!`); }
+    else if (c.dealer) { this.addHeat(1.5); this.sound.siren?.(0.5, 0); this.api.toast(pick(['Showroomdiefstal! Het alarm gaat af', 'Proefrit zonder terugkeer…'])); }
+    else { this.addHeat(0.5); this.sound.crash(0.15); this.api.toast(pick(['Ruitje ingetikt, contact gestart', 'Opengebroken. Er ligt nog een halve kaasstengel op de stoel', 'Deze stond niet op slot. Dom.'])); }
   }
 
   // ---------------------------------------------------------- Vierdaagse crosses to collect
@@ -1297,6 +1407,7 @@ export class Game {
     this.updateTrains(dt, player, playerMode);
     this.updateMission(dt, player);
     this.updateCrosses(dt, player);
+    this.updateParked(dt, player);
     if (this.tipsy > 0 && this.mission?.type !== 'kroeg') this.tipsy = Math.max(0, this.tipsy - dt / 25);
   }
 }

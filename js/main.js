@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Terrain, World, fetchBytes, gunzip, SIZE, pointInBuilding, FAV_CAFES } from './world.js';
-import { Car, Plane, Boat, Bird } from './vehicles.js';
+import { Car, Plane, Boat, Bird, Heli } from './vehicles.js';
 import { Sound } from './audio.js';
 import { Game, Walker, Bicycle } from './game.js';
 import { Effects } from './effects.js';
@@ -57,6 +57,8 @@ const PLACES = [
   ['Dukenburg', 7118, 13434], ['Heilig Landstichting', 14013, 13391], ['Ooijpolder', 16466, 9479], ['Lent', 12324, 8284],
   ['Oosterhout', 9282, 6523], ['Elst', 10701, 2131], ['Beuningen', 5093, 8661], ['Wijchen', 2296, 14460],
   ['Wijchens Meer', 2844, 13679, 'boat'], ['Maas-Waalkanaal', 8276, 10980, 'boat'],
+  ['Zweefvliegveld Malden', 12665, 16728, 'foot'], ['Radboudumc (traumaheli)', 11800, 12838, 'foot'],
+  ['Marikenstraat', 12030, 10290, 'foot'], ['De Lindenberg', 12150, 10140, 'foot'],
   ['Café Jos', 12843, 11380, 'foot'], ['Camelot', 11890, 10119, 'foot'], ['Blonde Pater', 11685, 10139, 'foot'], ['Samson', 11717, 10223, 'foot'],
 ];
 let favCafes = [];
@@ -191,14 +193,8 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyT') { if (mode === 'bike') sound.bell(); else sound.horn(); game?.honk(veh); }
   if (e.code === 'KeyF') toggleEnter();
   if (e.code === 'KeyJ') openJobs();
-  if (e.code === 'Digit5') setMode('foot');
   if (e.code === 'KeyV') toggleSound();
   if (e.code === 'Escape') { if (document.querySelector('.panel.show:not(#menu)')) closePanels(); else toggleMenu(); return; }
-  if (e.code === 'Digit1') setMode('car');
-  if (e.code === 'Digit2') setMode('plane');
-  if (e.code === 'Digit3') setMode('boat');
-  if (e.code === 'Digit4') setMode('bird');
-  if (e.code === 'Digit6') setMode('bike');
   if (e.code === 'KeyH') $('help').classList.toggle('show');
   if (['ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) e.preventDefault();
 });
@@ -401,7 +397,21 @@ function updateHud(dt) {
     const bike = (bikeParked && Math.hypot(vehicles.bike.pos.x - fx, vehicles.bike.pos.z - fz) < 3) || game.nearestCyclist(fx, fz, 4) || game.bikeRackNear(fx, fz, 6);
     if (near) hint = isTouch ? 'In/Uit: instappen' : 'F: instappen';
     else if (bike) hint = isTouch ? 'In/Uit: fiets pakken' : 'F: fiets pakken';
+    if (!near && !bike) {
+      const key = isTouch ? 'In/Uit' : 'F';
+      const pc = game.nearestParked(fx, fz, 3.5);
+      if (pc) hint = pc.dealer ? (game.money >= pc.price ? `${key}: kopen voor € ${pc.price}` : `€ ${pc.price} (te duur) · ${key}: stelen`) : `${key}: auto openbreken`;
+      else if (boatNear(fx, fz)) hint = `${key}: ${boatNear(fx, fz).own ? 'aan boord' : game.money >= 25 ? 'boot huren (€ 25)' : 'boot jatten'}`;
+      else if (planeNear(fx, fz)) hint = `${key}: vliegtuig lenen`;
+      else if (heliNear(fx, fz)) hint = heliShow.position.y - terrain.heightAt(fx, fz) > 6 ? `${key}: met de lift naar de traumaheli` : `${key}: in de heli`;
+    }
     if (game.trainNear(fx, fz, 6)) hint = isTouch ? 'In/Uit: instappen in de trein' : 'F: instappen in de trein';
+  } else if (mode === 'boat') {
+    hint = Math.abs(veh.speed) < 3 ? (isTouch ? 'In/Uit: aan wal' : 'F: aan wal') : '';
+  } else if (mode === 'heli') {
+    hint = veh.grounded && Math.abs(veh.speed) < 3 ? (isTouch ? 'In/Uit: uitstappen' : 'F: uitstappen') : '';
+  } else if (mode === 'plane') {
+    hint = veh.speed < 6 && veh.pos.y - terrain.heightAt(veh.pos.x, veh.pos.z) < 3 ? (isTouch ? 'In/Uit: uitstappen' : 'F: uitstappen') : '';
   } else if (mode === 'train') {
     hint = veh.speed < 0.5 ? (isTouch ? 'In/Uit: uitstappen' : 'F: uitstappen') : '';
   }
@@ -511,11 +521,11 @@ mapC.addEventListener('click', (e) => {
 // ------------------------------------------------------------------ modes, teleports
 function syncModeUI() {
   document.querySelectorAll('#modes button').forEach(b => b.classList.toggle('on', b.dataset.m === mode));
-  $('bAction').textContent = { car: 'Rem', plane: 'Rem', boat: 'Stop', bird: 'Flap', foot: 'Spring', bike: 'Rem', train: '–' }[mode];
-  $('bBoost').textContent = { car: 'Turbo', plane: 'Gas', boat: 'Turbo', bird: 'Snel', foot: 'Rennen', bike: 'E-bike', train: '–' }[mode];
+  $('bAction').textContent = { car: 'Rem', plane: 'Rem', boat: 'Stop', bird: 'Flap', foot: 'Spring', bike: 'Rem', train: '–', heli: 'Stijg' }[mode];
+  $('bBoost').textContent = { car: 'Turbo', plane: 'Gas', boat: 'Turbo', bird: 'Snel', foot: 'Rennen', bike: 'E-bike', train: '–', heli: isTouch ? 'Daal' : 'Snel' }[mode];
   $('bHorn').textContent = mode === 'bike' ? 'Bel' : 'Toeter';
-  $('bEnter').textContent = mode === 'car' || mode === 'bike' || mode === 'train' ? 'Uit' : 'In';
-  $('bEnter').style.display = mode === 'car' || mode === 'foot' || mode === 'bike' || mode === 'train' ? '' : 'none';
+  $('bEnter').textContent = mode === 'foot' ? 'In' : 'Uit';
+  $('bEnter').style.display = mode === 'bird' ? 'none' : '';
 }
 function setMode(m, x = veh?.pos.x, z = veh?.pos.z) {
   if (mode === 'train') { game.ride = null; trainRide.tr = null; veh = null; mode = 'foot'; }
@@ -545,6 +555,49 @@ function toggleEnter() {
     bikeParked = true; syncModeUI();
     return;
   }
+  if (mode === 'boat') {
+    const b = vehicles.boat;
+    // step ashore: the nearest dry ground within reach
+    let best = null;
+    for (let r = 3; r < 30 && !best; r += 1.5) for (let a = 0; a < 16; a++) {
+      const x = b.pos.x + Math.cos(a / 16 * Math.PI * 2) * r, z = b.pos.z + Math.sin(a / 16 * Math.PI * 2) * r;
+      if (terrain.waterAt(x, z) === 0) { best = [x, z]; break; }
+    }
+    if (!best) { toast('Te ver van de kant om uit te stappen'); return; }
+    if (Math.abs(b.speed) > 3) { toast('Eerst afremmen'); return; }
+    // the boat stays moored where you left it
+    let mo = moorings.find(m => m.own);
+    if (!mo) { mo = { n: 'kant', own: true, boat: new Boat(world) }; moorings.push(mo); }
+    mo.bx = b.pos.x; mo.bz = b.pos.z; mo.lx = best[0]; mo.lz = best[1];
+    mo.boat.pos.copy(b.pos); mo.boat.heading = b.heading; mo.boat.mesh.position.copy(b.pos); mo.boat.mesh.rotation.y = b.heading;
+    scene.remove(b.mesh); scene.add(mo.boat.mesh);
+    mode = 'foot'; veh = vehicles.foot; scene.add(veh.mesh); veh.place(best[0], best[1], b.heading);
+    syncModeUI(); cam.init = false;
+    return;
+  }
+  if (mode === 'heli') {
+    const h = vehicles.heli;
+    if (!h.grounded || Math.abs(h.speed) > 3) { toast('Eerst landen'); return; }
+    heliShow.position.copy(h.pos); heliShow.rotation.y = h.heading; heliShow.visible = true;
+    // on a roof: down by the stairs to the street
+    const gx = h.pos.x + Math.cos(h.heading) * 5, gz = h.pos.z - Math.sin(h.heading) * 5;
+    let x = gx, z = gz;
+    if (h.pos.y - terrain.heightAt(gx, gz) > 4) {
+      const r = world.roadNear(gx, gz, 200, [1, 2, 3, 5]);
+      if (r) { x = r.x; z = r.z; }
+      toast('Via de trap naar beneden');
+    }
+    setMode('foot', x, z);
+    return;
+  }
+  if (mode === 'plane') {
+    const p = vehicles.plane, g = terrain.heightAt(p.pos.x, p.pos.z);
+    if (p.pos.y - g > 3 || p.speed > 6) { toast('Eerst landen en stilstaan'); return; }
+    airPlane.position.set(p.pos.x, g + 1.1, p.pos.z); airPlane.rotation.y = p.heading; airPlane.visible = true;
+    AIRFIELD.x = p.pos.x; AIRFIELD.z = p.pos.z; AIRFIELD.h = p.heading;
+    setMode('foot', p.pos.x + Math.cos(p.heading) * 6, p.pos.z - Math.sin(p.heading) * 6);
+    return;
+  }
   if (mode === 'train') {
     if (trainRide.tr && trainRide.tr.speed > 0.5) { toast('Wacht tot de trein stopt'); return; }
     leaveTrain();
@@ -560,6 +613,46 @@ function toggleEnter() {
       if (bikeParked && Math.hypot(bike.pos.x - fx, bike.pos.z - fz) < 3) how = 'own';
       else if (game.nearestCyclist(fx, fz, 4)) how = 'steal';
       else if (game.bikeRackNear(fx, fz, 6)) how = 'rack';
+    }
+    if (!carNear && !how) {
+      const pc = game.nearestParked(fx, fz, 3.5);
+      if (pc) {
+        const buy = pc.dealer && game.money >= pc.price;
+        game.takeParked(pc, buy);
+        car.mesh.userData.paint.color.set(pc.color);
+        scene.remove(foot.mesh);
+        car.place(pc.pos.x, pc.pos.z, pc.heading);
+        parked = false; mode = 'car'; veh = car; scene.add(car.mesh); syncModeUI(); cam.init = false;
+        return;
+      }
+      const bm = boatNear(fx, fz);
+      if (bm) {
+        scene.remove(bm.boat.mesh);
+        if (bm.own) toast('Weer aan boord');
+        else if (game.money >= 25) { game.money -= 25; game.saveMoney(); toast(`Boot gehuurd aan de ${bm.n}: € 25`); }
+        else { game.addHeat(0.5); toast('Bootje losgeknoopt. Niemand zag het… toch?'); }
+        bm.own = true;
+        setMode('boat', bm.bx, bm.bz); veh.pos.x = bm.bx; veh.pos.z = bm.bz; veh.heading = bm.boat.heading; veh.mesh.position.copy(veh.pos); veh.mesh.rotation.y = veh.heading;
+        sound.splash?.(0.3);
+        return;
+      }
+      if (heliNear(fx, fz)) {
+        const roof = heliShow.position.y - terrain.heightAt(fx, fz) > 6;
+        heliShow.visible = false;
+        setMode('heli', heliShow.position.x, heliShow.position.z);
+        veh.place(heliShow.position.x, heliShow.position.z, heliShow.rotation.y, heliShow.position.y);
+        if (!game.mission || game.mission.type !== 'heli') game.addHeat(1.5);
+        toast(roof ? 'Met de lift naar het dak… en de traumaheli gekaapt! Spatie: stijgen' : 'Weer in de heli. Spatie: stijgen');
+        return;
+      }
+      if (planeNear(fx, fz)) {
+        airPlane.visible = false;
+        setMode('plane', AIRFIELD.x, AIRFIELD.z);
+        veh.place(AIRFIELD.x, AIRFIELD.z, AIRFIELD.h, 1.2); veh.speed = 0; veh.grounded = true;
+        game.addHeat(1);
+        toast('Vliegtuigje geleend van de zweefvliegclub. Gas geven en omhoog!');
+        return;
+      }
     }
     if (how) {
       if (how === 'steal') {
@@ -618,10 +711,67 @@ function placeVehicle(x, z, heading) {
 
 function teleport(x, z, forceMode) {
   sound.whoosh();
-  if (forceMode && forceMode !== mode) setMode(forceMode, x, z);
+  // a boat place: arrive on the quay next to the boat moored there
+  if (forceMode === 'boat') { const mo = nearestMooring(x, z); if (mo) { x = mo.lx; z = mo.lz; } forceMode = 'foot'; }
+  const target = forceMode === 'foot' || mode !== 'car' ? 'foot' : 'car';
+  if (target !== mode) setMode(target, x, z);
   else placeVehicle(x, z, veh.heading);
   cam.init = false;
 }
+
+// ------------------------------------------------------------------ boats at the quays, a plane at the airfield
+const MOORINGS = [[12010, 9915, 'Waalkade'], [11296, 9181, 'Spiegelwaal'], [2844, 13679, 'Wijchens Meer'], [8276, 10980, 'Maas-Waalkanaal'], [16466, 9479, 'Ooijpolder'], [10320, 9420, 'De Oversteek']];
+const moorings = [];
+function nearestMooring(x, z) {
+  let best = null, bd = Infinity;
+  for (const m of moorings) { const d = Math.hypot(m.lx - x, m.lz - z); if (d < bd) { bd = d; best = m; } }
+  return best;
+}
+function setupMoorings() {
+  for (const [x, z, n] of MOORINGS) {
+    const w = world.findWater(x, z);
+    if (!w) continue;
+    // the quay: the nearest dry ground towards where we started
+    let lx = x, lz = z;
+    for (let r = 0; r < 300 && terrain.waterAt(lx, lz) > 0; r += 4) { const a = Math.atan2(x - w.x, z - w.z); lx = w.x + Math.sin(a) * r; lz = w.z + Math.cos(a) * r; }
+    // the boat lies a few metres out from the quay
+    let bx = w.x, bz = w.z;
+    const dx = w.x - lx, dz = w.z - lz, dl = Math.hypot(dx, dz) || 1;
+    for (let r = 4; r < dl; r += 2) { const tx = lx + dx / dl * r, tz = lz + dz / dl * r; if (terrain.waterAt(tx, tz) > 0) { bx = lx + dx / dl * (r + 4); bz = lz + dz / dl * (r + 4); break; } }
+    const boat = new Boat(world);
+    boat.pos.set(bx, Math.max(terrain.waterAt(bx, bz), w.level), bz); boat.heading = Math.atan2(-dz, dx);
+    boat.mesh.position.copy(boat.pos); boat.mesh.rotation.y = boat.heading;
+    scene.add(boat.mesh);
+    moorings.push({ n, lx, lz, bx, bz, boat });
+  }
+}
+// Zweefvliegveld Malden: the plane waits at the north-west end of the long grass runway (13/31)
+const AIRFIELD = { x: 12650, z: 16722, h: Math.atan2(13358 - 12615, 17212 - 16698), n: 'Zweefvliegveld Malden' };
+// the trauma helicopter on its pad on the roof of the Radboudumc
+const HELIPAD = { x: 11796.5, z: 12797.7, h: 0, y: null };
+let heliShow = null, heliT = 0;
+function updateHelipad() {
+  if (HELIPAD.y === null) {
+    const t = world.tileAt(HELIPAD.x, HELIPAD.z);
+    if (!t || !t.data || t.data === 'loading') return;
+    HELIPAD.y = vehicles.heli.groundAt(HELIPAD.x, HELIPAD.z, 1e4);
+    vehicles.heli.home = { x: HELIPAD.x, z: HELIPAD.z, y: HELIPAD.y };
+    if (!heliShow) { heliShow = vehicles.heli.mesh.clone(); scene.add(heliShow); }
+    heliShow.position.set(HELIPAD.x, HELIPAD.y, HELIPAD.z); heliShow.rotation.y = HELIPAD.h;
+  }
+}
+// on foot: close to the hospital building, take the lift to the roof
+function heliNear(x, z) { return heliShow && heliShow.visible && Math.hypot(heliShow.position.x - x, heliShow.position.z - z) < (heliShow.position.y - terrain.heightAt(x, z) > 6 ? 70 : 12); }
+let airPlane = null;
+function setupAirfield() {
+  const p = new Plane(world);
+  airPlane = p.mesh.clone();
+  const y = terrain.heightAt(AIRFIELD.x, AIRFIELD.z) + 1.1;
+  airPlane.position.set(AIRFIELD.x, y, AIRFIELD.z); airPlane.rotation.y = AIRFIELD.h;
+  scene.add(airPlane);
+}
+function boatNear(x, z) { return moorings.find(m => m.boat.mesh.parent && Math.hypot(m.bx - x, m.bz - z) < 14); }
+function planeNear(x, z) { return airPlane && airPlane.visible && Math.hypot(AIRFIELD.x - x, AIRFIELD.z - z) < 20; }
 
 function respawn() {
   if (mode === 'train') return;
@@ -682,6 +832,7 @@ function openJobs() {
   $('bestBike').textContent = 'Beste tijd: ' + fmt(game.best('bikerace'));
   $('bestKroeg').textContent = 'Beste tijd: ' + fmt(game.best('kroeg'));
   $('bestKlassiek').textContent = 'Beste tijd: ' + fmt(game.best('klassiek'));
+  $('bestHeli').textContent = 'Beste tijd: ' + fmt(game.best('heli'));
   $('jStop').style.display = game.mission ? '' : 'none';
   openPanel('jobs');
 }
@@ -697,6 +848,15 @@ function startBike(x, z, toward, exact) {
   setMode('bike', x, z);
   if (toward) veh.heading = Math.atan2(toward[0] - veh.pos.x, toward[1] - veh.pos.z);
   veh.speed = 0; cam.init = false;
+}
+function startHeli() {
+  updateHelipad();
+  if (HELIPAD.y === null) { teleport(HELIPAD.x, HELIPAD.z + 40); return false; }
+  if (heliShow) heliShow.visible = false;
+  setMode('heli', HELIPAD.x, HELIPAD.z);
+  veh.place(HELIPAD.x, HELIPAD.z, HELIPAD.h, HELIPAD.y);
+  cam.init = false;
+  return true;
 }
 function startBird(x, z) { setMode('bird', x, z); veh.pos.y = terrain.heightAt(x, z) + 25; }
 function toggleSound() {
@@ -730,10 +890,9 @@ function buildMenus() {
   for (const [n, x, z, m] of PLACES) {
     const b = document.createElement('button');
     b.textContent = n;
-    b.onclick = () => { $('goto').classList.remove('show'); teleport(x, z, m); toast(n); };
+    b.onclick = () => { $('goto').classList.remove('show'); teleport(x, z, m === 'boat' ? 'boat' : undefined); toast(n); };
     g.appendChild(b);
   }
-  document.querySelectorAll('#modes button').forEach(b => b.onclick = () => setMode(b.dataset.m));
   $('gotoBtn').onclick = () => openPanel('goto');
   $('mapBtn').onclick = () => { closePanels(); toggleMap(); };
   $('menuBtn').onclick = toggleMenu;
@@ -750,7 +909,7 @@ function buildMenus() {
     toast('Nu speelt: ' + f.name.replace(/\.[^.]+$/, ''));
   };
   $('jobBtn').onclick = openJobs;
-  for (const [id, type] of [['jCourier', 'courier'], ['jKroeg', 'kroeg'], ['jKlassiek', 'klassiek'], ['jRace', 'race'], ['jBike', 'bikerace'], ['jFries', 'fries']]) $(id).onclick = () => { closePanels(); game.startMission(veh, type); };
+  for (const [id, type] of [['jCourier', 'courier'], ['jHeli', 'heli'], ['jKroeg', 'kroeg'], ['jKlassiek', 'klassiek'], ['jRace', 'race'], ['jBike', 'bikerace'], ['jFries', 'fries']]) $(id).onclick = () => { closePanels(); game.startMission(veh, type); };
   $('jStop').onclick = () => { closePanels(); if (game.mission) game.failMission('Klus gestopt'); };
   $('bEnter').addEventListener('pointerdown', toggleEnter);
   $('soundBtn').onclick = toggleSound;
@@ -803,9 +962,12 @@ async function boot(saved) {
     vehicles.foot = new Walker(world);
     vehicles.bike = new Bicycle(world);
     vehicles.bike.onCrash = () => sound.crash(0.35);
+    vehicles.heli = new Heli(world, isTouch);
+    vehicles.heli.onExplode = (p, s) => effects.explode(p, s);
+    setupMoorings(); setupAirfield();
     effects = new Effects(scene);
     vehicles.plane.onExplode = (p, s) => effects.explode(p, s);
-    game = new Game(scene, world, sound, { toast, touch: isTouch, areaAt, areas: () => meta.areas, startCar, startBird, startBike, places: () => meta.places, stations: () => (meta.pois || []).filter(p => p.t === 'treinstation') });
+    game = new Game(scene, world, sound, { toast, touch: isTouch, areaAt, areas: () => meta.areas, startCar, startBird, startBike, startHeli, helipad: () => HELIPAD, places: () => meta.places, stations: () => (meta.pois || []).filter(p => p.t === 'treinstation') });
     const settings = loadSettings();
     world.quality = settings.quality || (isTouch ? 0.8 : 1);
     $('quality').value = String(world.quality);
@@ -826,7 +988,7 @@ async function boot(saved) {
       if (ready === near.length || performance.now() - t0 > 12000) break;
       await new Promise(r => setTimeout(r, 30));
     }
-    mode = saved.mode && saved.mode !== 'train' ? saved.mode : 'car';
+    mode = 'foot';
     veh = vehicles[mode];
     scene.add(veh.mesh);
     placeVehicle(sx, sz, saved.h ?? Math.PI);
@@ -849,7 +1011,7 @@ async function boot(saved) {
         $('start').onclick();
         let px = x, pz = z, pm = md;
         if (x < 0) [, px, pz, pm] = PLACES[Math.floor(Math.random() * PLACES.length)];
-        teleport(px, pz, pm || 'car');
+        teleport(px, pz, pm === 'boat' ? 'boat' : 'foot');
         toast(x < 0 ? 'Verrassing: ' + PLACES.find(p => p[1] === px)[0] : n);
       };
       picks.appendChild(b);
@@ -870,6 +1032,8 @@ function loop(now) {
   last = now;
   readInput();
   if (!paused) { veh.update(dt, input); game.update(dt, veh, mode); effects.update(dt); }
+  if (!paused) { heliT -= dt; if (heliT < 0) { heliT = 1; updateHelipad(); } }
+  if (mode === 'bird' && !game.mission && !paused) { const b = veh; setMode('foot', b.pos.x, b.pos.z); toast('Terug op twee benen'); }
   updateRain(dt);
   sound.update(dt, paused ? 'foot' : mode, veh, input);
   if (pendingPlace && mode === 'car') {

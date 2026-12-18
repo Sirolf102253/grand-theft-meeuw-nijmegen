@@ -26,7 +26,7 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 button.on{background:var(--acc);color:#111;border-color:var(--acc)}
 #top{position:fixed;top:max(10px,env(safe-area-inset-top));left:10px;right:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:flex-start;pointer-events:none;z-index:5}
 #top>*{pointer-events:auto}
-#modes{display:flex;gap:4px;padding:4px;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+#modes{display:none;gap:4px;padding:4px;background:var(--panel);border:1px solid var(--line);border-radius:12px}
 #modes button{border:0;background:transparent;min-height:36px;padding:0 12px}
 #modes button.on{background:var(--acc)}
 #tools{display:flex;gap:6px;flex-wrap:wrap}
@@ -185,6 +185,7 @@ body.touch .kb{display:none}
   <h2>Klussen</h2>
   <div class="jobs">
     <button id="jCourier"><b>Koerier</b><span>Haal een pakketje op en bezorg het op tijd in een andere wijk.</span></button>
+    <button id="jHeli"><b>Traumaheli</b><span>Vlieg vanaf het dak van het Radboudumc naar een ongeluk en breng de patiënt snel terug.</span><small id="bestHeli"></small></button>
     <button id="jKroeg"><b>Kroegentocht</b><span>Vijf cafés in de buurt aflopen voor sluitingstijd. Proost!</span><small id="bestKroeg"></small></button>
     <button id="jKlassiek"><b>Nijmeegse klassiekers</b><span>Op de fiets langs Blonde Pater, Samson, Camelot en Café Jos.</span><small id="bestKlassiek"></small></button>
     <button id="jRace"><b>Bruggenrace</b><span>Met de auto over de Waalbrug en De Oversteek en terug naar het Valkhof.</span><small id="bestRace"></small></button>
@@ -201,8 +202,9 @@ body.touch .kb{display:none}
     <tr><td>Vliegtuig</td><td><span class="kb"><kbd>W</kbd> stijgen, <kbd>S</kbd> dalen, <kbd>A</kbd><kbd>D</kbd> bochten, <kbd>Shift</kbd> vol gas, <kbd>Ctrl</kbd> langzaam. </span>Rustig aan de grond zetten kan; te steil is neerstorten.</td></tr>
     <tr><td>Boot</td><td>Vaar over de Waal, het Maas-Waalkanaal en de plassen. Op het droge loop je vast.</td></tr>
     <tr><td>Vogel</td><td><span class="kb"><kbd>Spatie</kbd> flappen, </span>stuur als het vliegtuig. Je kunt landen op daken.</td></tr>
+    <tr><td>Traumaheli</td><td><span class="kb"><kbd>Spatie</kbd>/<kbd>E</kbd> stijgen, <kbd>Ctrl</kbd>/<kbd>Q</kbd> dalen, <kbd>W</kbd><kbd>S</kbd> vooruit en achteruit, <kbd>A</kbd><kbd>D</kbd> draaien, <kbd>Shift</kbd> snel. </span>Staat op het dak van het Radboudumc: loop naar het ziekenhuis en neem de lift.</td></tr>
     <tr><td>Fiets</td><td><span class="kb"><kbd>W</kbd> trappen, <kbd>Shift</kbd> e-bike, <kbd>Spatie</kbd> remmen, <kbd>T</kbd> bel. </span>Lopend pak je met <kbd>F</kbd> (of In/Uit) een fiets uit een rek, of jat je er een van een fietser.</td></tr>
-    <tr><td>Overal</td><td><span class="kb"><kbd>1</kbd>–<kbd>4</kbd> voertuig, <kbd>6</kbd> fiets, <kbd>M</kbd> kaart, <kbd>N</kbd> dag/nacht, <kbd>B</kbd> weer, <kbd>C</kbd> camera, <kbd>5</kbd> lopen, <kbd>F</kbd> in/uitstappen, <kbd>J</kbd> klussen, <kbd>R</kbd> terugzetten, <kbd>T</kbd> toeter, <kbd>V</kbd> geluid, <kbd>Esc</kbd> menu. </span>Sleep om rond te kijken, scroll of knijp om te zoomen.</td></tr>
+    <tr><td>Overal</td><td><span class="kb"><kbd>M</kbd> kaart, <kbd>N</kbd> dag/nacht, <kbd>B</kbd> weer, <kbd>C</kbd> camera, <kbd>F</kbd> instappen, stelen, kopen of uitstappen, <kbd>J</kbd> klussen, <kbd>R</kbd> terugzetten, <kbd>T</kbd> toeter, <kbd>V</kbd> geluid, <kbd>Esc</kbd> menu. </span>Sleep om rond te kijken, scroll of knijp om te zoomen.</td></tr>
   </table>
   <p>Gebouwd met open data: AHN (hoogte en bomen), 3D BAG (gebouwen), BRT TOP10NL (wegen, spoor, water), CBS wijken en buurten, en PDOK luchtfoto's.</p>
 </div></div>
