@@ -64,7 +64,7 @@ const PLACES = [
   ['Zweefvliegveld Malden', 12665, 16728, 'foot'], ['Radboudumc (traumaheli)', 11800, 12838, 'foot'],
   ['Goffertstadion (NEC)', 9925, 12985, 'foot'],   ['Marikenstraat', 12030, 10290, 'foot'], ['De Lindenberg', 12150, 10140, 'foot'],
   ['Politiebureau', 11222, 10430, 'foot'],
-  ['Café Jos', 12843, 11380, 'foot'], ['Camelot', 11890, 10119, 'foot'], ['Blonde Pater', 11685, 10139, 'foot'], ['Samson', 11717, 10223, 'foot'],
+  ['Café Jos', 12843, 11380, 'foot'], ['Camelot', 11887, 10134, 'foot'], ['Blonde Pater', 11685, 10139, 'foot'], ['Samson', 11717, 10223, 'foot'],
 ];
 let favCafes = [];
 
@@ -1054,6 +1054,28 @@ function closePanels() { document.querySelectorAll('.panel.show').forEach(p => p
 function openPanel(id) { closePanels(); $(id).classList.add('show'); paused = id === 'menu'; }
 function toggleMenu() { if ($('menu').classList.contains('show')) closePanels(); else openPanel('menu'); }
 
+// ------------------------------------------------------------------ on the home screen
+let installEvt = null;
+addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; });
+addEventListener('appinstalled', () => toast('Grand Theft Meeuw staat nu op je startscherm'));
+const installed = () => matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone === true;
+async function installApp() {
+  if (installed()) { toast('Het spel staat al op je startscherm'); return; }
+  if (installEvt) {
+    // Chrome, Edge and Android: the browser asks it itself
+    const e = installEvt; installEvt = null;
+    e.prompt();
+    const { outcome } = await e.userChoice.catch(() => ({ outcome: 'dismissed' }));
+    if (outcome !== 'accepted') toast('Niet op het startscherm gezet');
+    return;
+  }
+  openPanel('install');     // Safari and others: how to do it by hand
+}
+// the service worker that makes the game installable (not inside the Claude artifact)
+if ('serviceWorker' in navigator && !window.claude && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+
 function cycleTime() { applyTime({ dag: 'avond', avond: 'nacht', nacht: 'dag' }[timeName]); }
 
 function buildMenus() {
@@ -1105,6 +1127,7 @@ function buildMenus() {
   $('weatherBtn').onclick = cycleWeather;
   $('camBtn').onclick = () => { closePanels(); cycleCam(); };
   $('helpBtn').onclick = () => openPanel('help');
+  $('installBtn').onclick = installApp;
   document.querySelectorAll('.close').forEach(b => b.onclick = closePanels);
   $('quality').onchange = (e) => { world.quality = +e.target.value; saveSettings(); };
 }

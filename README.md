@@ -35,7 +35,7 @@ python3 -m http.server 8000
 # open http://localhost:8000
 ```
 
-Op een telefoon kies je "Toevoegen aan startscherm". Het spel start dan schermvullend, met een eigen icoon. `manifest.webmanifest` en de iconen staan in ``.
+Op een telefoon zet je het spel op je startscherm met de knop **📲 Op startscherm zetten** in het menu. In Chrome en op Android vraagt de browser het dan zelf; op iPhone en iPad legt het spel uit hoe het via Delen werkt. Het spel start daarna schermvullend, met een eigen icoon. `manifest.webmanifest`, de iconen en de service worker (`sw.js`, die code altijd eerst vers ophaalt) staan in ``.
 
 Het introscherm laat je in het centrum beginnen, of op een van de plekken onder "Of begin bij". Je begint altijd lopend.
 
@@ -175,7 +175,7 @@ Gebouwen komen uit de 3D BAG en krijgen een gevelshader met ramen, deuren, winke
 
 **Bruggen:** de Waalbrug, De Oversteek, de Snelbinder (fietsbrug langs het spoor) en de spoorbrug. Je kunt erover rijden, fietsen en lopen.
 
-**Cafés:** alle horeca uit OpenStreetMap heeft een terras. De klassiekers hebben uithangborden, lichtslingers en grotere terrassen: Café Jos, Camelot, De Blonde Pater, Samson en Grand Café Moenen.
+**Cafés:** alle horeca uit OpenStreetMap heeft een terras. Café Camelot aan de Grote Markt heeft een eigen gevel: een groen naambord met gouden letters, een gestreepte luifel, lantaarns en een zwaard in de steen op het terras. De klassiekers hebben uithangborden, lichtslingers en grotere terrassen: Café Jos, Camelot, De Blonde Pater, Samson en Grand Café Moenen.
 
 **Ondergrond:**
 
@@ -235,6 +235,7 @@ python3 tools/squares.py data/squares.json   # BGT-voetgangersgebieden (en voetp
 python3 tools/surfaces.py data           # BGT-ondergrond van de gebieden -> surf/*.json
 ```
 
+- `process.py` zet winkelpuien op de dichtstbijzijnde gevel. Waar dat de verkeerde kant is, corrigeert `SHOP_FIX` het; Camelot staat daar al in.
 - `pack_aerial.py` pakt de luchtfototegels per 2 × 2 km in, voor hosts met een limiet op het aantal bestanden.
 - `squares.py` duurt 10–20 minuten, `surfaces.py` ruim een uur. PDOK geeft soms een 500-fout; de scripts splitsen dan het vak in vieren en proberen opnieuw.
 - `squares.py` kan met een tweede argument (`voetpad`) alleen die functie ophalen en toevoegen. `surfaces.py data 5,6` haalt alleen die gebieden uit `AREAS` op en voegt ze toe aan de bestaande bundels.

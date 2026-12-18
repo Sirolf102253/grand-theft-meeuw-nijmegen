@@ -639,6 +639,12 @@ if os.path.exists(f'{RAW}/osm_shops.json'):
         shops.append([round(q.x, 2), round(q.y, 2), round(nx, 3), round(nz, 3), round(min(seg.length, 9), 1),
                       round(bparts[idx][1].get('b3_h_maaiveld') or 0, 1), cat, t['name'][:40]])
     log('shops', len(shops))
+# fronts the nearest-facade rule gets wrong: x, z, nx, nz, width (game metres)
+SHOP_FIX = {
+    'Camelot': [11888.59, 10126.19, -0.235, 0.972, 6.4],    # the serre on the Grote Markt, not the alley behind
+}
+for sh in shops:
+    if sh[7] in SHOP_FIX: sh[:5] = SHOP_FIX[sh[7]]
 json.dump(shops, open(f'{OUT}/shops.json', 'w'), separators=(',', ':'), ensure_ascii=False)
 
 meta = {'origin': [X0, Y1], 'size': W, 'tiles': NT, 'tileSize': 1000, 'names': names,
