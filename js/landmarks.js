@@ -8,6 +8,7 @@ export const LANDMARK_ZONES = [
   { x0: 12239, x1: 12258, z0: 10042, z1: 10060 },   // Sint-Nicolaaskapel
   { x0: 12298, x1: 12311, z0: 10106, z1: 10121 },   // Barbarossa-ruïne
   { x0: 12434, x1: 12448, z0: 10120, z1: 10135 },   // Belvédère
+  { x0: 11404, x1: 11421, z0: 10122, z1: 10139 },   // Kruittoren (Kronenburgertoren)
 ];
 
 export function inLandmark(x, z) {
@@ -222,7 +223,81 @@ function belvedere(scene, T) {
   scene.add(grp);
 }
 
+// the Kruittoren in the Kronenburgerpark: a round medieval tower, 30 m with its roof (OSM: height 30)
+function kruittoren(scene, T) {
+  const cx = 11412.5, cz = 10130.3, g0 = T.heightAt(cx, cz) - 0.5, r = 6.3;
+  const brick = new THREE.MeshLambertMaterial({ map: brickTex('#8a4f3a') });
+  const slits = new THREE.MeshLambertMaterial({ map: canvasTex(128, 256, (g, w, h) => {
+    g.fillStyle = '#8a4f3a'; g.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y += 6) { g.fillStyle = `rgba(0,0,0,${0.04 + Math.random() * 0.06})`; g.fillRect(0, y, w, 1); }
+    g.fillStyle = '#1a1512'; g.fillRect(58, 60, 12, 70); g.fillRect(52, 160, 24, 40);
+    g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(50, 200, 28, 4);
+  }) });
+  const roof = new THREE.MeshLambertMaterial({ map: slateTex() });
+  const grp = new THREE.Group();
+  grp.add(prism(ngon(cx, cz, r, 24), g0, g0 + 20, slits, r * 2 * Math.PI / 8, 10));
+  // corbelled parapet with battlements
+  grp.add(octStage(cx, cz, g0 + 20, g0 + 21.2, r, r + 0.6, brick, 24));
+  grp.add(prism(ngon(cx, cz, r + 0.6, 24), g0 + 21.2, g0 + 22.4, brick, 4, 4));
+  for (const [x, z] of ngon(cx, cz, r + 0.45, 24).filter((_, k) => k % 2 === 0)) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.0, 1.1), brick); m.position.set(x, g0 + 22.9, z); grp.add(m);
+  }
+  // a conical slate roof inside the battlements, with a small spire
+  grp.add(octStage(cx, cz, g0 + 22.2, g0 + 29.2, r - 0.3, 0.25, roof, 24));
+  grp.add(octStage(cx, cz, g0 + 29.2, g0 + 30.5, 0.12, 0.02, new THREE.MeshLambertMaterial({ color: 0x333333 }), 6));
+  scene.add(grp);
+}
+
+// De Pannenkoekenboot, moored at the Waalkade (OSM): a white river boat with two decks and a sun deck
+function pannenkoekenboot(scene, T) {
+  const cx = 12157, cz = 9885;
+  const lvl = T.waterAt(cx, cz) || T.heightAt(cx, cz) + 0.5;
+  const h = Math.atan2(450, -90);           // along the Waalkade
+  const g = new THREE.Group();
+  const white = new THREE.MeshLambertMaterial({ color: 0xf4f2ec }), blue = new THREE.MeshLambertMaterial({ color: 0x1e3f73 });
+  const glass = new THREE.MeshPhongMaterial({ color: 0x24323f, shininess: 90, specular: 0x8899aa });
+  const red = new THREE.MeshLambertMaterial({ color: 0xc8322b }), wood = new THREE.MeshLambertMaterial({ color: 0x8a5a2b });
+  const box = (w, hh, d, m, x, y, z) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, hh, d), m); b.position.set(x, y, z); g.add(b); return b; };
+  // hull with a pointed bow
+  const hull = new THREE.Shape();
+  hull.moveTo(-4, -24); hull.lineTo(4, -24); hull.lineTo(4, 18); hull.quadraticCurveTo(3.6, 24, 0, 27); hull.quadraticCurveTo(-3.6, 24, -4, 18); hull.closePath();
+  const hg = new THREE.ExtrudeGeometry(hull, { depth: 2.6, bevelEnabled: false });
+  hg.rotateX(Math.PI / 2); hg.translate(0, 2.0, 0);
+  g.add(new THREE.Mesh(hg, white));
+  const band = new THREE.Mesh(new THREE.ExtrudeGeometry(hull, { depth: 0.6, bevelEnabled: false }).rotateX(Math.PI / 2).translate(0, 0.0, 0), blue);
+  band.scale.set(1.01, 1, 1.01); g.add(band);
+  // two decks of dining rooms with long windows
+  box(7.4, 2.6, 36, white, 0, 3.3, -3); box(7.45, 1.3, 35, glass, 0, 3.5, -3);
+  box(7.0, 2.4, 26, white, 0, 5.8, -6); box(7.05, 1.2, 25, glass, 0, 6.0, -6);
+  box(3.2, 1.6, 3.2, glass, 0, 7.8, 5);     // wheelhouse
+  box(3.4, 0.2, 3.6, white, 0, 8.7, 5);
+  // sun deck: railing, parasols, flags
+  for (const s of [-3.4, 3.4]) box(0.08, 0.9, 25, white, s, 7.5, -6);
+  for (let k = 0; k < 4; k++) {
+    const z = -15 + k * 5.5;
+    box(0.08, 2.2, 0.08, wood, 0, 8.1, z);
+    const um = new THREE.Mesh(new THREE.ConeGeometry(1.6, 0.7, 8), k % 2 ? red : new THREE.MeshLambertMaterial({ color: 0xf2b51c }));
+    um.position.set(0, 9.3, z); g.add(um);
+  }
+  box(0.06, 3, 0.06, wood, 0, 7.5, -23); box(0.04, 0.6, 1.0, red, 0, 8.7, -23.5);
+  // name boards on both sides
+  const sign = canvasTex(512, 64, (c, w, hh) => {
+    c.fillStyle = '#1e3f73'; c.fillRect(0, 0, w, hh);
+    c.fillStyle = '#f2b51c'; c.font = '800 40px Barlow, Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText('De Pannenkoekenboot', w / 2, hh / 2 + 2);
+  }, false);
+  for (const s of [-1, 1]) {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(14, 1.75), new THREE.MeshBasicMaterial({ map: sign }));
+    m.position.set(s * 3.56, 7.6 - 0.4, -6); m.rotation.y = s * Math.PI / 2; g.add(m);
+  }
+  g.position.set(cx, lvl - 1.2, cz);
+  g.rotation.y = h;
+  scene.add(g);
+}
+
 export function buildLandmarks(scene, terrain) {
+  pannenkoekenboot(scene, terrain);
+  kruittoren(scene, terrain);
   stevenskerk(scene, terrain);
   nicolaaskapel(scene, terrain);
   barbarossa(scene, terrain);

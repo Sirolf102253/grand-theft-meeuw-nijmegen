@@ -120,8 +120,10 @@ function fixDeck(xs, ys, zs) {
   }
   if (n < 5) return;
   const mx = ys.map((_, k) => Math.max(...ys.slice(Math.max(0, k - 2), k + 3)));
+  // long bridges have a smooth profile: average over about 70 m, short ones over about 40 m
+  const W = n > 18 ? 4 : 2;
   for (let k = 0; k < n; k++) {
-    const w = mx.slice(Math.max(0, k - 2), k + 3);
+    const w = mx.slice(Math.max(0, k - W), k + W + 1);
     ys[k] = w.reduce((a, b) => a + b, 0) / w.length;
   }
   // the ends stay where the measured deck met the ground
@@ -182,7 +184,13 @@ function parseTile(buf, i, j) {
     if (flags & 1) {
       const xs = [], ys = [], zs = [];
       for (let q = 0; q < n; q++) { xs.push(pts[q * 3]); ys.push(pts[q * 3 + 1]); zs.push(pts[q * 3 + 2]); }
+      const y0 = ys[0], y1 = ys[n - 1];
       fixDeck(xs, ys, zs);
+      if (n > 4) {
+        // blend back to the measured ends over two points, so a bridge meets its ramps without a step
+        ys[0] = y0; ys[n - 1] = y1;
+        ys[1] = (ys[1] * 2 + y0) / 3; ys[n - 2] = (ys[n - 2] * 2 + y1) / 3;
+      }
       for (let q = 0; q < n; q++) pts[q * 3 + 1] = ys[q];
     }
     roads.push({ kind, width, bridge: flags & 1, name, pts });
@@ -728,6 +736,16 @@ export class World {
       try { block = await this.blocks.get(key); } catch (e) { this.blocks.delete(key); throw e; }
       const b64 = block[`${t.i}_${t.j}`];
       t.data = parseTile(await gunzip(new TextEncoder().encode(b64)), t.i, t.j);
+      // roads on dikes and ramps lie above the 10 m terrain: drive on their real height
+      for (const r of t.data.roads) {
+        if (r.bridge || r.kind === 5 || r.kind === 7) continue;
+        const p = r.pts;
+        for (let q = 0; q + 5 < p.length; q += 3) {
+          const tg = Math.max(this.terrain.heightAt(p[q], p[q + 2]), this.terrain.heightAt(p[q + 3], p[q + 5]));
+          if (Math.max(p[q + 1], p[q + 4]) < tg + 0.35) continue;
+          t.data.decks.push({ ax: p[q], ay: Math.max(p[q + 1], this.terrain.heightAt(p[q], p[q + 2])), az: p[q + 2], bx: p[q + 3], by: Math.max(p[q + 4], this.terrain.heightAt(p[q + 3], p[q + 5])), bz: p[q + 5], hw: r.width / 2 + 0.5 });
+        }
+      }
     } catch (e) {
       console.warn(e);
       t.data = null;
@@ -1072,7 +1090,9 @@ export class World {
       if (n < 2) continue;
       const lift = r.kind === 7 ? 0.25 : 0.18;
       const ys = new Float32Array(n);
-      for (let k = 0; k < n; k++) ys[k] = r.bridge ? p[k * 3 + 1] : T.heightAt(p[k * 3], p[k * 3 + 2]);
+      // the stored heights come from the 2.5 m ground model and keep dikes and ramps that the 10 m terrain flattens
+      const tg = new Float32Array(n);
+      for (let k = 0; k < n; k++) { tg[k] = T.heightAt(p[k * 3], p[k * 3 + 2]); ys[k] = r.bridge ? p[k * 3 + 1] : Math.max(tg[k], p[k * 3 + 1] - (r.kind === 7 ? 0.6 : 0)); }
       col.set(ROAD_COLORS[r.kind]);
       const hw = (r.kind === 5 ? Math.min(r.width, 2.4) : r.width) / 2;
       const L = [], Rr = [];
@@ -1081,8 +1101,9 @@ export class World {
         let dx = p[b * 3] - p[a * 3], dz = p[b * 3 + 2] - p[a * 3 + 2];
         const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
         const x = p[k * 3], z = p[k * 3 + 2];
-        const yl = r.bridge ? ys[k] : T.heightAt(x - dz * hw, z + dx * hw);
-        const yr = r.bridge ? ys[k] : T.heightAt(x + dz * hw, z - dx * hw);
+        const raised = r.bridge || ys[k] > tg[k] + 0.35;
+        const yl = raised ? ys[k] : T.heightAt(x - dz * hw, z + dx * hw);
+        const yr = raised ? ys[k] : T.heightAt(x + dz * hw, z - dx * hw);
         L.push([x - dz * hw, Math.max(yl, ys[k] - 0.5) + lift, z + dx * hw, -dz, dx]);
         Rr.push([x + dz * hw, Math.max(yr, ys[k] - 0.5) + lift, z - dx * hw, dz, -dx]);
       }
@@ -1090,6 +1111,23 @@ export class World {
         const a = L[k], b = Rr[k], c = Rr[k + 1], d = L[k + 1];
         quad(P, a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2], d[0], d[1], d[2]);
         for (let q = 0; q < 6; q++) { N.push(0, 1, 0); C.push(col.r, col.g, col.b); }
+      }
+      // a grass slope under roads on a dike or ramp, down to the terrain
+      if (!r.bridge) {
+        const grass = new THREE.Color('#6b7a46');
+        for (const side of [L, Rr]) {
+          for (let k = 0; k < n - 1; k++) {
+            const a = side[k], b = side[k + 1];
+            const ha = a[1] - T.heightAt(a[0], a[2]), hb = b[1] - T.heightAt(b[0], b[2]);
+            if (ha < 0.5 && hb < 0.5) continue;
+            const ax = a[0] + a[3] * Math.max(0.5, ha) * 1.8, az = a[2] + a[4] * Math.max(0.5, ha) * 1.8;
+            const bx = b[0] + b[3] * Math.max(0.5, hb) * 1.8, bz = b[2] + b[4] * Math.max(0.5, hb) * 1.8;
+            const ga = T.heightAt(ax, az) - 0.3, gb = T.heightAt(bx, bz) - 0.3;
+            if (side === L) quad(P, ax, ga, az, a[0], a[1] - 0.05, a[2], b[0], b[1] - 0.05, b[2], bx, gb, bz);
+            else quad(P, a[0], a[1] - 0.05, a[2], ax, ga, az, bx, gb, bz, b[0], b[1] - 0.05, b[2]);
+            for (let q = 0; q < 6; q++) { N.push(a[3] * 0.4, 0.9, a[4] * 0.4); C.push(grass.r, grass.g, grass.b); }
+          }
+        }
       }
       // markings: dashed centre line, solid edge lines on main roads, rails on railways
       {
@@ -1500,6 +1538,9 @@ export class World {
   // Highest drivable surface at or below yMax (terrain or bridge deck).
   surfaceAt(x, z, yMax = Infinity) {
     let y = this.terrain.heightAt(x, z);
+    // where decks overlap (a bridge, its cycle paths, a square), keep to the one closest to where you are
+    const ref = yMax - 1.5;
+    let near = Infinity, nearY = null;
     const t = this.tileAt(x, z);
     const check = (tile) => {
       if (!tile || !tile.data || tile.data === 'loading') return;
@@ -1512,7 +1553,10 @@ export class World {
         const px = d.ax + abx * s - x, pz = d.az + abz * s - z;
         if (px * px + pz * pz > d.hw * d.hw) continue;
         const dy = d.ay + (d.by - d.ay) * s + 0.2;
-        if (dy > y && dy <= yMax) y = dy;
+        if (dy > yMax) continue;
+        if (dy > y) y = dy;
+        const dd = Math.abs(dy - ref);
+        if (dd < 0.9 && dd < near) { near = dd; nearY = dy; }
       }
     };
     if (t) {
@@ -1524,6 +1568,7 @@ export class World {
       if (fz < 80) check(this.tileAt(x, z - TILE));
       if (fz > TILE - 80) check(this.tileAt(x, z + TILE));
     }
+    if (nearY !== null && Math.abs(y - ref) > near + 0.05) return nearY;
     return y;
   }
 
