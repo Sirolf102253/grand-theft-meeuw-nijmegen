@@ -130,6 +130,14 @@ function fixDeck(xs, ys, zs) {
   // the ends stay where the measured deck met the ground
 }
 
+// the ends of the named bridges, with their smoothed deck height: roads meet them there
+let bridgeEnds = [];
+function bridgeEndAt(x, z, r) {
+  let best = null, bd = r * r;
+  for (const e of bridgeEnds) { const d = (e[0] - x) ** 2 + (e[2] - z) ** 2; if (d < bd) { bd = d; best = e; } }
+  return best;
+}
+
 // ------------------------------------------------------------------ tile parsing
 function parseTile(buf, i, j) {
   const dv = new DataView(buf);
@@ -185,14 +193,22 @@ function parseTile(buf, i, j) {
     if (flags & 1) {
       const xs = [], ys = [], zs = [];
       for (let q = 0; q < n; q++) { xs.push(pts[q * 3]); ys.push(pts[q * 3 + 1]); zs.push(pts[q * 3 + 2]); }
-      const y0 = ys[0], y1 = ys[n - 1];
       fixDeck(xs, ys, zs);
-      if (n > 4) {
-        // blend back to the measured ends over two points, so a bridge meets its ramps without a step
-        ys[0] = y0; ys[n - 1] = y1;
-        ys[1] = (ys[1] * 2 + y0) / 3; ys[n - 2] = (ys[n - 2] * 2 + y1) / 3;
-      }
       for (let q = 0; q < n; q++) pts[q * 3 + 1] = ys[q];
+      for (const q of [0, n - 1]) { const e = bridgeEndAt(pts[q * 3], pts[q * 3 + 2], 4); if (e) pts[q * 3 + 1] = e[1]; }
+    } else if (kind !== 7) {
+      // a road that starts or ends at a bridge climbs to the deck over its last 30 m
+      for (const [q0, step] of [[0, 1], [n - 1, -1]]) {
+        const e = bridgeEndAt(pts[q0 * 3], pts[q0 * 3 + 2], 4);
+        if (!e) continue;
+        let acc = 0;
+        for (let q = q0; q >= 0 && q < n; q += step) {
+          if (q !== q0) acc += Math.hypot(pts[q * 3] - pts[(q - step) * 3], pts[q * 3 + 2] - pts[(q - step) * 3 + 2]);
+          if (acc > 30) break;
+          const t = acc / 30, w = 1 - t * t * (3 - 2 * t);
+          pts[q * 3 + 1] = pts[q * 3 + 1] + (e[1] - pts[q * 3 + 1]) * w;
+        }
+      }
     }
     roads.push({ kind, width, bridge: flags & 1, name, pts });
   }
@@ -457,6 +473,12 @@ export class World {
       const xs = b.p.map(p => p[0]), ys = b.p.map(p => p[1]), zs = b.p.map(p => p[2]);
       fixDeck(xs, ys, zs);
       b.p.forEach((p, k) => { p[1] = ys[k]; });
+    }
+    // where two named bridge pieces meet they share one height
+    bridgeEnds = [];
+    for (const b of meta.bridges || []) for (const p of [b.p[0], b.p[b.p.length - 1]]) {
+      const e = bridgeEndAt(p[0], p[2], 3);
+      if (e) { e[1] = Math.max(e[1], p[1]); p[1] = e[1]; } else bridgeEnds.push([p[0], p[1], p[2]]);
     }
     this.wallMat = makeWallMaterial();
     this.treeCrownMat = new THREE.MeshLambertMaterial({ vertexColors: true });
@@ -1185,7 +1207,8 @@ export class World {
         for (const side of [L, Rr]) {
           for (let k = 0; k < n - 1; k++) {
             const a = side[k], b = side[k + 1];
-            quad(B.pos, a[0], a[1] - 1.4, a[2], b[0], b[1] - 1.4, b[2], b[0], b[1] + 1.0, b[2], a[0], a[1] + 1.0, a[2]);
+            if (Math.abs(a[1] - b[1]) > 2.5 || Math.hypot(a[0] - b[0], a[2] - b[2]) > 40) continue;
+            quad(B.pos, a[0], a[1] - 1.2, a[2], b[0], b[1] - 1.2, b[2], b[0], b[1] + 0.75, b[2], a[0], a[1] + 0.75, a[2]);
             for (let q = 0; q < 6; q++) B.nor.push(a[3], 0, a[4]);
           }
         }

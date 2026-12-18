@@ -449,8 +449,9 @@ export class Game {
     let type = 'walk', mesh;
     const roll = Math.random();
     if (bike) { type = 'bike'; mesh = cyclist(); }
-    else if (roll < 0.04 && !this.peds.some(p => p.type === 'tamb')) { type = 'tamb'; mesh = tambourineWoman(); }
-    else if (roll < 0.075 && !this.peds.some(p => p.type === 'roman')) { type = 'roman'; mesh = romanSoldier(); }
+    // the musician only plays in the city centre, the legionary only guards the Valkhof
+    else if (roll < 0.06 && Math.hypot(at.q.x - 11850, at.q.z - 10150) < 650 && !this.peds.some(p => p.type === 'tamb')) { type = 'tamb'; mesh = tambourineWoman(); }
+    else if (roll < 0.3 && Math.hypot(at.q.x - 12290, at.q.z - 10075) < 220 && !this.peds.some(p => p.type === 'roman')) { type = 'roman'; mesh = romanSoldier(); }
     else mesh = ordinaryPerson();
     const side = bike || at.r.kind === 5 ? 0 : (Math.random() < 0.5 ? -1 : 1) * (at.r.width / 2 + 1.1);
     const speed = bike ? rnd(4, 6) : type === 'roman' ? 1.25 : rnd(1.1, 1.6) * (mesh.scale.x < 0.9 ? 1.2 : 1);
@@ -550,6 +551,10 @@ export class Game {
         const hx = q.dx * p.dir, hz = q.dz * p.dir;
         p.pos.set(q.x - q.dz * p.side, 0, q.z + q.dx * p.side);
         p.pos.y = this.world.surfaceAt(p.pos.x, p.pos.z, q.y + 1) + (p.side && p.type !== 'bike' ? 0.16 : 0);
+        // they stay on their patch: turn back when wandering off
+        if ((p.type === 'roman' && Math.hypot(p.pos.x - 12290, p.pos.z - 10075) > 260) || (p.type === 'tamb' && Math.hypot(p.pos.x - 11850, p.pos.z - 10150) > 750)) {
+          if (!p.turned) { p.dir = -p.dir; p.turned = true; }
+        } else p.turned = false;
         // the musician plays, the legionary greets
         const dpl = Math.hypot(p.pos.x - px, p.pos.z - pz);
         if (p.type === 'tamb') {
