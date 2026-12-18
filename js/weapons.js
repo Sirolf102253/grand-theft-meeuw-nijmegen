@@ -1,0 +1,177 @@
+// Slapstick weapons: fists, and five rare finds around Nijmegen. Nobody gets hurt for real:
+// people tumble over, get up and are cross with you, and the police take an interest.
+import * as THREE from 'three';
+
+export const WEAPONS = {
+  vuist: { name: 'Vuisten', icon: '👊', reach: 1.6, power: 1, heat: 0.35 },
+  gladiool: { name: 'Gladiool', icon: '🌺', reach: 2.6, power: 1.2, heat: 0.3, from: 'de Wedren, waar de Vierdaagse finisht' },
+  kip: { name: 'Rubberen kip', icon: '🐔', reach: 2.0, power: 1.4, heat: 0.25, from: 'het Goffertpark' },
+  kanon: { name: 'Frikandelkanon', icon: '🌭', ranged: true, heat: 0.5, from: 'een snackbar bij de Grote Markt' },
+  tamboerijn: { name: 'Tamboerijn', icon: '🪘', area: 11, heat: 0.15, from: 'de tamboerijnvrouw (sla haar en ze laat hem vallen)' },
+  gladius: { name: 'Gladius', icon: '🗡️', reach: 2.4, power: 2.3, heat: 0.7, from: 'het Valkhof (of de Romein)' },
+};
+const ORDER = ['vuist', 'gladiool', 'kip', 'kanon', 'tamboerijn', 'gladius'];
+// where the rare ones lie, waiting to be found
+const SPOTS = [['gladiool', 12016, 10836], ['kip', 9870, 12417], ['kanon', 11801, 10119], ['gladius', 12318, 10214]];
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
+const lam = (c) => new THREE.MeshLambertMaterial({ color: c });
+
+function weaponMesh(id) {
+  const g = new THREE.Group();
+  const add = (geo, mat, x, y, z, rx = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.x = rx; g.add(m); return m; };
+  if (id === 'gladiool') {
+    add(new THREE.CylinderGeometry(0.02, 0.025, 1.2, 5), lam(0x3f8a2a), 0, -0.6, 0);
+    for (let k = 0; k < 7; k++) add(new THREE.SphereGeometry(0.07, 6, 4), lam([0xe8336b, 0xff7a3a, 0xf2c230][k % 3]), (k % 2 ? 0.04 : -0.04), -0.75 - k * 0.09, 0);
+  } else if (id === 'kip') {
+    add(new THREE.SphereGeometry(0.14, 8, 6), lam(0xf2d21a), 0, -0.45, 0).scale.set(0.8, 1.6, 0.8);
+    add(new THREE.SphereGeometry(0.08, 8, 6), lam(0xf2d21a), 0, -0.75, 0.02);
+    add(new THREE.ConeGeometry(0.03, 0.08, 5), lam(0xe8641a), 0, -0.78, 0.1, Math.PI / 2);
+    add(new THREE.BoxGeometry(0.02, 0.06, 0.06), lam(0xd01818), 0, -0.84, 0.02);
+  } else if (id === 'kanon') {
+    add(new THREE.CylinderGeometry(0.09, 0.11, 0.7, 10), lam(0x3a3f46), 0, -0.25, 0.2, Math.PI / 2);
+    add(new THREE.CylinderGeometry(0.05, 0.05, 0.3, 8), lam(0x8a4a24), 0, -0.25, 0.58, Math.PI / 2);
+  } else if (id === 'tamboerijn') {
+    add(new THREE.TorusGeometry(0.15, 0.03, 6, 16), lam(0x8a5a2b), 0, -0.62, 0.05);
+    add(new THREE.CircleGeometry(0.14, 16), new THREE.MeshLambertMaterial({ color: 0xf1e2c0, side: THREE.DoubleSide }), 0, -0.62, 0.05);
+  } else if (id === 'gladius') {
+    add(new THREE.BoxGeometry(0.05, 0.75, 0.02), new THREE.MeshPhongMaterial({ color: 0xc9d0d4, shininess: 120 }), 0, -0.95, 0);
+    add(new THREE.BoxGeometry(0.2, 0.04, 0.05), lam(0xd4a73a), 0, -0.56, 0);
+    add(new THREE.CylinderGeometry(0.025, 0.025, 0.16, 6), lam(0x5a3a1a), 0, -0.47, 0);
+  }
+  return g;
+}
+
+export class Weapons {
+  constructor(game, scene, sound, api) {
+    this.game = game; this.scene = scene; this.sound = sound; this.api = api;
+    try { this.owned = new Set(JSON.parse(localStorage.getItem('nijmegen3d.wapens')) || []); } catch { this.owned = new Set(); }
+    this.owned.add('vuist');
+    this.cur = 'vuist'; this.cool = 0; this.swing = 0; this.held = null; this.heldOn = null;
+    this.pickups = SPOTS.map(([id, x, z]) => ({ id, x, z }));
+    this.shots = [];
+    this.t = 0;
+  }
+  save() { try { localStorage.setItem('nijmegen3d.wapens', JSON.stringify([...this.owned])); } catch {} }
+  reset() { this.owned = new Set(['vuist']); this.cur = 'vuist'; this.save(); this.pickups = SPOTS.map(([id, x, z]) => ({ id, x, z })); }
+  get info() { return WEAPONS[this.cur]; }
+  cycle() {
+    const list = ORDER.filter(id => this.owned.has(id));
+    this.cur = list[(list.indexOf(this.cur) + 1) % list.length];
+    this.api.toast(`${this.info.icon} ${this.info.name}${list.length === 1 ? ' (vind zeldzame wapens in de stad)' : ''}`);
+  }
+  // hold the weapon in the right hand of whoever the player is on foot
+  equip(walker) {
+    if (this.heldOn === walker.mesh && this.held?.userData.id === this.cur) return;
+    if (this.held) this.held.parent?.remove(this.held);
+    this.held = this.cur === 'vuist' ? null : weaponMesh(this.cur);
+    if (this.held) { this.held.userData.id = this.cur; walker.mesh.userData.arms[1].add(this.held); }
+    this.heldOn = walker.mesh;
+  }
+  knock(p, dx, dz, power, msg) {
+    const g = this.game;
+    if (p.state === 'down') return;
+    p.state = 'down'; p.t = 2.6; p.spin = 6 + Math.random() * 6; p.yelled = true;
+    p.vel.set(dx * 4.5 * power, 2.8 + 2.2 * power, dz * 4.5 * power);
+    if (p.fries) { p.fries.parent?.remove(p.fries); p.fries = null; g.fries++; }
+    // the musician drops her tambourine, the legionary his sword
+    if (p.type === 'tamb' && !this.owned.has('tamboerijn') && !this.pickups.some(q => q.id === 'tamboerijn')) this.pickups.push({ id: 'tamboerijn', x: p.pos.x + 1, z: p.pos.z });
+    if (p.type === 'roman' && !this.owned.has('gladius') && !this.pickups.some(q => q.id === 'gladius')) this.pickups.push({ id: 'gladius', x: p.pos.x + 1, z: p.pos.z });
+    if (msg && Math.random() < 0.7) this.api.toast(msg);
+  }
+  attack(player) {
+    if (this.cool > 0) return;
+    const w = this.info, g = this.game;
+    this.cool = w.ranged ? 0.6 : 0.45; this.swing = 0.3;
+    const fx = Math.sin(player.heading), fz = Math.cos(player.heading);
+    if (w.ranged) {
+      // a frikandel, launched in an arc
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.45, 8), lam(0x7a3e1c));
+      m.rotation.x = Math.PI / 2;
+      m.position.set(player.pos.x + fx * 0.8, player.pos.y + 1.4, player.pos.z + fz * 0.8);
+      this.scene.add(m);
+      this.shots.push({ m, v: new THREE.Vector3(fx * 22, 5.5, fz * 22), t: 0, landed: 0 });
+      this.sound.tone?.('square', 180, 60, 0.12, 0.25);
+      g.addHeat(w.heat * 0.5);
+      return;
+    }
+    if (w.area) {
+      // everyone around starts to dance
+      let n = 0;
+      for (const p of g.peds) if (p.state !== 'down' && Math.hypot(p.pos.x - player.pos.x, p.pos.z - player.pos.z) < w.area) { p.state = 'dance'; p.t = 4; n++; }
+      for (let k = 0; k < 4; k++) setTimeout(() => this.sound.tambourine?.(1), k * 110);
+      this.api.toast(n ? pick(['Iedereen danst!', 'Feest op straat!', 'Tsjing tsjing tsjing!']) : 'Tsjing! (niemand om mee te dansen)');
+      if (n) g.addHeat(w.heat);
+      return;
+    }
+    let hit = 0;
+    for (const p of g.peds) {
+      const dx = p.pos.x - player.pos.x, dz = p.pos.z - player.pos.z, d = Math.hypot(dx, dz);
+      if (d > w.reach || d < 0.01 || Math.abs(p.pos.y - player.pos.y) > 2) continue;
+      if ((dx * fx + dz * fz) / d < 0.35) continue;
+      hit++;
+      const msg = this.cur === 'kip' ? pick(['PIEP!', 'Geslagen met een rubberen kip. Dit gebeurt echt.', 'Pok pok PIEP']) :
+        this.cur === 'gladiool' ? pick(['Bloemetje!', 'Gladiolen in je gezicht', 'Vierdaagse-groeten!']) :
+        this.cur === 'gladius' ? pick(['Voor Noviomagus!', 'Veni, vidi, ploink', 'Romeinse les']) :
+        pick(['Au!', 'Hé! Waar was dat voor nodig?', 'Ik bel de politie!', 'Mijn bril!']);
+      this.knock(p, dx / d, dz / d, w.power, msg);
+    }
+    if (this.cur === 'kip') this.sound.tone?.('square', 1400, 2200, 0.18, 0.25);
+    if (hit) { this.sound.crash?.(0.12 * (this.cur === 'gladius' ? 2 : 1)); g.addHeat(w.heat); }
+    else this.sound.tone?.('sine', 300, 120, 0.08, 0.08);
+  }
+  update(dt, player, mode) {
+    const g = this.game;
+    this.t += dt; this.cool -= dt;
+    if (mode === 'foot') {
+      this.equip(player);
+      if (this.swing > 0) {
+        this.swing -= dt;
+        const arm = player.mesh.userData.arms[1];
+        arm.rotation.x = -2.4 * Math.sin(Math.max(0, this.swing) / 0.3 * Math.PI);
+      } else if (this.held) player.mesh.userData.arms[1].rotation.x = -0.4;
+    }
+    // rare weapons lying about: a spinning item in a red beam
+    const px = player.pos.x, pz = player.pos.z;
+    for (const q of [...this.pickups]) {
+      if (this.owned.has(q.id)) { if (q.mesh) this.scene.remove(q.mesh); this.pickups.splice(this.pickups.indexOf(q), 1); continue; }
+      const d = Math.hypot(q.x - px, q.z - pz);
+      if (d < 500 && !q.mesh) {
+        const y = g.world.surfaceAt(q.x, q.z, 1e4) + 1.4;
+        q.mesh = new THREE.Group();
+        const item = weaponMesh(q.id); item.position.y = 0.8; item.scale.setScalar(1.8); q.mesh.add(item); q.mesh.userData.item = item;
+        const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 60, 8, 1, true), new THREE.MeshBasicMaterial({ color: 0xff4040, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending }));
+        beam.position.y = 29; q.mesh.add(beam);
+        q.mesh.position.set(q.x, y, q.z); this.scene.add(q.mesh);
+      } else if (d > 600 && q.mesh) { this.scene.remove(q.mesh); q.mesh = null; }
+      if (q.mesh) q.mesh.userData.item.rotation.y = this.t * 2;
+      if (q.mesh && d < 2.5 && mode === 'foot') {
+        this.owned.add(q.id); this.save(); this.cur = q.id;
+        this.scene.remove(q.mesh); this.pickups.splice(this.pickups.indexOf(q), 1);
+        this.sound.ding(); setTimeout(() => this.sound.ding(), 150);
+        this.api.toast(`Zeldzaam wapen: ${WEAPONS[q.id].icon} ${WEAPONS[q.id].name}! ${this.api.touch ? 'Tik op het wapen' : 'X'} wisselt, ${this.api.touch ? 'Slaan' : 'G'} gebruikt`);
+      }
+    }
+    // flying frikandellen
+    for (const s of [...this.shots]) {
+      s.t += dt;
+      if (!s.landed) {
+        s.v.y -= 12 * dt;
+        s.m.position.addScaledVector(s.v, dt);
+        s.m.rotation.z += dt * 12;
+        for (const p of g.peds) {
+          if (p.state === 'down') continue;
+          if (Math.hypot(p.pos.x - s.m.position.x, p.pos.z - s.m.position.z) < 1.2 && Math.abs(p.pos.y + 1 - s.m.position.y) < 1.4) {
+            const l = Math.hypot(s.v.x, s.v.z) || 1;
+            this.knock(p, s.v.x / l, s.v.z / l, 1.1, pick(['Frikandel in je nek!', 'Speciaal, met uitjes!', 'Pats! Frikandel.']));
+            g.addHeat(0.2);
+            s.landed = 1; break;
+          }
+        }
+        const gy = g.world.surfaceAt(s.m.position.x, s.m.position.z, s.m.position.y + 1);
+        if (s.m.position.y < gy + 0.06) { s.m.position.y = gy + 0.06; s.landed = 1; s.m.rotation.set(Math.PI / 2, 0, Math.random() * 6); }
+      }
+      if (s.t > 6) { this.scene.remove(s.m); s.m.geometry.dispose(); this.shots.splice(this.shots.indexOf(s), 1); }
+    }
+  }
+  dots(px, pz, r) { return this.pickups.filter(q => Math.hypot(q.x - px, q.z - pz) < r); }
+}

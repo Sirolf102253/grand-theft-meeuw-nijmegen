@@ -2,6 +2,7 @@
 // police with a wanted level, and courier jobs that pay.
 import * as THREE from 'three';
 import { pushOut, passable, pointInBuilding, SIZE, FAV_CAFES } from './world.js';
+import { policeHeliMesh } from './vehicles.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -683,6 +684,14 @@ export class Game {
           const d = Math.hypot(p.pos.x - th.pos.x, p.pos.z - th.pos.z);
           if (d < 10 && Math.abs(th.speed) > 6) { p.state = 'flee'; p.t = 2.5; break; }
         }
+      } else if (p.state === 'dance') {
+        // the tambourine makes everyone dance for a moment
+        p.t -= dt; p.phase += dt * 10;
+        const [la, ra] = p.mesh.userData.arms; la.rotation.x = -2.6 + Math.sin(p.phase) * 0.5; ra.rotation.x = -2.6 - Math.sin(p.phase) * 0.5;
+        p.mesh.position.copy(p.pos); p.mesh.position.y += Math.abs(Math.sin(p.phase * 0.5)) * 0.35;
+        p.mesh.rotation.y = p.heading + p.phase * 0.6;
+        if (p.t < 0) { p.state = p.idle ? 'idle' : 'walk'; la.rotation.x = ra.rotation.x = 0; }
+        continue;
       } else if (p.fare) {
         p.mesh.rotation.y = Math.atan2(px - p.pos.x, pz - p.pos.z);
         p.mesh.position.copy(p.pos);
@@ -794,6 +803,30 @@ export class Game {
       c.lights[0].visible = on === 0; c.lights[1].visible = on === 1;
       c.mesh.position.copy(c.pos);
       c.mesh.rotation.set(0, c.heading, 0);
+    }
+    // a police helicopter joins in at four stars and keeps you in sight
+    if (this.stars >= 4 && !this.copter) {
+      this.copter = policeHeliMesh();
+      this.copter.position.set(px - Math.sin(player.heading) * 250, player.pos.y + 70, pz - Math.cos(player.heading) * 250);
+      this.scene.add(this.copter);
+      this.copterLight = new THREE.SpotLight(0xe8f0ff, 0, 160, 0.22, 0.5, 1);
+      this.copter.add(this.copterLight); this.scene.add(this.copterLight.target);
+      this.api.toast('Politiehelikopter! Die raak je niet zomaar kwijt');
+    }
+    if (this.copter) {
+      const c = this.copter, away = this.stars < 4;
+      const tx = away ? c.position.x + (c.position.x - px) : px + Math.sin(this.sirenT * 0.4) * 35;
+      const tz = away ? c.position.z + (c.position.z - pz) : pz + Math.cos(this.sirenT * 0.4) * 35;
+      const ty = (away ? player.pos.y + 160 : player.pos.y + 45);
+      const dx = tx - c.position.x, dy = ty - c.position.y, dz = tz - c.position.z, dl = Math.hypot(dx, dy, dz) || 1, v = Math.min(dl, 38 * dt);
+      c.position.x += dx / dl * v; c.position.y += dy / dl * v; c.position.z += dz / dl * v;
+      c.rotation.set(-0.12, Math.atan2(dx, dz), 0, 'YXZ');
+      c.userData.rotor.rotation.y += dt * 38; c.userData.tail.rotation.x += dt * 60;
+      this.copterLight.intensity = this.night ? 1400 : 0;
+      this.copterLight.target.position.set(px, player.pos.y, pz);
+      const dd = Math.hypot(c.position.x - px, c.position.z - pz);
+      if (!away && dd < 300) seen = true;
+      if (away && dd > 700) { this.scene.remove(c); this.scene.remove(this.copterLight.target); this.copter = null; }
     }
     if (this.stars > 0) {
       this.sound.siren?.(dt, this.police.length ? Math.min(...this.police.map(c => Math.hypot(c.pos.x - px, c.pos.z - pz))) : 999);

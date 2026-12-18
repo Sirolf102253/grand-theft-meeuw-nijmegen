@@ -3,6 +3,8 @@ import { Terrain, World, fetchBytes, gunzip, SIZE, pointInBuilding, FAV_CAFES } 
 import { Car, Plane, Boat, Bird, Heli } from './vehicles.js';
 import { Sound } from './audio.js';
 import { Game, Walker, Bicycle } from './game.js';
+import { Weapons } from './weapons.js';
+let weapons = null;
 import { Effects } from './effects.js';
 let effects;
 let game, parked = false, bikeParked = false;
@@ -171,6 +173,7 @@ function applyTime(name) {
     u.skyCol.value.set(t.sky).multiplyScalar(t.hemiI / Math.PI);
     u.gndCol.value.set(t.gnd).multiplyScalar(t.hemiI / Math.PI);
     world.setNight(t.night);
+    if (game) game.night = t.night > 0.5;
     world.waterMat.color.set(name === 'nacht' ? 0x0b1624 : (name === 'avond' ? 0x40506a : 0x2e5a6e));
     for (const v of Object.values(vehicles)) v.setNight(t.night);
   }
@@ -192,6 +195,8 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyR') respawn();
   if (e.code === 'KeyT') { if (mode === 'bike') sound.bell(); else sound.horn(); game?.honk(veh); }
   if (e.code === 'KeyF') toggleEnter();
+  if (e.code === 'KeyG' && mode === 'foot' && !paused) weapons?.attack(veh);
+  if (e.code === 'KeyX' && !paused) { weapons?.cycle(); syncWeapon(); }
   if (e.code === 'KeyJ') openJobs();
   if (e.code === 'KeyV') toggleSound();
   if (e.code === 'Escape') { if (document.querySelector('.panel.show:not(#menu)')) closePanels(); else toggleMenu(); return; }
@@ -447,6 +452,7 @@ function drawMinimap() {
   if (game?.mission) dot(game.mission.x, game.mission.z, '#ffd400', 9);
   // wanted: garages that respray your car show up as spanners
   const icons = (game?.stars ? game.garagesNear(veh.pos.x, veh.pos.z, viewM * 0.7).map(s => ({ x: s[0], z: s[1], i: '🔧' })) : []);
+  for (const q of weapons?.dots(veh.pos.x, veh.pos.z, viewM * 0.7) || []) icons.push({ x: q.x, z: q.z, i: '⭐' });
   for (const c of [...favCafes.map(c => ({ ...c, i: '🍺' })), ...icons]) {
     if (Math.hypot(c.x - veh.pos.x, c.z - veh.pos.z) > viewM * 0.7) continue;
     mctx.save(); mctx.translate(c.x * scale - px, c.z * scale - pz); mctx.rotate(-(veh.heading + Math.PI)); mctx.scale(1 / s, 1 / s);
@@ -521,7 +527,16 @@ mapC.addEventListener('click', (e) => {
 });
 
 // ------------------------------------------------------------------ modes, teleports
+function syncWeapon() {
+  if (!weapons) return;
+  const w = weapons.info;
+  $('weapon').textContent = `${w.icon} ${w.name}`;
+  $('weapon').style.display = mode === 'foot' ? '' : 'none';
+  $('bPunch').style.display = mode === 'foot' ? '' : 'none';
+  $('bPunch').textContent = weapons.cur === 'vuist' ? 'Slaan' : weapons.cur === 'kanon' ? 'Vuur' : weapons.cur === 'tamboerijn' ? 'Tsjing' : 'Mep';
+}
 function syncModeUI() {
+  syncWeapon();
   document.querySelectorAll('#modes button').forEach(b => b.classList.toggle('on', b.dataset.m === mode));
   $('bAction').textContent = { car: 'Rem', plane: 'Rem', boat: 'Stop', bird: 'Flap', foot: 'Spring', bike: 'Rem', train: '–', heli: 'Stijg' }[mode];
   $('bBoost').textContent = { car: 'Turbo', plane: 'Gas', boat: 'Turbo', bird: 'Snel', foot: 'Rennen', bike: 'E-bike', train: '–', heli: isTouch ? 'Daal' : 'Snel' }[mode];
@@ -888,7 +903,7 @@ function toggleSound() {
   toast(sound.on ? 'Geluid aan' : 'Geluid uit');
 }
 function resetAll() {
-  game.reset(); game.money = 0; game.saveMoney(); game.resetCrosses();
+  game.reset(); game.money = 0; game.saveMoney(); game.resetCrosses(); weapons.reset(); syncWeapon();
   try { localStorage.removeItem(SKEY); } catch {}
   world.quality = isTouch ? 0.8 : 1;
   if (!sound.on) toggleSound();
@@ -934,6 +949,8 @@ function buildMenus() {
   $('jStop').onclick = () => { closePanels(); if (game.mission) game.failMission('Klus gestopt'); };
   $('bEnter').addEventListener('pointerdown', toggleEnter);
   $('soundBtn').onclick = toggleSound;
+  $('bPunch').addEventListener('pointerdown', () => { if (mode === 'foot') weapons.attack(veh); });
+  $('weapon').addEventListener('pointerdown', () => { weapons.cycle(); syncWeapon(); });
   $('bHorn').addEventListener('pointerdown', () => { if (mode === 'bike') sound.bell(); else sound.horn(); game.honk(veh); });
   addEventListener('pointerdown', () => sound.start(), { once: true });
   $('resetBtn').onclick = respawn;
@@ -996,6 +1013,8 @@ async function boot(saved) {
     effects = new Effects(scene);
     vehicles.plane.onExplode = (p, s) => effects.explode(p, s);
     game = new Game(scene, world, sound, { toast, touch: isTouch, areaAt, areas: () => meta.areas, startCar, startBird, startBike, startHeli, busted, mode: () => mode, repaint: (c) => vehicles.car.mesh.userData.paint.color.set(c), helipad: () => HELIPAD, places: () => meta.places, stations: () => (meta.pois || []).filter(p => p.t === 'treinstation') });
+    weapons = new Weapons(game, scene, { ...sound, tone: (...a) => sound.tone(...a), ding: () => sound.ding(), crash: (v) => sound.crash(v), tambourine: (v) => sound.tambourine?.(v) }, { toast, touch: isTouch });
+    syncWeapon();
     const settings = loadSettings();
     world.quality = settings.quality || (isTouch ? 0.8 : 1);
     $('quality').value = String(world.quality);
@@ -1057,7 +1076,7 @@ function loop(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   readInput();
-  if (!paused) { veh.update(dt, input); game.update(dt, veh, mode); effects.update(dt); }
+  if (!paused) { veh.update(dt, input); game.update(dt, veh, mode); weapons.update(dt, veh, mode); effects.update(dt); }
   if (!paused) { heliT -= dt; if (heliT < 0) { heliT = 1; updateHelipad(); } }
   if (mode === 'bird' && !game.mission && !paused) { const b = veh; setMode('foot', b.pos.x, b.pos.z); toast('Terug op twee benen'); }
   updateRain(dt);

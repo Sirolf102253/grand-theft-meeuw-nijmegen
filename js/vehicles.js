@@ -417,6 +417,13 @@ function heliModel() {
   g.add(tail); g.userData.tail = tail;
   return g;
 }
+// the police helicopter: the same machine in white with blue and red stripes
+export function policeHeliMesh() {
+  const g = heliModel();
+  g.traverse(o => { if (o.isMesh && o.material.color?.getHex() === 0xf2c80f) { o.material = o.material.clone(); o.material.color.set(0xf4f4f2); } });
+  g.add(box(2.04, 0.3, 4.24, lam(0x1d3f8c), 0, 1.3, 0.2), box(2.05, 0.12, 4.25, lam(0xc8102e), 0, 1.05, 0.2), box(0.54, 0.16, 4.8, lam(0x1d3f8c), 0, 1.9, -4.1));
+  return g;
+}
 export class Heli extends Vehicle {
   constructor(world, touch = false) {
     super(world, heliModel());
