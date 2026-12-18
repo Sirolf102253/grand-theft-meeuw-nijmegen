@@ -80,6 +80,12 @@ select{font:16px Barlow,system-ui;background:#26313f;color:#fff;border:1px solid
 .menu .note{font-size:14px;opacity:.75;margin:12px 0 0}
 label.file{cursor:pointer;justify-content:center;font-weight:600}
 label.file input{position:absolute;width:1px;height:1px;opacity:0}
+.jobs{display:grid;gap:8px}
+.jobs button{display:grid;gap:2px;text-align:left;padding:10px 14px;min-height:64px}
+.jobs b{font:800 20px 'Barlow Condensed',system-ui}
+.jobs span{font-weight:500;opacity:.85}
+.jobs small{color:var(--acc);font-weight:600}
+.stop{margin-top:10px;width:100%}
 #rAll.warn{background:var(--red);border-color:var(--red)}
 #noGL{position:fixed;inset:0;z-index:30;display:none;align-items:center;justify-content:center;padding:24px;background:#0d141c;text-align:center}
 #noGL.show{display:flex}
@@ -168,6 +174,15 @@ body.touch .kb{display:none}
   </div>
   <p class="note">Terugzetten zet je rechtop op de dichtstbijzijnde weg (of het water, of in de lucht). Alles resetten wist ook je instellingen.</p>
 </div></div>
+<div class="panel" id="jobs"><div class="card menu"><button class="close" aria-label="Sluiten">✕</button>
+  <h2>Klussen</h2>
+  <div class="jobs">
+    <button id="jCourier"><b>Koerier</b><span>Haal een pakketje op en bezorg het op tijd in een andere wijk.</span></button>
+    <button id="jRace"><b>Bruggenrace</b><span>Met de auto over de Waalbrug en De Oversteek en terug naar het Valkhof.</span><small id="bestRace"></small></button>
+    <button id="jFries"><b>Patatroof</b><span>Als meeuw 5 zakken patat jatten binnen 2 minuten.</span><small id="bestFries"></small></button>
+  </div>
+  <button id="jStop" class="stop">Huidige klus stoppen</button>
+</div></div>
 <div class="panel" id="goto"><div class="card"><button class="close" aria-label="Sluiten">✕</button><h2>Ga naar</h2><div id="gotoList"></div></div></div>
 <div class="panel" id="map"><div class="card"><button class="close" aria-label="Sluiten">✕</button><h2>Kaart</h2><p style="margin:-6px 0 10px;opacity:.8">Tik ergens op de kaart om erheen te gaan.</p><div id="mapWrap"><canvas id="mapCanvas"></canvas></div></div></div>
 <div class="panel" id="help"><div class="card"><button class="close" aria-label="Sluiten">✕</button><h2>Besturing</h2>
@@ -176,7 +191,7 @@ body.touch .kb{display:none}
     <tr><td>Vliegtuig</td><td><span class="kb"><kbd>W</kbd> stijgen, <kbd>S</kbd> dalen, <kbd>A</kbd><kbd>D</kbd> bochten, <kbd>Shift</kbd> vol gas, <kbd>Ctrl</kbd> langzaam. </span>Rustig aan de grond zetten kan; te steil is neerstorten.</td></tr>
     <tr><td>Boot</td><td>Vaar over de Waal, het Maas-Waalkanaal en de plassen. Op het droge loop je vast.</td></tr>
     <tr><td>Vogel</td><td><span class="kb"><kbd>Spatie</kbd> flappen, </span>stuur als het vliegtuig. Je kunt landen op daken.</td></tr>
-    <tr><td>Overal</td><td><span class="kb"><kbd>1</kbd>–<kbd>4</kbd> voertuig, <kbd>M</kbd> kaart, <kbd>N</kbd> dag/nacht, <kbd>C</kbd> camera, <kbd>5</kbd> lopen, <kbd>F</kbd> in/uitstappen, <kbd>J</kbd> klus, <kbd>R</kbd> terugzetten, <kbd>T</kbd> toeter, <kbd>V</kbd> geluid, <kbd>Esc</kbd> menu. </span>Sleep om rond te kijken, scroll of knijp om te zoomen.</td></tr>
+    <tr><td>Overal</td><td><span class="kb"><kbd>1</kbd>–<kbd>4</kbd> voertuig, <kbd>M</kbd> kaart, <kbd>N</kbd> dag/nacht, <kbd>C</kbd> camera, <kbd>5</kbd> lopen, <kbd>F</kbd> in/uitstappen, <kbd>J</kbd> klussen, <kbd>R</kbd> terugzetten, <kbd>T</kbd> toeter, <kbd>V</kbd> geluid, <kbd>Esc</kbd> menu. </span>Sleep om rond te kijken, scroll of knijp om te zoomen.</td></tr>
   </table>
   <p>Gebouwd met open data: AHN (hoogte en bomen), 3D BAG (gebouwen), BRT TOP10NL (wegen, spoor, water), CBS wijken en buurten, en PDOK luchtfoto's.</p>
 </div></div>

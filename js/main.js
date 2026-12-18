@@ -109,7 +109,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyR') respawn();
   if (e.code === 'KeyT') { sound.horn(); game?.honk(veh); }
   if (e.code === 'KeyF') toggleEnter();
-  if (e.code === 'KeyJ') game?.startMission(veh);
+  if (e.code === 'KeyJ') openJobs();
   if (e.code === 'Digit5') setMode('foot');
   if (e.code === 'KeyV') toggleSound();
   if (e.code === 'Escape') { if (document.querySelector('.panel.show:not(#menu)')) closePanels(); else toggleMenu(); return; }
@@ -299,8 +299,8 @@ function updateHud(dt) {
     const dx = m.x - veh.pos.x, dz = m.z - veh.pos.z, d = Math.hypot(dx, dz);
     const rel = Math.atan2(dx, dz) - veh.heading;
     $('mArrow').style.transform = `rotate(${-rel}rad)`;
-    $('mText').textContent = m.stage === 'pickup' ? 'Haal het pakketje op' : `Bezorg in ${m.name}`;
-    $('mInfo').textContent = `${d > 1000 ? (d / 1000).toFixed(1) + ' km' : Math.round(d) + ' m'}` + (m.stage === 'deliver' ? ` · nog ${Math.floor(m.t / 60)}:${String(Math.floor(m.t % 60)).padStart(2, '0')} · € ${m.reward}` : '');
+    $('mText').textContent = m.text || '';
+    $('mInfo').textContent = `${d > 1000 ? (d / 1000).toFixed(1) + ' km' : Math.round(d) + ' m'}` + (m.info ? ' · ' + m.info : '');
   }
   let hint = '';
   if (mode === 'car' && Math.abs(veh.speed) < 3) hint = isTouch ? 'In/Uit: uitstappen' : 'F: uitstappen';
@@ -518,6 +518,20 @@ function setSkin(s) {
   $('skinBtn').textContent = 'Skin: ' + (nec ? 'rood-groen' : 'standaard');
   saveSettings();
 }
+function openJobs() {
+  const fmt = (t) => t === undefined ? 'nog geen' : `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
+  $('bestRace').textContent = 'Beste tijd: ' + fmt(game.best('race'));
+  $('bestFries').textContent = 'Beste tijd: ' + fmt(game.best('fries'));
+  $('jStop').style.display = game.mission ? '' : 'none';
+  openPanel('jobs');
+}
+// used by the jobs to put you at their start
+function startCar(x, z, toward) {
+  setMode('car', x, z);
+  if (toward) veh.heading = Math.atan2(toward[0] - veh.pos.x, toward[1] - veh.pos.z);
+  veh.speed = 0; cam.init = false;
+}
+function startBird(x, z) { setMode('bird', x, z); veh.pos.y = terrain.heightAt(x, z) + 25; }
 function toggleSound() {
   sound.start();
   sound.setOn(!sound.on);
@@ -568,7 +582,9 @@ function buildMenus() {
     setMusic('eigen');
     toast('Nu speelt: ' + f.name.replace(/\.[^.]+$/, ''));
   };
-  $('jobBtn').onclick = () => game.startMission(veh);
+  $('jobBtn').onclick = openJobs;
+  for (const [id, type] of [['jCourier', 'courier'], ['jRace', 'race'], ['jFries', 'fries']]) $(id).onclick = () => { closePanels(); game.startMission(veh, type); };
+  $('jStop').onclick = () => { closePanels(); if (game.mission) game.failMission('Klus gestopt'); };
   $('bEnter').addEventListener('pointerdown', toggleEnter);
   $('soundBtn').onclick = toggleSound;
   $('bHorn').addEventListener('pointerdown', () => { sound.horn(); game.honk(veh); });
@@ -616,7 +632,7 @@ async function boot(saved) {
     vehicles.foot = new Walker(world);
     effects = new Effects(scene);
     vehicles.plane.onExplode = (p, s) => effects.explode(p, s);
-    game = new Game(scene, world, sound, { toast, touch: isTouch, areaAt, areas: () => meta.areas });
+    game = new Game(scene, world, sound, { toast, touch: isTouch, areaAt, areas: () => meta.areas, startCar, startBird });
     const settings = loadSettings();
     world.quality = settings.quality || (isTouch ? 0.8 : 1);
     $('quality').value = String(world.quality);

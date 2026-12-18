@@ -440,7 +440,7 @@ export class Game {
     }
     this.scene.add(mesh);
     this.peds.push(p);
-    if (type === 'walk' && Math.random() < 0.12) this.giveFries(p);
+    if (type === 'walk' && Math.random() < (this.friesBoost ? 0.4 : 0.12)) this.giveFries(p);
     // people often walk in twos and threes
     if (type === 'walk' && Math.random() < 0.35) {
       for (let k = 1; k <= (Math.random() < 0.4 ? 2 : 1); k++) {
@@ -473,7 +473,7 @@ export class Game {
     const mesh = ordinaryPerson();
     const p = { type: 'idle', idle: true, state: 'idle', mesh, pos, heading: Math.random() < 0.6 ? Math.atan2(-nx, -nz) : Math.random() * 6.3, phase: Math.random() * 6, t: 0, vel: new THREE.Vector3(), talkT: 0, speed: 0 };
     this.scene.add(mesh); this.peds.push(p);
-    if (cat === 'fast_food' || cat === 'restaurant' && Math.random() < 0.3 || Math.random() < 0.15) this.giveFries(p);
+    if (cat === 'fast_food' || cat === 'restaurant' && Math.random() < 0.3 || Math.random() < (this.friesBoost ? 0.45 : 0.15)) this.giveFries(p);
     return p;
   }
   // a honk makes everyone nearby jump
@@ -634,15 +634,84 @@ export class Game {
 
   // ---------------------------------------------------------- courier jobs
   areaName(x, z) { return this.api.areaAt(x, z)?.n || 'het buitengebied'; }
-  startMission(player) {
-    if (this.mission) { this.api.toast('Je hebt al een klus'); return; }
+  best(key, val) {
+    let b = {};
+    try { b = JSON.parse(localStorage.getItem('nijmegen3d.best')) || {}; } catch {}
+    if (val !== undefined && (b[key] === undefined || val < b[key])) { b[key] = val; try { localStorage.setItem('nijmegen3d.best', JSON.stringify(b)); } catch {} return true; }
+    return val === undefined ? b[key] : false;
+  }
+  startMission(player, type = 'courier') {
+    if (this.mission) this.mission = null;
+    if (type === 'race') {
+      // checkpoints over the two big Waal bridges and back along the Waalkade
+      const cps = [[12443, 9995, 'Waalbrug, zuidkant'], [12245, 9407, 'Waalbrug, Lent'], [10675, 8234, 'De Oversteek, noordkant'], [10110, 9343, 'De Oversteek, zuidkant'], [12290, 10075, 'Finish bij het Valkhof']];
+      this.api.startCar(12480, 10045, cps[0]);
+      this.mission = { type: 'race', cps, k: 0, x: cps[0][0], z: cps[0][1], t: 0, count: 3.5 };
+      this.api.toast('Bruggenrace! Klaar voor de start…');
+      return;
+    }
+    if (type === 'fries') {
+      this.api.startBird(11813, 10135);
+      this.friesBoost = true;
+      this.mission = { type: 'fries', t: 120, start: this.fries, goal: 5, x: 11813, z: 10135 };
+      this.api.toast('Patatroof: jat 5 zakken patat binnen 2 minuten!');
+      this.sound.gull();
+      return;
+    }
     const at = this.randomRoadPoint(player.pos.x, player.pos.z, 200, 650, [2, 3]);
     if (!at) { this.api.toast('Geen klus in de buurt, rij naar de stad'); return; }
-    this.mission = { stage: 'pickup', x: at.q.x, z: at.q.z, t: 0 };
+    this.mission = { type: 'courier', stage: 'pickup', x: at.q.x, z: at.q.z, t: 0 };
     this.api.toast(`Koeriersklus: haal een pakketje op in ${this.areaName(at.q.x, at.q.z)}`);
     this.sound.ding();
   }
-  failMission(msg) { this.mission = null; this.api.toast(msg); }
+  failMission(msg) { this.mission = null; this.friesBoost = false; this.api.toast(msg); }
+  updateRace(dt, player, d) {
+    const m = this.mission;
+    if (m.count > 0) {
+      const before = Math.ceil(m.count);
+      m.count -= dt;
+      player.speed = 0;
+      if (Math.ceil(m.count) !== before) { if (m.count > 0) { this.api.toast(String(Math.ceil(m.count))); this.sound.ding(); } else { this.api.toast('GO!'); this.sound.horn(); } }
+      m.text = 'Bruggenrace'; m.info = 'start over ' + Math.max(0, Math.ceil(m.count));
+      return;
+    }
+    m.t += dt;
+    const cp = m.cps[m.k];
+    m.text = `${m.k + 1}/${m.cps.length}: ${cp[2]}`;
+    m.info = `${Math.floor(m.t / 60)}:${(m.t % 60).toFixed(1).padStart(4, '0')}`;
+    if (d < 22) {
+      m.k++;
+      this.sound.ding();
+      if (m.k >= m.cps.length) {
+        const rec = this.best('race', m.t);
+        const prize = 100 + (rec ? 150 : 0);
+        this.money += prize; this.saveMoney();
+        this.api.toast(`Finish in ${Math.floor(m.t / 60)}:${(m.t % 60).toFixed(1).padStart(4, '0')}${rec ? ' — nieuw record!' : ''}  + € ${prize}`);
+        this.mission = null;
+        return;
+      }
+      m.x = m.cps[m.k][0]; m.z = m.cps[m.k][1];
+    }
+  }
+  updateFriesChallenge(dt, player) {
+    const m = this.mission;
+    m.t -= dt;
+    const got = this.fries - m.start;
+    // point at the nearest person holding fries
+    let best = null, bd = Infinity;
+    for (const p of this.peds) if (p.fries && p.state !== 'down') { const dd = Math.hypot(p.pos.x - player.pos.x, p.pos.z - player.pos.z); if (dd < bd) { bd = dd; best = p; } }
+    if (best) { m.x = best.pos.x; m.z = best.pos.z; }
+    m.text = `Patatroof: ${got} van ${m.goal}`;
+    m.info = `nog ${Math.max(0, Math.ceil(m.t))} s`;
+    if (got >= m.goal) {
+      const time = 120 - m.t, rec = this.best('fries', time);
+      const prize = 150 + (rec ? 100 : 0);
+      this.money += prize; this.saveMoney();
+      this.friesBoost = false; this.mission = null;
+      this.api.toast(`Patatkoning! ${m.goal} zakken in ${Math.round(time)} s${rec ? ' — nieuw record!' : ''}  + € ${prize}`);
+      this.sound.ding(); this.sound.gull();
+    } else if (m.t <= 0) this.failMission(`Tijd op: ${got} van ${m.goal} zakken. De meeuwen lachen je uit.`);
+  }
   updateMission(dt, player) {
     const m = this.mission;
     this.beacon.visible = this.ring.visible = !!m;
@@ -651,6 +720,10 @@ export class Game {
     const gy = this.world.terrain.heightAt(m.x, m.z);
     this.beacon.position.set(m.x, gy + 60, m.z);
     this.ring.position.set(m.x, gy + 1 + Math.sin(performance.now() / 300) * 0.4, m.z);
+    if (m.type === 'race') return this.updateRace(dt, player, d);
+    if (m.type === 'fries') { this.beacon.visible = false; return this.updateFriesChallenge(dt, player); }
+    m.text = m.stage === 'pickup' ? 'Haal het pakketje op' : `Bezorg in ${m.name}`;
+    m.info = m.stage === 'deliver' ? `nog ${Math.floor(m.t / 60)}:${String(Math.floor(m.t % 60)).padStart(2, '0')} · € ${m.reward}` : '';
     if (m.stage === 'deliver') {
       m.t -= dt;
       if (m.t <= 0) { this.failMission('Te laat! De klant heeft afgezegd'); return; }
@@ -667,7 +740,7 @@ export class Game {
           if (dd > 1000 && dd < 3000) dest = { x: cx, z: cz, n: a.n, dd };
         }
         if (!dest) dest = { x: clamp(m.x + 1500, 100, SIZE - 100), z: m.z, n: this.areaName(m.x + 1500, m.z), dd: 1500 };
-        this.mission = { stage: 'deliver', x: dest.x, z: dest.z, t: Math.round(dest.dd / 11 + 35), total: 0, name: dest.n, reward: Math.round(dest.dd / 8 / 5) * 5 + 50 };
+        this.mission = { type: 'courier', stage: 'deliver', x: dest.x, z: dest.z, t: Math.round(dest.dd / 11 + 35), total: 0, name: dest.n, reward: Math.round(dest.dd / 8 / 5) * 5 + 50 };
         this.mission.total = this.mission.t;
         this.api.toast(`Pakketje opgehaald! Bezorg het in ${dest.n}`);
         this.sound.ding();
