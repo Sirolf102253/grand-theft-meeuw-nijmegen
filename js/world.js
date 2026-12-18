@@ -659,7 +659,7 @@ export function makeShopMaterial(wallMat) {
   });
 }
 // the city's best-loved pubs get the full treatment
-export const FAV_CAFES = new Set(['Café Jos', 'Camelot', 'Blonde Pater', 'Samson', 'Grand Café Moenen', 'The Black Fox']);
+export const FAV_CAFES = new Set(['Café Jos', 'Camelot', 'Blonde Pater', 'Samson', 'Grand Café Moenen', 'The Black Fox', 'Café de Fiets']);
 const SHOP_KIND = {
   clothes: 1, shoes: 1, boutique: 1, fashion: 1, bag: 1, fashion_accessories: 1, jewelry: 1, sports: 1,
   bakery: 2, butcher: 2, greengrocer: 2, supermarket: 2, convenience: 2, deli: 2, cheese: 2, confectionery: 2, chocolate: 2, wine: 2, alcohol: 2, tobacco: 2, florist: 2, pastry: 2, seafood: 2, coffee: 2, tea: 2,
@@ -826,6 +826,10 @@ function meshCuts(ax, az, bx, bz, cell) {
   }
   return ts.sort((a, b) => a - b);
 }
+// walkways through buildings: [x0, z0, x1, z1, half width]
+export const WALKWAYS = [
+  [11131, 10595, 11084, 10611, 3.0],      // Station Nijmegen: from the entrance on the Stationsplein through the hall to the platforms
+];
 const nearLine = (line, x, z) => {
   let best = Infinity;
   for (let k = 0; k + 1 < line.length; k++) {
@@ -1230,6 +1234,15 @@ export class World {
       for (const b of t.data.buildings) {
         const cx = (b.minx + b.maxx) / 2, cz = (b.minz + b.maxz) / 2;
         if (Math.hypot(cx - 11807, cz - 10095) < 5) (b.pass ||= []).push([11819, 10100.5, 11795, 10091.5, 4.2]);
+      }
+      // halls you can walk through in reality: the station from the Stationsplein to the platforms
+      for (const [ax, az, bx, bz, hw] of WALKWAYS) {
+        for (const b of t.data.buildings) {
+          if (b.maxx < Math.min(ax, bx) - hw || b.minx > Math.max(ax, bx) + hw || b.maxz < Math.min(az, bz) - hw || b.minz > Math.max(az, bz) + hw) continue;
+          let hit = false;
+          for (let k = 0; k <= 40 && !hit; k++) hit = pointInBuilding(b, ax + (bx - ax) * k / 40, az + (bz - az) * k / 40);
+          if (hit) (b.pass ||= []).push([ax, az, bx, bz, hw]);
+        }
       }
       // a long bridge is stored with the tile of its middle: lend its far pieces to the tiles they lie in
       this.foreign ||= new Map();

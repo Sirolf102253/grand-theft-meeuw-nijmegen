@@ -137,8 +137,9 @@ De sterren kwijtraken kan in een spuiterij: rij langzaam naar binnen (🔧 op de
 - 50 Vierdaagsekruisjes, verspreid over de stad, sommige hoog. Wie alles vindt, krijgt € 1000.
 - Gejatte friet: als meeuw duik je op mensen met een zak friet.
 - De tamboerijnvrouw en de Romeinse legionair lopen soms rond; je krijgt pas een melding als je echt dichtbij bent.
-- Een reuzenbadeend op de Waal, zwermen meeuwen, zon, bewolking en regen.
-- **Dag en nacht.** De klok loopt: een speldag duurt 24 minuten, de nacht gaat twee keer zo snel. De zon komt op in het oosten en gaat onder in het westen, met een roze ochtend en een oranje avond. 's Avonds gaan lantaarns, etalages en ramen aan, 's nachts zie je sterren. Rechts staat de klok. N springt naar het volgende dagdeel, en in het menu zet je de klok stil.
+- Een reuzenbadeend op de Waal en zwermen meeuwen.
+- **Weer.** Het weer wisselt vanzelf en geleidelijk, in ongeveer een halve minuut. Meestal is het zonnig of grijs; een bui is zeldzaam en duurt maar een of twee minuten. B kiest zelf het weer, en in het menu zet je de weerwissel uit.
+- **Dag en nacht.** De klok loopt: een speldag duurt 24 minuten, de nacht gaat twee keer zo snel. De zon komt op in het oosten en gaat onder in het westen, met een roze ochtend en een oranje avond. 's Avonds gaan lantaarns, etalages en ramen aan, 's nachts zie je sterren. De klok staat linksboven onder de straatnaam, met het weer erbij (☀️ ⛅ 🌧️ 🌙). De klokken op de stationstoren lopen mee. N springt naar het volgende dagdeel, en in het menu zet je de klok stil.
 
 ## Nijmegen in het spel
 
@@ -161,7 +162,7 @@ Gebouwen komen uit de 3D BAG en krijgen een gevelshader met ramen, deuren, winke
   - de Marikenstraat met de loopgalerij op de eerste verdieping: trappen, loopbruggen en leuningen, en je kunt erover lopen;
   - De Lindenberg, met de figuren op het dak en de letters.
 - Stad:
-  - Station Nijmegen, met de klokkentoren en de luifel;
+  - Station Nijmegen, met de klokkentoren (met lopende klokken) en de luifel, en een doorgang door de hal van het Stationsplein naar de perrons, met winkels en een vertrekbord;
   - de fontein op het Keizer Karelplein;
   - het Stedelijk Gymnasium;
   - het politiebureau aan de Stieltjesstraat;
@@ -176,7 +177,7 @@ Gebouwen komen uit de 3D BAG en krijgen een gevelshader met ramen, deuren, winke
 
 **Bruggen:** de Waalbrug, De Oversteek, de Snelbinder (fietsbrug langs het spoor) en de spoorbrug. Je kunt erover rijden, fietsen en lopen.
 
-**Cafés:** alle horeca uit OpenStreetMap heeft een terras. Café Camelot aan de Grote Markt heeft een eigen gevel: een groen naambord met gouden letters, een gestreepte luifel, lantaarns en een zwaard in de steen op het terras. The Black Fox aan het Kelfkensbos, waar de keiharde menukaart ligt, heeft een zwart bord met een koperen vossenkop (en staat niet in OpenStreetMap, dus `SHOP_ADD` in `process.py` voegt hem toe). De klassiekers hebben uithangborden, lichtslingers en grotere terrassen: Café Jos, Camelot, De Blonde Pater, Samson, Grand Café Moenen en The Black Fox.
+**Cafés:** alle horeca uit OpenStreetMap heeft een terras. Café Camelot aan de Grote Markt heeft een eigen gevel: een groen naambord met gouden letters, een gestreepte luifel, lantaarns en een zwaard in de steen op het terras. The Black Fox aan het Kelfkensbos, waar de keiharde menukaart ligt, heeft een zwart bord met een koperen vossenkop (en staat niet in OpenStreetMap, dus `SHOP_ADD` in `process.py` voegt hem toe). Café de Fiets aan de Grotestraat (in OpenStreetMap nu Café de Burgemeester; `SHOP_RENAME` houdt de oude naam) heeft een bordeauxrood bord en een fiets aan de muur. De klassiekers hebben uithangborden, lichtslingers en grotere terrassen: Café Jos, Camelot, De Blonde Pater, Samson, Grand Café Moenen, The Black Fox en Café de Fiets.
 
 **Ondergrond:**
 
@@ -290,6 +291,7 @@ Een paar dingen die handig zijn om te weten:
 - **Terreinhoogte.** Het zichtbare terrein is een raster van driehoeken op 10 m. `Terrain.heightAt` volgt precies die driehoeken, zodat lopen, rijden en alles wat op de grond ligt ook op hellingen en taluds exact aansluit. `rawHeightAt` is de vloeiende interpolatie van het hoogtemodel. BGT-vlakken en stoepranden worden op hellingen langs de randen van de terreindriehoeken geknipt (`sliceToMesh`, `meshCuts`); op vlak terrein blijven ze heel (`planarOver`).
 - **Hoogte en natuurkunde.** `World.surfaceAt(x, z, yMax)` geeft het hoogste rijdbare oppervlak onder `yMax`. Dat is het terrein of een brugdek; waar decks overlappen wint het dek dat het dichtst bij je hoogte ligt. Extra vloeren, zoals de galerij van de Marikenstraat, voeg je toe met `World.addDeck`.
 - **BGT-ondergrond.** Binnen de gebieden uit `surf/index.json` tekent `buildRoads` geen wegstroken, stoepen en bermen voor wegen op maaiveldniveau. De BGT-vlakken (`buildSquares`) nemen het over, met stoepranden. De hartlijnen blijven voor verkeer, voetgangers en de markeringen op grote wegen.
+- **Doorgangen.** `WALKWAYS` in `world.js` maakt gebouwen begaanbaar langs een lijn (zoals de stationshal); de camera blijft daar binnen in de gang.
 - **Opslag.** Geld, records, wapens, klussen, instellingen en je naam staan in `localStorage` onder `nijmegen3d.*`.
 
 ## Ontwikkelen en testen

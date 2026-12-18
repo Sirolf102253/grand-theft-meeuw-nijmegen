@@ -1070,6 +1070,12 @@ function marienburgkapel(scene, T) {
 
 // Station Nijmegen (1954, Van Ravesteyn): the tall brick clock tower and the new entrance under a wide,
 // curved canopy with the name of the town on top
+// the hands of the station clocks, set from the game's clock
+const towerClocks = [];
+export function setTowerClocks(hours) {
+  const h = ((hours % 12) + 12) % 12, m = hours % 1;
+  for (const c of towerClocks) { c.hr.rotation.z = -h / 12 * Math.PI * 2; c.mn.rotation.z = -m * Math.PI * 2; }
+}
 function station(scene, T) {
   const grp = new THREE.Group();
   const tx = 11103.5, tz = 10640.5, g0 = T.heightAt(tx, tz) - 0.3, H = 32, S = 7;
@@ -1091,7 +1097,30 @@ function station(scene, T) {
     for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2; g.beginPath(); g.moveTo(128 + Math.sin(a) * 58, 128 - Math.cos(a) * 58); g.lineTo(128 + Math.sin(a) * 68, 128 - Math.cos(a) * 68); g.stroke(); }
     g.lineWidth = 7; g.beginPath(); g.moveTo(128, 128); g.lineTo(128 + 34, 128 - 20); g.moveTo(128, 128); g.lineTo(128 - 8, 128 - 56); g.stroke();
   }, false);
-  grp.add(prism(rect(tx - S / 2, tz - S / 2, tx + S / 2, tz + S / 2), g0 + H - 5.6, g0 + H, new THREE.MeshLambertMaterial({ map: clockTex }), 7, 5.6));
+  grp.add(prism(rect(tx - S / 2, tz - S / 2, tx + S / 2, tz + S / 2), g0 + H - 5.6, g0 + H, brick, 7, 26));
+  // four dials whose hands show the time of the game
+  const dial = canvasTex(256, 256, (g, w, h) => {
+    g.fillStyle = '#e9e4d8'; g.fillRect(24, 24, 208, 208);
+    g.fillStyle = '#2d4d7a'; g.fillRect(36, 36, 184, 184);
+    g.fillStyle = '#f4f1ea'; g.beginPath(); g.arc(128, 128, 78, 0, 7); g.fill();
+    g.strokeStyle = '#1d2a3a'; g.lineWidth = 6;
+    for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2, r0 = k % 3 ? 64 : 56; g.beginPath(); g.moveTo(128 + Math.sin(a) * r0, 128 - Math.cos(a) * r0); g.lineTo(128 + Math.sin(a) * 74, 128 - Math.cos(a) * 74); g.stroke(); }
+  }, false);
+  const dialMat = new THREE.MeshLambertMaterial({ map: dial, transparent: true, alphaTest: 0.5 });
+  const handMat = new THREE.MeshLambertMaterial({ color: 0x1d2a3a });
+  const hand = (w, l) => { const g = new THREE.BoxGeometry(w, l, 0.05); g.translate(0, l / 2 - 0.12, 0); return new THREE.Mesh(g, handMat); };
+  for (const [nx, nz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    const face = new THREE.Group();
+    face.position.set(tx + nx * (S / 2 + 0.03), g0 + H - 2.8, tz + nz * (S / 2 + 0.03));
+    face.rotation.y = Math.atan2(nx, nz);
+    face.add(new THREE.Mesh(new THREE.PlaneGeometry(4.6, 4.6), dialMat));
+    const hr = hand(0.2, 1.05), mn = hand(0.13, 1.5);
+    hr.position.z = 0.04; mn.position.z = 0.08;
+    face.add(hr, mn);
+    towerClocks.push({ hr, mn });
+    grp.add(face);
+  }
+  void clockTex;
   grp.add(prism(rect(tx - S / 2 - 0.3, tz - S / 2 - 0.3, tx + S / 2 + 0.3, tz + S / 2 + 0.3), g0 + H, g0 + H + 0.6, stone, 3, 3, stone));
   for (let k = 0; k < 16; k++) {
     const side = Math.floor(k / 4), t = (k % 4 + 0.5) / 4 - 0.5;
@@ -1389,6 +1418,86 @@ function blackFox(scene, T) {
   });
 }
 
+// Café de Fiets on the Grotestraat: a bordeaux board, and a bicycle on the wall above it
+function cafeDeFiets(scene, T) {
+  cafeFront(scene, T, {
+    at: [11933.12, 10110.73], n: [-0.964, -0.267], board: 4.8, height: 3.2, color: 0x5a1422, stripes: ['#5a1422', '#efe6d0'],
+    draw: (g, w, h) => {
+      g.fillStyle = '#5a1422'; g.fillRect(0, 0, w, h);
+      g.strokeStyle = '#efe6d0'; g.lineWidth = 6; g.strokeRect(12, 12, w - 24, h - 24);
+      g.fillStyle = '#efe6d0'; g.font = 'italic 700 88px Georgia, "Times New Roman", serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText('Café de Fiets', w / 2, h / 2 + 6);
+    },
+    extra: (grp, at, y0) => {
+      // an old black bicycle hung flat against the wall, over the board
+      const n = [-0.964, -0.267], rot = Math.atan2(n[0], n[1]);
+      const bike = new THREE.Group();
+      const black = new THREE.MeshLambertMaterial({ color: 0x151515 }), chrome = new THREE.MeshPhongMaterial({ color: 0xc8ccd0, shininess: 90 });
+      for (const x of [-0.55, 0.55]) {
+        const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.03, 6, 20), black); wheel.position.set(x, 0, 0); bike.add(wheel);
+        const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.05, 6), chrome); hub.rotation.x = Math.PI / 2; hub.position.set(x, 0, 0); bike.add(hub);
+      }
+      const bar = (x0, y0b, x1, y1) => { const l = Math.hypot(x1 - x0, y1 - y0b), m = new THREE.Mesh(new THREE.BoxGeometry(l, 0.035, 0.035), black); m.position.set((x0 + x1) / 2, (y0b + y1) / 2, 0); m.rotation.z = Math.atan2(y1 - y0b, x1 - x0); bike.add(m); };
+      bar(-0.55, 0, -0.05, 0.02); bar(-0.05, 0.02, 0.35, 0.36); bar(-0.05, 0.02, -0.15, 0.4); bar(-0.15, 0.4, 0.35, 0.36); bar(0.35, 0.36, 0.55, 0); bar(-0.55, 0, -0.15, 0.4);
+      const saddle = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.05, 0.08), new THREE.MeshLambertMaterial({ color: 0x5a3a1a })); saddle.position.set(-0.17, 0.45, 0); bike.add(saddle);
+      const steer = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 0.45), chrome); steer.position.set(0.38, 0.5, 0); bike.add(steer);
+      const [bx, bz] = at(0, 0.18);
+      bike.position.set(bx, y0 + 4.25, bz); bike.rotation.y = rot;
+      grp.add(bike);
+    },
+  });
+}
+
+// the passage through Station Nijmegen: a tiled floor, light walls with shop windows, a ceiling
+// with light strips and a departures board, from the entrance on the Stationsplein to the platforms
+function stationHall(scene, T) {
+  const A = [11114.6, 10600.6], B = [11093.9, 10607.6];
+  const L = Math.hypot(B[0] - A[0], B[1] - A[1]), u = [(B[0] - A[0]) / L, (B[1] - A[1]) / L], v = [-u[1], u[0]];
+  const hw = 3.0, H = 4.4, y0 = Math.min(T.heightAt(...A), T.heightAt(...B)) + 0.04;
+  const grp = new THREE.Group();
+  const at = (s, o, y) => [A[0] + u[0] * s + v[0] * o, y, A[1] + u[1] * s + v[1] * o];
+  const quad = (p, mat, uvs = [0, 0, 1, 0, 1, 1, 0, 1]) => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute([...p[0], ...p[1], ...p[2], ...p[0], ...p[2], ...p[3]], 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute([uvs[0], uvs[1], uvs[2], uvs[3], uvs[4], uvs[5], uvs[0], uvs[1], uvs[4], uvs[5], uvs[6], uvs[7]], 2));
+    g.computeVertexNormals();
+    return new THREE.Mesh(g, mat);
+  };
+  const tiles = canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#9a958c'; g.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 32) for (let x = 0; x < w; x += 32) { const c = 200 + Math.random() * 25 | 0; g.fillStyle = `rgb(${c},${c - 4},${c - 10})`; g.fillRect(x + 1, y + 1, 30, 30); } });
+  tiles.repeat.set(L / 2, hw);
+  grp.add(quad([at(0, -hw, y0), at(L, -hw, y0), at(L, hw, y0), at(0, hw, y0)], new THREE.MeshLambertMaterial({ map: tiles, side: THREE.DoubleSide }), [0, 0, 1, 0, 1, 1, 0, 1]));
+  // walls: light panels, with shop windows lit from inside
+  const wall = canvasTex(512, 128, (g, w, h) => {
+    g.fillStyle = '#e4e0d8'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#b9b3a8'; g.fillRect(0, h - 10, w, 10);
+    for (let x = 16; x < w; x += 128) {
+      g.fillStyle = '#2c3a44'; g.fillRect(x, 36, 96, 80);
+      g.fillStyle = 'rgba(255,224,170,.55)'; g.fillRect(x + 4, 40, 88, 72);
+      for (let k = 0; k < 6; k++) { g.fillStyle = ['#c0392b', '#27ae60', '#f1c40f', '#2980b9', '#8e44ad', '#e67e22'][k]; g.fillRect(x + 8 + k * 14, 92, 10, 16); }
+      g.fillStyle = '#1d2a3a'; g.fillRect(x, 20, 96, 12);
+    }
+  });
+  wall.repeat.set(L / 16, 1);
+  const wallMat = new THREE.MeshLambertMaterial({ map: wall, side: THREE.DoubleSide });
+  for (const o of [-hw, hw]) grp.add(quad([at(0, o, y0), at(L, o, y0), at(L, o, y0 + H), at(0, o, y0 + H)], wallMat));
+  // the ceiling, with strips of light
+  const ceil = canvasTex(64, 64, (g, w, h) => { g.fillStyle = '#d8d6d0'; g.fillRect(0, 0, w, h); g.fillStyle = '#fffbe8'; g.fillRect(0, 26, w, 12); });
+  ceil.repeat.set(L / 4, 1);
+  grp.add(quad([at(0, -hw, y0 + H), at(L, -hw, y0 + H), at(L, hw, y0 + H), at(0, hw, y0 + H)], new THREE.MeshBasicMaterial({ map: ceil, side: THREE.DoubleSide })));
+  // a departures board over the passage
+  const board = canvasTex(512, 160, (g, w, h) => {
+    g.fillStyle = '#0b2a6b'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#ffd400'; g.font = '700 26px "Barlow Condensed", Arial, sans-serif'; g.fillText('Vertrek', 14, 30);
+    g.fillStyle = '#ffffff'; g.font = '600 22px "Barlow Condensed", Arial, sans-serif';
+    [['14:04', 'Arnhem Centraal', '1a'], ['14:09', "'s-Hertogenbosch", '3'], ['14:16', 'Venlo', '4a'], ['14:22', 'Zwolle', '1b']].forEach(([t, d, sp], k) => { g.fillText(t, 14, 62 + k * 26); g.fillText(d, 90, 62 + k * 26); g.fillText(sp, 460, 62 + k * 26); });
+  }, false);
+  const bm = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.8), new THREE.MeshBasicMaterial({ map: board, side: THREE.DoubleSide }));
+  const [px, , pz] = at(L * 0.45, 0, 0);
+  bm.position.set(px, y0 + H - 0.75, pz); bm.rotation.y = Math.atan2(-u[0], -u[1]);   // readable for who comes in from the Stationsplein
+  grp.add(bm);
+  scene.add(grp);
+}
+
 export function buildLandmarks(scene, terrain, lm = {}, world = null) {
   faculties(scene, terrain, lm.faculties);
   elstChurch(scene, terrain, lm.church);
@@ -1414,4 +1523,6 @@ export function buildLandmarks(scene, terrain, lm = {}, world = null) {
   stadhuis(scene, terrain);
   camelot(scene, terrain);
   blackFox(scene, terrain);
+  cafeDeFiets(scene, terrain);
+  stationHall(scene, terrain);
 }
