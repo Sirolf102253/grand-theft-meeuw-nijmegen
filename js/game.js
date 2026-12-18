@@ -1423,6 +1423,17 @@ export class Game {
       }
       this.dealerCars.set(key, cars);
     }
+    // police cars parked outside the headquarters on the Stieltjesstraat
+    if (Math.hypot(11212 - px, 10425 - pz) < 500 && !this.parked.some(c => c.police)) {
+      const ux = (11191.2 - 11218.3) / 57.1, uz = (10446.3 - 10396.0) / 57.1;
+      for (const k of [0, 1, 2]) {
+        const x = 11218.3 + ux * (14 + k * 6) + 0.88 * 7, z = 10396.0 + uz * (14 + k * 6) + 0.47 * 7;
+        if (!free(x, z)) continue;
+        const c = add(x, z, Math.atan2(ux, uz), { police: true, color: '#f2f2f2' });
+        this.scene.remove(c.mesh); c.mesh.geometry.dispose();
+        c.mesh = new THREE.Mesh(trafficCarGeo('#f2f2f2', true), vcMat); c.mesh.position.copy(c.pos); c.mesh.rotation.y = c.heading; this.scene.add(c.mesh);
+      }
+    }
   }
   // garages (OpenStreetMap car_repair) where a quick respray loses the police
   garagesNear(x, z, r) {
@@ -1463,6 +1474,7 @@ export class Game {
   takeParked(c, buy) {
     this.removeParked(c);
     if (buy) { this.money -= c.price; this.saveMoney(); this.sound.ding(); this.api.toast(`Gekocht bij ${c.dealer} voor € ${c.price}. Rij voorzichtig!`); }
+    else if (c.police) { this.addHeat(2.2); this.api.toast(pick(['Politieauto gestolen! Nu wordt het menens', 'Een politieauto lenen. Wat kan er misgaan?'])); }
     else if (c.dealer) { this.addHeat(1.5); this.sound.siren?.(0.5, 0); this.api.toast(pick(['Showroomdiefstal! Het alarm gaat af', 'Proefrit zonder terugkeer…'])); }
     else { this.addHeat(0.5); this.sound.crash(0.15); this.api.toast(pick(['Ruitje ingetikt, contact gestart', 'Opengebroken. Er ligt nog een halve kaasstengel op de stoel', 'Deze stond niet op slot. Dom.'])); }
   }

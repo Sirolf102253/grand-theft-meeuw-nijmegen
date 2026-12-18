@@ -369,6 +369,17 @@ void main(){
     mull = win * (1.0 - step(0.03, min(fract(u / 2.0), 1.0 - fract(u / 2.0))));
     stoneM = 0.0;
     frame = clamp(band, 0.0, 1.0) * step(0.15, fract(u / 14.0)) * step(fract(u / 14.0), 0.85) * (smoothstep(0.26, 0.3, fy) * (1.0 - smoothstep(0.76, 0.8, fy))) * (1.0 - win);
+  } else if (kind > 9.5 && kind < 10.5) {   // police HQ: glazed blue tiles and ribbons of windows of uneven length
+    vec2 tt = vec2(u / 1.2, v / 0.6), awt = fwidth(tt) * 1.2;
+    base *= 0.88 + 0.24 * hash(floor(tt) + sd);
+    base = mix(base, base * 0.68, (1.0 - aaBox(fract(tt), vec4(0.03, 0.97, 0.05, 0.95), awt)) * clamp(1.0 - max(awt.x, awt.y) * 2.0, 0.0, 1.0));
+    float fl = floor(v / 3.6), fy = fract(v / 3.6);
+    cell = vec2(floor(u / 6.0), fl); f = vec2(fract(u / 6.0), fy);
+    float a0 = 0.05 + 0.25 * hash(vec2(cell.x, fl + sd * 3.0)), a1 = 0.95 - 0.3 * hash(vec2(cell.x + 3.0, fl + sd));
+    vec2 aw = fwidth(f) * 1.2;
+    win = aaBox(f, vec4(a0, a1, 0.3, 0.8), aw) * step(0.5, v) * step(v, topV - 0.6);
+    mull = win * (1.0 - step(0.03, min(fract(u / 1.5), 1.0 - fract(u / 1.5))));
+    shop = 0.0;
   } else if (kind > 8.5 && kind < 9.5) {   // station halls: tall round-arched windows in brick
     vec2 c9 = vec2(u / 4.6, v / 7.0), aw = fwidth(c9) * 1.2;
     cell = floor(c9); f = fract(c9);
@@ -701,6 +712,8 @@ const STYLE_ZONES = [
   { x0: 12115, x1: 12185, z0: 10090, z1: 10160, hMin: 5, hMax: 25, kind: 8, color: '#7d5a48', sculpt: true },
   // the white main building of the Goffertstadion
   { x0: 9940, x1: 10012, z0: 12938, z1: 12998, hMin: 4, hMax: 16, kind: 1, color: '#e4e4e0' },
+  // the police headquarters on the Stieltjesstraat (Jeanne Dekkers, 1998): blue glazed tiles
+  { x0: 11160, x1: 11222, z0: 10312, z1: 10448, hMin: 5, hMax: 28, kind: 10, color: '#2a4f8e' },
   // Station Nijmegen: the low brick halls with tall round-arched windows
   { x0: 11080, x1: 11110, z0: 10570, z1: 10620, hMin: 3, hMax: 16, kind: 9, color: '#8a4532' },
 ];

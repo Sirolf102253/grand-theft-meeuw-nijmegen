@@ -60,9 +60,10 @@ select{font:16px Barlow,system-ui;background:#26313f;color:#fff;border:1px solid
 #menuBtn{display:flex;align-items:center;gap:8px;font-weight:800}
 .burger,.burger::before,.burger::after{display:block;width:16px;height:2px;background:currentColor;border-radius:2px;position:relative}
 .burger::before,.burger::after{content:"";position:absolute;left:0}.burger::before{top:-5px}.burger::after{top:5px}
-#jobBtn{margin-left:auto;background:var(--acc);color:#111;border-color:var(--acc);font-weight:800}
+#jobBtn{background:var(--acc);color:#111;border-color:var(--acc);font-weight:800}
 #wallet{position:fixed;right:14px;top:calc(max(10px,env(safe-area-inset-top)) + 216px);z-index:4;text-align:right;text-shadow:0 1px 4px rgba(0,0,0,.9);pointer-events:none}
 #money{font:800 26px 'Barlow Condensed',system-ui;color:#8df07a}
+#gullBtn{margin-left:auto;background:#f4f4f0;color:#1d2a36;font-weight:800}
 #busted{position:fixed;inset:0;display:none;place-items:center;background:radial-gradient(rgba(10,20,60,.35),rgba(0,0,0,.75));z-index:30;text-align:center;color:#fff}#busted.show{display:grid}#busted b{font:800 clamp(48px,11vw,120px) 'Barlow Condensed',system-ui;color:#4d8bff;letter-spacing:.04em;text-shadow:0 4px 0 #0a1a40,0 0 40px rgba(60,120,255,.6)}#busted p{font:700 22px Barlow,system-ui;margin:6px 0 0;line-height:1.5}#busted p br+small,#busted small{font-weight:500;opacity:.8}
 #weapon{font:700 15px Barlow,system-ui;color:#fff;background:rgba(20,24,30,.6);border-radius:10px;padding:3px 9px;margin-top:4px;display:inline-block;cursor:pointer;pointer-events:auto}
 #fries,#crosses{font:700 15px Barlow,system-ui;color:#ffd400}
@@ -145,7 +146,7 @@ body.touch .kb{display:none}
     <button data-m="bike">Fiets</button>
     <button data-m="foot">Lopen</button>
   </div>
-  <button id="jobBtn" title="Koeriersklus (J)">Klus</button>
+  <button id="gullBtn" title="Meeuw worden (4)" class="gull">Meeuw</button><button id="jobBtn" title="Koeriersklus (J)">Klus</button>
   <button id="resetBtn" title="Terugzetten (R)">Reset</button>
 </div>
 <div id="loc"><div id="street"></div><div id="area"></div></div>
@@ -210,7 +211,7 @@ body.touch .kb{display:none}
     <tr><td>Fiets</td><td><span class="kb"><kbd>W</kbd> trappen, <kbd>Shift</kbd> e-bike, <kbd>Spatie</kbd> remmen, <kbd>T</kbd> bel. </span>Lopend pak je met <kbd>F</kbd> (of In/Uit) een fiets uit een rek, of jat je er een van een fietser.</td></tr>
     <tr><td>Slaan en wapens</td><td><span class="kb"><kbd>G</kbd> slaan of het wapen gebruiken, <kbd>X</kbd> wisselen. </span>Zeldzame wapens liggen in een rode lichtstraal (⭐ op de minimap): een gladiool op de Wedren, een rubberen kip in het Goffertpark, een frikandelkanon bij de Grote Markt, een gladius bij het Valkhof, een discodel (frikandel met discodip) bij Cafetaria Keizer Karelplein, een honkbalknuppel bij de sportvelden van De Goffert en een pistool in het Kronenburgerpark. De tamboerijn krijg je van de tamboerijnvrouw. Wie je mept, valt om en belt de politie.</td></tr>
     <tr><td>Politie kwijt</td><td>Rijd met de auto langzaam een garage binnen (🔧 op de minimap zolang je gezocht wordt): overspuiten kost € 100 en de sterren zijn weg.</td></tr>
-    <tr><td>Overal</td><td><span class="kb"><kbd>M</kbd> kaart, <kbd>N</kbd> dag/nacht, <kbd>B</kbd> weer, <kbd>C</kbd> camera, <kbd>F</kbd> instappen, stelen, kopen of uitstappen, <kbd>J</kbd> klussen, <kbd>R</kbd> terugzetten, <kbd>T</kbd> toeter, <kbd>V</kbd> geluid, <kbd>Esc</kbd> menu. </span>Sleep om rond te kijken, scroll of knijp om te zoomen.</td></tr>
+    <tr><td>Overal</td><td><span class="kb"><kbd>4</kbd> meeuw worden (en terug), <kbd>M</kbd> kaart, <kbd>N</kbd> dag/nacht, <kbd>B</kbd> weer, <kbd>C</kbd> camera, <kbd>F</kbd> instappen, stelen, kopen of uitstappen, <kbd>J</kbd> klussen, <kbd>R</kbd> terugzetten, <kbd>T</kbd> toeter, <kbd>V</kbd> geluid, <kbd>Esc</kbd> menu. </span>Sleep om rond te kijken, scroll of knijp om te zoomen.</td></tr>
   </table>
   <p>Gebouwd met open data: AHN (hoogte en bomen), 3D BAG (gebouwen), BRT TOP10NL (wegen, spoor, water), CBS wijken en buurten, en PDOK luchtfoto's.</p>
 </div></div>

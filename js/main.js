@@ -61,6 +61,7 @@ const PLACES = [
   ['Wijchens Meer', 2844, 13679, 'boat'], ['Maas-Waalkanaal', 8276, 10980, 'boat'],
   ['Zweefvliegveld Malden', 12665, 16728, 'foot'], ['Radboudumc (traumaheli)', 11800, 12838, 'foot'],
   ['Goffertstadion (NEC)', 9925, 12985, 'foot'],   ['Marikenstraat', 12030, 10290, 'foot'], ['De Lindenberg', 12150, 10140, 'foot'],
+  ['Politiebureau', 11222, 10430, 'foot'],
   ['Café Jos', 12843, 11380, 'foot'], ['Camelot', 11890, 10119, 'foot'], ['Blonde Pater', 11685, 10139, 'foot'], ['Samson', 11717, 10223, 'foot'],
 ];
 let favCafes = [];
@@ -193,8 +194,9 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyN') cycleTime();
   if (e.code === 'KeyB') cycleWeather();
   if (e.code === 'KeyR') respawn();
-  if (e.code === 'KeyT') { if (mode === 'bike') sound.bell(); else sound.horn(); game?.honk(veh); }
-  if (e.code === 'KeyF') toggleEnter();
+  if (e.code === 'KeyT') { if (mode === 'bike') sound.bell(); else if (mode === 'bird') sound.gull(); else sound.horn(); game?.honk(veh); }
+  if (e.code === 'KeyF') { if (mode === 'bird') toggleGull(); else toggleEnter(); }
+  if (e.code === 'Digit4') toggleGull();
   if (e.code === 'KeyG' && mode === 'foot' && !paused) weapons?.attack(veh);
   if (e.code === 'KeyX' && !paused) { weapons?.cycle(); syncWeapon(); }
   if (e.code === 'KeyJ') openJobs();
@@ -414,6 +416,8 @@ function updateHud(dt) {
     if (game.trainNear(fx, fz, 6)) hint = isTouch ? 'In/Uit: instappen in de trein' : 'F: instappen in de trein';
   } else if (mode === 'boat') {
     hint = Math.abs(veh.speed) < 3 ? (isTouch ? 'In/Uit: aan wal' : 'F: aan wal') : '';
+  } else if (mode === 'bird') {
+    hint = veh.pos.y - terrain.heightAt(veh.pos.x, veh.pos.z) < 6 ? (isTouch ? 'In/Uit: landen en lopen' : 'F: landen en lopen') : '';
   } else if (mode === 'heli') {
     hint = veh.grounded && Math.abs(veh.speed) < 3 ? (isTouch ? 'In/Uit: uitstappen' : 'F: uitstappen') : '';
   } else if (mode === 'plane') {
@@ -541,9 +545,10 @@ function syncModeUI() {
   document.querySelectorAll('#modes button').forEach(b => b.classList.toggle('on', b.dataset.m === mode));
   $('bAction').textContent = { car: 'Rem', plane: 'Rem', boat: 'Stop', bird: 'Flap', foot: 'Spring', bike: 'Rem', train: '–', heli: 'Stijg' }[mode];
   $('bBoost').textContent = { car: 'Turbo', plane: 'Gas', boat: 'Turbo', bird: 'Snel', foot: 'Rennen', bike: 'E-bike', train: '–', heli: isTouch ? 'Daal' : 'Snel' }[mode];
-  $('bHorn').textContent = mode === 'bike' ? 'Bel' : 'Toeter';
+  $('bHorn').textContent = mode === 'bike' ? 'Bel' : mode === 'bird' ? 'Krijs' : 'Toeter';
   $('bEnter').textContent = mode === 'foot' ? 'In' : 'Uit';
-  $('bEnter').style.display = mode === 'bird' ? 'none' : '';
+  $('bEnter').style.display = '';
+  $('gullBtn').textContent = mode === 'bird' ? 'Lopen' : 'Meeuw';
 }
 function setMode(m, x = veh?.pos.x, z = veh?.pos.z) {
   if (mode === 'train') { game.ride = null; trainRide.tr = null; veh = null; mode = 'foot'; }
@@ -868,7 +873,7 @@ function startBike(x, z, toward, exact) {
   veh.speed = 0; cam.init = false;
 }
 // arrested: a night in the cell at the main police station, a fine, and the vehicle impounded
-const POLICE_HQ = { x: 11197.7, z: 10407.3, n: 'Politiebureau Stieltjesstraat' };
+const POLICE_HQ = { x: 11218, z: 10428, n: 'Politiebureau Stieltjesstraat' };
 function busted({ fine, stars, fries, count }) {
   const o = $('busted');
   $('bustedInfo').innerHTML = `${'★'.repeat(stars)}<br>Boete € ${fine}${mode !== 'foot' ? ' · voertuig in beslag genomen' : ''}${fries ? ` · ${fries} zakken patat in beslag` : ''}<br><small>${count}e keer opgepakt</small>`;
@@ -880,7 +885,7 @@ function busted({ fine, stars, fries, count }) {
     vehicles.car.repair();
     if (mode === 'heli' && heliShow) { heliShow.visible = true; HELIPAD.y = null; }
     if (mode === 'plane' && airPlane) airPlane.visible = true;
-    setMode('foot', POLICE_HQ.x + 6, POLICE_HQ.z + 10);
+    setMode('foot', POLICE_HQ.x, POLICE_HQ.z);
     if (timeName === 'nacht' || timeName === 'avond') applyTime('dag');
     o.classList.remove('show'); paused = false;
     toast('Na een nacht in de cel sta je weer buiten. Gedraag je!');
@@ -895,7 +900,30 @@ function startHeli() {
   cam.init = false;
   return true;
 }
-function startBird(x, z) { setMode('bird', x, z); veh.pos.y = terrain.heightAt(x, z) + 25; }
+function startBird(x, z) { setMode('bird', x, z); veh.pos.y = terrain.heightAt(x, z) + 25; birdFromJob = true; }
+// you can always turn into the gull of the title, and back
+let birdFromJob = false;
+function toggleGull() {
+  if (paused) return;
+  if (mode === 'bird') {
+    const b = veh, g = world.surfaceAt(b.pos.x, b.pos.z, b.pos.y + 1);
+    birdFromJob = false;
+    if (game.mission?.type === 'fries') game.failMission('Patatroof gestopt');
+    setMode('foot', b.pos.x, b.pos.z);
+    toast(b.pos.y - g > 20 ? 'Pfoe! Uit de lucht geploft en weer op twee benen' : 'Weer op twee benen');
+    return;
+  }
+  // park the car or the bike first, so they are still there when you come back
+  if ((mode === 'car' || mode === 'bike') && Math.abs(veh.speed) > 3) { toast('Eerst stoppen'); return; }
+  if (mode === 'car' || mode === 'bike') toggleEnter();
+  if (mode === 'train') { toast('Niet in de trein, de conducteur kijkt'); return; }
+  const x = veh.pos.x, z = veh.pos.z, y = veh.pos.y;
+  setMode('bird', x, z);
+  veh.pos.y = Math.max(y + 6, terrain.heightAt(x, z) + 8);
+  veh.speed = veh.o.cruise;
+  toast('Kraaa! Je bent een meeuw. Op zoek naar patat…');
+  sound.gull?.();
+}
 function toggleSound() {
   sound.start();
   sound.setOn(!sound.on);
@@ -946,13 +974,14 @@ function buildMenus() {
     toast('Nu speelt: ' + f.name.replace(/\.[^.]+$/, ''));
   };
   $('jobBtn').onclick = openJobs;
+  $('gullBtn').onclick = toggleGull;
   for (const [id, type] of [['jCourier', 'courier'], ['jTaxi', 'taxi'], ['jHeli', 'heli'], ['jKroeg', 'kroeg'], ['jKlassiek', 'klassiek'], ['jRace', 'race'], ['jBike', 'bikerace'], ['jFries', 'fries']]) $(id).onclick = () => { closePanels(); game.startMission(veh, type); };
   $('jStop').onclick = () => { closePanels(); if (game.mission) game.failMission('Klus gestopt'); };
-  $('bEnter').addEventListener('pointerdown', toggleEnter);
+  $('bEnter').addEventListener('pointerdown', () => { if (mode === 'bird') toggleGull(); else toggleEnter(); });
   $('soundBtn').onclick = toggleSound;
   $('bPunch').addEventListener('pointerdown', () => { if (mode === 'foot') weapons.attack(veh); });
   $('weapon').addEventListener('pointerdown', () => { weapons.cycle(); syncWeapon(); });
-  $('bHorn').addEventListener('pointerdown', () => { if (mode === 'bike') sound.bell(); else sound.horn(); game.honk(veh); });
+  $('bHorn').addEventListener('pointerdown', () => { if (mode === 'bike') sound.bell(); else if (mode === 'bird') sound.gull(); else sound.horn(); game.honk(veh); });
   addEventListener('pointerdown', () => sound.start(), { once: true });
   $('resetBtn').onclick = respawn;
   $('rVeh').onclick = () => { closePanels(); respawn(); };
@@ -1079,7 +1108,7 @@ function loop(now) {
   readInput();
   if (!paused) { veh.update(dt, input); game.update(dt, veh, mode); weapons.update(dt, veh, mode); effects.update(dt); }
   if (!paused) { heliT -= dt; if (heliT < 0) { heliT = 1; updateHelipad(); } }
-  if (mode === 'bird' && !game.mission && !paused) { const b = veh; setMode('foot', b.pos.x, b.pos.z); toast('Terug op twee benen'); }
+  if (mode === 'bird' && birdFromJob && !game.mission && !paused) { birdFromJob = false; const b = veh; setMode('foot', b.pos.x, b.pos.z); toast('Terug op twee benen'); }
   updateRain(dt);
   sound.update(dt, paused ? 'foot' : mode, veh, input);
   if (pendingPlace && mode === 'car') {

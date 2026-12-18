@@ -1260,6 +1260,26 @@ function goffertstadion(scene, T) {
   scene.add(grp);
 }
 
+// the police headquarters on the Stieltjesstraat: the word on the roof edge, facing the street
+function politiebureau(scene, T) {
+  const a = [11218.3, 10396.0], b = [11191.2, 10446.3];
+  const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2, ex = b[0] - a[0], ez = b[1] - a[1], l = Math.hypot(ex, ez);
+  const nx = -ez / l, nz = ex / l;   // away from the building
+  const out = (mx + nx - 11190) ** 2 + (mz + nz - 10386) ** 2 > (mx - 11190) ** 2 + (mz - 10386) ** 2 ? [nx, nz] : [-nx, -nz];
+  const y = T.heightAt(mx, mz) + 16.2;
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(13, 2.2), new THREE.MeshLambertMaterial({ map: canvasTex(512, 88, (g, w, h) => {
+    g.fillStyle = '#16336e'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#c8102e'; g.fillRect(0, h - 10, w, 10);
+    g.fillStyle = '#ffffff'; g.font = '800 62px Barlow, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('POLITIE', w / 2, h / 2 - 3);
+  }, false), side: THREE.DoubleSide, emissive: 0x0a1428 }));
+  sign.position.set(mx + out[0] * 0.6, y, mz + out[1] * 0.6); sign.lookAt(mx + out[0] * 10, y, mz + out[1] * 10);
+  scene.add(sign);
+  // the blue lamp by the door
+  const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.5), new THREE.MeshBasicMaterial({ color: 0x3060ff }));
+  lamp.position.set(mx + out[0] * 0.5 + (ex / l) * 6, T.heightAt(mx, mz) + 3.4, mz + out[1] * 0.5 + (ez / l) * 6);
+  scene.add(lamp);
+}
+
 export function buildLandmarks(scene, terrain, lm = {}, world = null) {
   faculties(scene, terrain, lm.faculties);
   elstChurch(scene, terrain, lm.church);
@@ -1280,5 +1300,6 @@ export function buildLandmarks(scene, terrain, lm = {}, world = null) {
   station(scene, terrain);
   keizerKarelplein(scene, terrain);
   goffertstadion(scene, terrain);
+  politiebureau(scene, terrain);
   kerkboog(scene, terrain);
 }
