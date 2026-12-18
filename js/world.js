@@ -626,6 +626,10 @@ export class World {
       t.group.visible = !this.viewFar || d < this.viewFar;
       // drop what is well out of range (hysteresis)
       if (t.state.tex && d > R.tex + 400) this.dropTex(t);
+      // sharp centre photos only close by: on phones just the tile you are in
+      const sharpR = this.lite ? 1 : 450;
+      t.want.sharp = this.sharp?.has(`${t.i}_${t.j}`) && d < sharpR;
+      if (t.state.sharp && d > sharpR + 250) this.dropSharp(t);
       if (t.state.build && d > R.build + 400) this.drop(t, 'build');
       if (t.state.trees && d > R.trees + 300) this.drop(t, 'trees');
       if (t.state.roads && d > R.roads + 400) this.drop(t, 'roads');
@@ -638,6 +642,7 @@ export class World {
       const w = t.want;
       if (t.terrainStep !== w.terrain) { this.setTerrain(t, w.terrain); continue; }
       if (w.tex && !t.state.tex) this.loadTex(t);
+      if (w.sharp && !t.state.sharp) this.loadSharp(t);
       if ((w.build || w.trees || w.roads || w.data) && !t.data) { this.loadData(t); continue; }
       if (!t.data || t.data === 'loading') continue;
       if (w.build && !t.state.build) { this.buildBuildings(t); continue; }
@@ -658,17 +663,40 @@ export class World {
       tex.anisotropy = this.anisotropy;
       tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
       t.hiTex = tex;
-      t.mat.map = tex;
-      t.mat.needsUpdate = true;
       t.state.tex = true;
+      this.applyMap(t);
     }, undefined, () => { t.state.tex = false; });
+  }
+
+  // the sharpest photo the tile has loaded: 0.5 m in the centre, 1.3 m elsewhere, 8 m far away
+  applyMap(t) {
+    const m = t.sharpTex || t.hiTex || t.ovTex;
+    if (t.mat.map !== m) { t.mat.map = m; t.mat.needsUpdate = true; }
   }
 
   dropTex(t) {
     if (t.hiTex) { t.hiTex.dispose(); t.hiTex = null; }
-    t.mat.map = t.ovTex;
-    t.mat.needsUpdate = true;
     t.state.tex = false;
+    this.applyMap(t);
+  }
+
+  loadSharp(t) {
+    t.state.sharp = 'loading';
+    this.texLoader.load(`${this.base}tiles/h_${t.i}_${t.j}.jpg`, (tex) => {
+      if (t.state.sharp !== 'loading') { tex.dispose(); return; }
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = this.anisotropy;
+      tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+      t.sharpTex = tex;
+      t.state.sharp = true;
+      this.applyMap(t);
+    }, undefined, () => { t.state.sharp = false; });
+  }
+
+  dropSharp(t) {
+    if (t.sharpTex) { t.sharpTex.dispose(); t.sharpTex = null; }
+    t.state.sharp = false;
+    this.applyMap(t);
   }
 
   async loadData(t) {
