@@ -52,7 +52,7 @@ Het introscherm laat je in het centrum beginnen, of op een van de plekken onder 
 | Meeuw | Spatie flappen, sturen als het vliegtuig, landen op daken kan | joystick, Snel, Flap |
 | Slaan en wapens | G slaan of het wapen gebruiken, X wisselen | Slaan, tik op het wapen |
 | Eerste persoon | C tot "Eerste persoon", klik voor muisbesturing (Esc laat los), W/S lopen, A/D zijwaarts | sleep om rond te kijken |
-| Overal | F instappen, stelen, kopen of uitstappen; 4 of de knop Meeuw: meeuw worden en terug; J klussen; M kaart; N naar het volgende dagdeel; B weer; C camera; R terugzetten; T toeter; V geluid; H hulp; Esc menu | knoppen bovenin en rechts |
+| Overal | F instappen, stelen, kopen of uitstappen; I of Rugzak: inventory; 4 of de knop Meeuw: meeuw worden en terug; J klussen; M kaart; N naar het volgende dagdeel; B weer; C camera; R terugzetten; T toeter; V geluid; H hulp; Esc menu | knoppen bovenin en rechts |
 
 Slepen is rondkijken, scrollen of knijpen is zoomen.
 
@@ -86,8 +86,11 @@ Je begint lopend. Voertuigen vind je, steel je of koop je:
 | Bruggenrace | Met de auto over de Waalbrug en De Oversteek en terug naar het Valkhof. |
 | Snelbinder-sprint | Op de fiets van Lent over de Snelbinder naar het station. |
 | Frietroof | Als meeuw 5 zakken friet jatten binnen 2 minuten. |
+| Lootrun | Verzamel 5 gemarkeerde lootkisten binnen 2,5 minuut; € 150 plus een recordbonus. |
+| Wapenjacht | Vind 3 wapenkisten binnen 3 minuten; nieuwe wapens en € 225 plus een recordbonus. |
+| Nuilertjacht | Sla de gemarkeerde Nuilert 3 keer neer binnen 3 minuten; € 250 plus een recordbonus en zeldzame drops. |
 
-Van de races, de kroegentochten en de heli-klus worden records bijgehouden.
+Van de races, de kroegentochten, de heli-klus en de nieuwe lootmissies worden records bijgehouden. Bij de drie lootmissies is de recordbonus € 75.
 
 ### Questgevers
 
@@ -141,6 +144,10 @@ Je slaat met je **knuisten**. Zeldzame wapens liggen in een rode lichtstraal en 
 
 | Wapen | Waar |
 |---|---|
+| Boksbeugel | Lootkisten en de Nuilert; snelle melee met extra kracht. |
+| Fietsketting | Lootkisten in de stad; veel bereik voor een melee-wapen. |
+| Voorhamer | Zeldzame wapenkisten; langzame, zware klap die meerdere doelwitten voor je raakt. |
+| Dubbelloop | Zeldzame wapenkisten; één schot raakt maximaal vier nabijgelegen doelwitten. |
 | Gladiool | de Wedren, waar de Vierdaagse finisht |
 | Rubberen kip | het Goffertpark |
 | Frikandelkanon | een snackbar bij de Grote Markt |
@@ -151,7 +158,17 @@ Je slaat met je **knuisten**. Zeldzame wapens liggen in een rode lichtstraal en 
 | Pistool | het Kronenburgerpark |
 | Tamboerijn | de tamboerijnvrouw; sla haar en ze laat hem vallen |
 
-Wie je mept, valt om, staat weer op en belt de politie. Bij de gladius, de knuppel en het pistool spat een beetje bloed, dat vanzelf verdwijnt. De zeldzame **Nuilert** is een uitzondering: die herken je aan zijn naamkaartje, achtervolgt je te voet of op de fiets en kondigt zijn klap aan. Je mag hem met G straffeloos terugmeppen, zonder heat of wantedsterren; het slaan van andere voetgangers blijft gewoon strafbaar.
+Wie je mept, valt om, staat weer op en belt de politie. Bij de voorhamer, dubbelloop, gladius, knuppel en pistool spat een beetje bloed, dat vanzelf verdwijnt. De zeldzame **Nuilert** is een uitzondering: die herken je aan zijn naamkaartje, achtervolgt je te voet of op de fiets en kondigt zijn klap aan. Je mag hem met G straffeloos terugmeppen, zonder heat of wantedsterren; het slaan van andere voetgangers blijft gewoon strafbaar.
+
+### Inventory en loot
+
+Met **I** of de knop **Rugzak** open je de inventory. Daar rust je gevonden wapens direct uit en zie je je loot, aantallen en totale verkoopwaarde. De wallet en minimap laten ook zien wanneer er loot in de buurt is.
+
+- **📦 Lootkisten** langs voetpaden bevatten geld of een item; **🎁 Wapenkisten** bevatten een wapen. Kisten verschijnen geleidelijk rond de speler.
+- Voetgangers laten na een klap soms loot vallen. De **Nuilert** laat een wapen en een zeldzaam **Nuilert-embleem** achter.
+- Lootitems zijn een telefoon (€ 18), portemonnee (€ 24), horloge (€ 45), gouden ketting (€ 40), metaalschroot (€ 12), Vierdaagsmedaille (€ 55) en Nuilert-embleem (€ 90).
+- Verkoop alle losse loot tegelijk bij een winkel in de buurt via de inventory. Je wapens, upgrades en verzamelitems blijven daarbij behouden.
+- Wapens en loot worden respectievelijk in `nijmegen3d.wapens` en `nijmegen3d.loot` bewaard en overleven een herlaadbeurt. Een nieuwe game wist ook deze voortgang.
 
 ### Politie
 
@@ -300,12 +317,13 @@ Alles in `js/`, zonder bundler:
 
 | Module | Wat |
 |---|---|
-| `main.js` | opstarten en laden, renderer, lucht en dag/nacht, weer, besturing (toetsenbord en touch), camera (ook eerste persoon, met wapen in beeld en vizier), HUD, minimap en kaart, menu's, plekken (`PLACES`), aanlegplaatsen, vliegveld, helipad, arrestatie |
+| `main.js` | opstarten en laden, renderer, lucht en dag/nacht, weer, besturing (toetsenbord en touch), camera (ook eerste persoon, met wapen in beeld en vizier), HUD, minimap en kaart, menu's, inventory en lootverkoop, plekken (`PLACES`), aanlegplaatsen, vliegveld, helipad, arrestatie |
 | `world.js` | terreinraster, tegels streamen, gebouwen met de gevelshader en contactschaduw, bomen, wegen, bruggen en decks, water, gedeelde winkelgeometrie en vrije-toegangsqueries, winkelpuien en terrassen, BGT-ondergrond met stoepranden, natuurkunde-queries (`surfaceAt`, `holdDeck`, `passable`, `roadNear`) |
 | `landmarks.js` | de handgemaakte gebouwen en hun zones |
 | `game.js` | de spellaag: lopen (`Walker`), fiets, voetgangers en de Nuilert, verkeer, geparkeerde en dealerauto's, politie, treinen en bussen met echte stations en haltes, klussen, spuiterijen, kruisjes, badeend en meeuwen |
 | `vehicles.js` | auto (met schade), vliegtuig, boot, meeuw, traumaheli en politieheli |
-| `weapons.js` | knuisten, zeldzame wapens, bloed, de discodel-party |
+| `weapons.js` | knuisten, zeldzame wapens en lootwapens, bloed, de discodel-party |
+| `loot.js` | lootkisten en drops, persistente inventorydata, wapenselectie en de missies Lootrun, Wapenjacht en Nuilertjacht |
 | `shops.js` | winkelcatalogus, prijzen, itemgroepen en het vinden van een vrij toegankelijke winkel in de buurt |
 | `quests.js` | de 23 questgevers |
 | `multiplayer.js` | samen spelen: peer-to-peer (Trystero), artifact-room en tabbladen |

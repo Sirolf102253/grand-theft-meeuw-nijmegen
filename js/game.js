@@ -667,12 +667,17 @@ export class Game {
   }
 
   // ---------------------------------------------------------- pedestrians
-  spawnPed(px, pz, bike = false) {
-    const at = this.randomRoadPoint(px, pz, 15, bike ? 230 : 150, bike ? [4] : [2, 3, 5]);
+  spawnPed(px, pz, bike = false, forceType = null) {
+    let at = this.randomRoadPoint(px, pz, 15, bike ? 230 : 150, bike ? [4] : [2, 3, 5]);
+    if (!at && forceType) {
+      const pr = this.roadProjection(px, pz, bike ? [4] : [2, 3, 5], bike ? 230 : 150);
+      if (pr) at = { r: pr.r, s: pr.s, q: this.sample(pr.r, pr.s, {}) };
+    }
     if (!at) return null;
     let type = 'walk', mesh;
     const roll = Math.random();
-    if (bike) { type = 'bike'; mesh = cyclist(); }
+    if (forceType === 'nuilert') { type = 'nuilert'; mesh = nuilert(); }
+    else if (bike) { type = 'bike'; mesh = cyclist(); }
     else if (roll < 0.025 && this.nuilertT <= 0 && !this.peds.some(p => p.type === 'nuilert')) { type = 'nuilert'; mesh = nuilert(); this.nuilertT = rnd(60, 120); }
     // the musician only plays in the city centre, the legionary only guards the Valkhof
     else if (roll < 0.06 && Math.hypot(at.q.x - 11850, at.q.z - 10150) < 650 && !this.peds.some(p => p.type === 'tamb')) { type = 'tamb'; mesh = tambourineWoman(); }
@@ -986,6 +991,8 @@ export class Game {
   }
   startMission(player, type = 'courier') {
     if (this.mission) this.mission = null;
+    this.loot?.clearMission();
+    if (this.loot?.startMission(player, type)) return;
     if (type === 'race') {
       // checkpoints over the two big Waal bridges and back along the Waalkade
       const cps = [[12443, 9995, 'Waalbrug, zuidkant'], [12245, 9407, 'Waalbrug, Lent'], [10675, 8234, 'De Oversteek, noordkant'], [10110, 9343, 'De Oversteek, zuidkant'], [12290, 10075, 'Finish bij het Valkhof']];
@@ -1085,7 +1092,7 @@ export class Game {
     this.api.toast(`Koeriersklus: haal een pakketje op in ${this.areaName(at.q.x, at.q.z)}`);
     this.sound.ding();
   }
-  failMission(msg) { this.mission = null; this.friesBoost = false; this.api.toast(msg); }
+  failMission(msg) { this.loot?.clearMission(); this.mission = null; this.friesBoost = false; this.api.toast(msg); }
   updateRace(dt, player, d) {
     const m = this.mission;
     if (m.count > 0) {
@@ -1248,6 +1255,7 @@ export class Game {
     if (m.type === 'taxi') return this.updateTaxi(dt, player, d);
     if (m.type === 'fries') { this.beacon.visible = false; return this.updateFriesChallenge(dt, player); }
     if (m.type === 'quest') return this.quests?.update(dt, player, d);
+    if (this.loot?.updateMission(dt, player, d)) return;
     m.text = m.stage === 'pickup' ? 'Haal het pakketje op' : `Bezorg in ${m.name}`;
     m.info = m.stage === 'deliver' ? `nog ${Math.floor(m.t / 60)}:${String(Math.floor(m.t % 60)).padStart(2, '0')} · € ${m.reward}` : '';
     if (m.stage === 'deliver') {
@@ -1691,6 +1699,7 @@ export class Game {
   }
 
   reset() {
+    this.loot?.clearMission();
     for (const tr of this.trains || []) tr.cars.forEach(m => this.scene.remove(m));
     this.trains = [];
     for (const bus of this.buses || []) this.scene.remove(bus.mesh);

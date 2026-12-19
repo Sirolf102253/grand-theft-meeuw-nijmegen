@@ -5,10 +5,11 @@ import { Car, Plane, Boat, Bird, Heli } from './vehicles.js';
 import { Sound } from './audio.js';
 import { Game, Walker, Bicycle, PLAYER_SKINS, applyPlayerAccessories } from './game.js';
 import { Weapons, weaponMesh, WEAPONS } from './weapons.js';
+import { Loot, LOOT_ITEMS } from './loot.js';
 import { itemsForShop, nearestShop, SHOP_GROUPS } from './shops.js';
 import { Quests } from './quests.js';
 import { Multiplayer } from './multiplayer.js';
-let weapons = null, quests = null, mp = null;
+let weapons = null, quests = null, mp = null, loot = null;
 import { Effects } from './effects.js';
 let effects;
 let game, parked = false, bikeParked = false;
@@ -271,6 +272,7 @@ addEventListener('keydown', (e) => {
     return;
   }
   if ($('shop').classList.contains('show') && e.code !== 'Escape') return;
+  if ($('inventory').classList.contains('show') && e.code !== 'Escape' && e.code !== 'KeyI') return;
   keys.add(e.code);
   if (e.code === 'KeyC') cycleCam();
   if (e.code === 'KeyM') toggleMap();
@@ -283,6 +285,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyG' && mode === 'foot' && !paused) weapons?.attack(veh);
   if (e.code === 'KeyX' && !paused) { weapons?.cycle(); syncWeapon(); }
   if (e.code === 'KeyJ') openJobs();
+  if (e.code === 'KeyI') toggleInventory();
   if (e.code === 'KeyV') toggleSound();
   if (e.code === 'Escape') { if (document.querySelector('.panel.show:not(#menu)')) closePanels(); else toggleMenu(); return; }
   if (e.code === 'KeyH') $('help').classList.toggle('show');
@@ -575,6 +578,7 @@ function updateHud(dt) {
   $('crosses').textContent = game.got.size ? `✚ ${game.got.size}/${game.crosses.length} kruisjes` : '';
   $('energy').textContent = game.energyT > 0 ? `⚡ Energie: ${Math.ceil(game.energyT)} s` : '';
   $('collection').textContent = ownedCollectibles.size ? `◆ ${ownedCollectibles.size} verzamelitem${ownedCollectibles.size === 1 ? '' : 's'}` : '';
+  $('lootSummary').textContent = loot?.count ? `👜 ${loot.count} loot · € ${loot.value} · ${isTouch ? 'Rugzak' : 'I'}` : '';
   $('stars').textContent = game.stars ? '★'.repeat(game.stars) + '☆'.repeat(5 - game.stars) : '';
   const m = game.mission;
   $('mission').classList.toggle('show', !!m);
@@ -654,6 +658,7 @@ function drawMinimap() {
   for (const q of weapons?.dots(veh.pos.x, veh.pos.z, viewM * 0.7) || []) icons.push({ x: q.x, z: q.z, i: '⭐' });
   for (const q of quests?.dots(veh.pos.x, veh.pos.z, viewM * 0.7) || []) icons.push({ x: q.x, z: q.z, i: '❗' });
   for (const q of game?.transitDots(veh.pos.x, veh.pos.z, viewM * 0.7) || []) icons.push({ x: q.x, z: q.z, n: q.n, i: q.kind === 'train' ? '🚆' : '🚌' });
+  for (const q of loot?.dots(veh.pos.x, veh.pos.z, viewM * 0.7) || []) icons.push(q);
   icons.push({ x: TIPPELZONE.x, z: TIPPELZONE.z, i: '📍' });
   let shopIconCount = 0;
   for (const shop of shopMarkers) {
@@ -1146,7 +1151,7 @@ const SKEY = 'nijmegen3d';
 const INTRO_KEY = 'nijmegen3d.intro';
 const SKIN_KEY = 'nijmegen3d.skins';
 const SHOP_KEY = 'nijmegen3d.shop';
-const PROGRESS_KEYS = ['nijmegen3d.money', 'nijmegen3d.best', 'nijmegen3d.quests', 'nijmegen3d.kruisjes', 'nijmegen3d.wapens', SKIN_KEY, SHOP_KEY];
+const PROGRESS_KEYS = ['nijmegen3d.money', 'nijmegen3d.best', 'nijmegen3d.quests', 'nijmegen3d.kruisjes', 'nijmegen3d.wapens', 'nijmegen3d.loot', SKIN_KEY, SHOP_KEY];
 let hasExistingGame = false, needsIntro = false, introPlace = null, newGamePlaces = [];
 function storageGet(key) { try { return localStorage.getItem(key); } catch { return null; } }
 function storageSet(key, value) { try { localStorage.setItem(key, value); } catch {} }
@@ -1341,6 +1346,52 @@ function buyShopItem(item) {
   sound.ding();
   renderShop();
 }
+let inventoryShop = null;
+function toggleInventory() {
+  if ($('inventory').classList.contains('show')) closePanels();
+  else openInventory();
+}
+function openInventory() {
+  if (!loot) return;
+  inventoryShop = mode === 'foot' ? nearestShop(world, veh.pos.x, veh.pos.z, 6) : null;
+  renderInventory();
+  openPanel('inventory');
+}
+function renderInventory() {
+  if (!loot) return;
+  $('inventoryMeta').textContent = `€ ${game.money.toLocaleString('nl-NL')} · ${loot.count} lootitem${loot.count === 1 ? '' : 's'} · Totale waarde € ${loot.value}`;
+  const owned = Object.keys(WEAPONS).filter(id => weapons.owned.has(id));
+  $('inventoryWeapons').replaceChildren(...(owned.length ? owned.map(id => {
+    const w = WEAPONS[id], button = document.createElement('button');
+    const title = document.createElement('b'), description = document.createElement('span'), status = document.createElement('small');
+    title.textContent = `${w.icon} ${w.name}`;
+    description.textContent = w.from || 'Een wapen uit je verzameling.';
+    status.textContent = weapons.cur === id ? 'Uitgerust · tik om te wisselen' : 'Tik om uit te rusten';
+    button.classList.toggle('active', weapons.cur === id);
+    button.append(title, description, status);
+    button.onclick = () => { weapons.cur = id; weapons.save(); syncWeapon(); renderInventory(); };
+    return button;
+  }) : [Object.assign(document.createElement('span'), { textContent: 'Nog geen wapens gevonden' })]));
+  const entries = Object.entries(loot.items).filter(([id, n]) => LOOT_ITEMS[id] && n > 0);
+  $('inventoryLoot').replaceChildren(...(entries.length ? entries.map(([id, n]) => {
+    const item = LOOT_ITEMS[id], button = document.createElement('button');
+    const title = document.createElement('b'), description = document.createElement('span'), value = document.createElement('small');
+    title.textContent = `${item.icon} ${item.name} · ${n}×`;
+    description.textContent = item.description;
+    value.textContent = `Verkoopwaarde € ${item.value * n}`;
+    button.append(title, description, value); button.disabled = true;
+    return button;
+  }) : [Object.assign(document.createElement('span'), { textContent: 'Geen loot. Zoek naar 📦 en 🎁 in de wereld.' })]));
+  $('inventorySell').disabled = !inventoryShop || !loot.count;
+  $('inventorySell').textContent = inventoryShop ? `Verkoop alle loot bij ${inventoryShop[7] || 'deze winkel'} · € ${loot.value}` : loot.count ? 'Ga naar een winkel om loot te verkopen' : 'Geen loot om te verkopen';
+}
+function sellInventoryLoot() {
+  if (!inventoryShop || !loot.count) return;
+  const value = loot.value;
+  game.money += value; game.saveMoney(); loot.clearItems();
+  toast(`Loot verkocht bij ${inventoryShop[7] || 'de winkel'}: + € ${value}`);
+  sound.ding(); renderInventory();
+}
 function openJobs() {
   const fmt = (t) => t === undefined ? 'nog geen' : `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
   $('bestRace').textContent = 'Beste tijd: ' + fmt(game.best('race'));
@@ -1349,6 +1400,9 @@ function openJobs() {
   $('bestKroeg').textContent = 'Beste tijd: ' + fmt(game.best('kroeg'));
   $('bestKlassiek').textContent = 'Beste tijd: ' + fmt(game.best('klassiek'));
   $('bestHeli').textContent = 'Beste tijd: ' + fmt(game.best('heli'));
+  $('bestLoot').textContent = 'Beste tijd: ' + fmt(game.best('lootrun'));
+  $('bestWeaponhunt').textContent = 'Beste tijd: ' + fmt(game.best('weaponhunt'));
+  $('bestNuilert').textContent = 'Beste tijd: ' + fmt(game.best('nuilertjacht'));
   $('jStop').style.display = game.mission ? '' : 'none';
   openPanel('jobs');
 }
@@ -1428,7 +1482,7 @@ function resetProgress() {
   game.reset();
   game.money = 0; game.fries = 0; game.busts = 0; game.friesBoost = false;
   game.saveMoney(); game.resetCrosses();
-  weapons.reset(); quests.reset(); syncWeapon();
+  loot?.reset(); weapons.reset(); quests.reset(); syncWeapon();
   ownedSkins = new Set(['standaard', 'nec']); saveSkins();
   ownedUpgrades = new Set(); ownedAccessories = new Set(); activeAccessories = new Set(); ownedCollectibles = new Set();
   saveShopInventory(); syncPlayerEffects(); syncAccessories();
@@ -1511,7 +1565,7 @@ function confirmNewGame() {
 
 let paused = false;
 function closePanels() { document.querySelectorAll('.panel.show').forEach(p => p.classList.remove('show')); paused = false; }
-function openPanel(id) { closePanels(); $(id).classList.add('show'); paused = ['menu', 'newGameConfirm', 'intro', 'shop'].includes(id); }
+function openPanel(id) { closePanels(); $(id).classList.add('show'); paused = ['menu', 'newGameConfirm', 'intro', 'shop', 'inventory'].includes(id); }
 function toggleMenu() { if ($('menu').classList.contains('show')) closePanels(); else openPanel('menu'); }
 
 // ------------------------------------------------------------------ on the home screen
@@ -1570,8 +1624,11 @@ function buildMenus() {
     toast('Nu speelt: ' + f.name.replace(/\.[^.]+$/, ''));
   };
   $('jobBtn').onclick = openJobs;
+  $('inventoryBtn').onclick = openInventory;
+  $('bInventory').addEventListener('pointerdown', openInventory);
+  $('inventorySell').onclick = sellInventoryLoot;
   $('gullBtn').onclick = toggleGull;
-  for (const [id, type] of [['jCourier', 'courier'], ['jTaxi', 'taxi'], ['jHeli', 'heli'], ['jKroeg', 'kroeg'], ['jKlassiek', 'klassiek'], ['jRace', 'race'], ['jBike', 'bikerace'], ['jFries', 'fries']]) $(id).onclick = () => { closePanels(); game.startMission(veh, type); };
+  for (const [id, type] of [['jCourier', 'courier'], ['jTaxi', 'taxi'], ['jHeli', 'heli'], ['jKroeg', 'kroeg'], ['jKlassiek', 'klassiek'], ['jRace', 'race'], ['jBike', 'bikerace'], ['jFries', 'fries'], ['jLoot', 'lootrun'], ['jWeaponhunt', 'weaponhunt'], ['jNuilert', 'nuilertjacht']]) $(id).onclick = () => { closePanels(); game.startMission(veh, type); };
   $('jStop').onclick = () => { closePanels(); if (game.mission) game.failMission('Klus gestopt'); };
   $('bEnter').addEventListener('pointerdown', () => { if (mode === 'bird') toggleGull(); else toggleEnter(); });
   $('soundBtn').onclick = toggleSound;
@@ -1702,6 +1759,7 @@ async function boot(saved) {
     vehicles.plane.onExplode = (p, s) => effects.explode(p, s);
     game = new Game(scene, world, sound, { toast, touch: isTouch, areaAt, areas: () => meta.areas, startCar, startBird, startBike, startHeli, busted, mode: () => mode, blood: (p, n) => weapons?.blood(p, n), repaint: (c) => vehicles.car.mesh.userData.paint.color.set(c), helipad: () => HELIPAD, places: () => meta.places, stations: () => (meta.pois || []).filter(p => p.t === 'treinstation') });
     weapons = new Weapons(game, scene, { ...sound, tone: (...a) => sound.tone(...a), burst: (...a) => sound.burst(...a), ding: () => sound.ding(), crash: (v) => sound.crash(v), tambourine: (v) => sound.tambourine?.(v) }, { toast, touch: isTouch });
+    loot = new Loot(game, scene, sound, weapons, { toast, touch: isTouch, syncWeapon }); game.loot = loot;
     quests = new Quests(game, scene, sound, { toast, touch: isTouch }); game.quests = quests;
     mp = new Multiplayer(scene, { toast });
     setupMultiplayer();
@@ -1775,7 +1833,7 @@ async function boot(saved) {
       startPlaying();
     };
     window.claude?.hot?.snapshot?.(() => ({ mode, x: veh.pos.x, z: veh.pos.z, h: veh.heading, time: timeName }));
-    window.nijmegen = { teleport, setMode, applyTime, get veh() { return veh; }, cam, get game() { return game; }, get weapons() { return weapons; }, get mp() { return mp; }, get world() { return world; }, scene, camera, THREE, renderer };
+    window.nijmegen = { teleport, setMode, applyTime, get veh() { return veh; }, cam, get game() { return game; }, get weapons() { return weapons; }, get loot() { return loot; }, get mp() { return mp; }, get world() { return world; }, scene, camera, THREE, renderer };
     requestAnimationFrame(loop);
   } catch (e) {
     console.error(e);
@@ -1788,7 +1846,7 @@ function loop(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   readInput();
-  if (!paused) { syncPlayerEffects(); veh.update(dt, input); game.update(dt, veh, mode); weapons.update(dt, veh, mode); quests.tick(dt, veh, mode); effects.update(dt); }
+  if (!paused) { syncPlayerEffects(); veh.update(dt, input); game.update(dt, veh, mode); weapons.update(dt, veh, mode); loot.update(dt, veh, mode); quests.tick(dt, veh, mode); effects.update(dt); }
   mp?.update(dt, veh, mode);
   if (!paused) { heliT -= dt; if (heliT < 0) { heliT = 1; updateHelipad(); } }
   if (!paused) { tickClock(dt); tickWeather(dt); }
