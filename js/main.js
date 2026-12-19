@@ -3,9 +3,9 @@ import { Terrain, World, fetchBytes, gunzip, SIZE, pointInBuilding, passable, FA
 import { TIPPELZONE, inTippelzone, setTowerClocks } from './landmarks.js';
 import { Car, Plane, Boat, Bird, Heli } from './vehicles.js';
 import { Sound } from './audio.js';
-import { Game, Walker, Bicycle, PLAYER_SKINS } from './game.js';
+import { Game, Walker, Bicycle, PLAYER_SKINS, applyPlayerAccessories } from './game.js';
 import { Weapons, weaponMesh, WEAPONS } from './weapons.js';
-import { itemsForShop, nearestShop } from './shops.js';
+import { itemsForShop, nearestShop, SHOP_GROUPS } from './shops.js';
 import { Quests } from './quests.js';
 import { Multiplayer } from './multiplayer.js';
 let weapons = null, quests = null, mp = null;
@@ -569,6 +569,8 @@ function updateHud(dt) {
   $('money').textContent = '€ ' + game.money.toLocaleString('nl-NL');
   $('fries').textContent = game.fries ? `Gejatte friet: ${game.fries}` : '';
   $('crosses').textContent = game.got.size ? `✚ ${game.got.size}/${game.crosses.length} kruisjes` : '';
+  $('energy').textContent = game.energyT > 0 ? `⚡ Energie: ${Math.ceil(game.energyT)} s` : '';
+  $('collection').textContent = ownedCollectibles.size ? `◆ ${ownedCollectibles.size} verzamelitem${ownedCollectibles.size === 1 ? '' : 's'}` : '';
   $('stars').textContent = game.stars ? '★'.repeat(game.stars) + '☆'.repeat(5 - game.stars) : '';
   const m = game.mission;
   $('mission').classList.toggle('show', !!m);
@@ -648,7 +650,13 @@ function drawMinimap() {
   for (const q of quests?.dots(veh.pos.x, veh.pos.z, viewM * 0.7) || []) icons.push({ x: q.x, z: q.z, i: '❗' });
   icons.push({ x: TIPPELZONE.x, z: TIPPELZONE.z, i: '📍' });
   let shopIconCount = 0;
-  for (const q of shopMarkers) if (shopIconCount < 8 && Math.hypot(q.x - veh.pos.x, q.z - veh.pos.z) < 350) { icons.push({ ...q, i: '🛍️' }); shopIconCount++; }
+  for (const shop of shopMarkers) {
+    if (shopIconCount >= 8) break;
+    if (Math.hypot(shop[0] - veh.pos.x, shop[1] - veh.pos.z) >= 350) continue;
+    const geometry = world.shopGeometry(shop);
+    if (!geometry) continue;
+    icons.push({ x: geometry.entryX, z: geometry.entryZ, n: shop[7], i: '🛍️' }); shopIconCount++;
+  }
   for (const c of [...favCafes.map(c => ({ ...c, i: '🍺' })), ...icons]) {
     if (Math.hypot(c.x - veh.pos.x, c.z - veh.pos.z) > viewM * 0.7) continue;
     mctx.save(); mctx.translate(c.x * scale - px, c.z * scale - pz); mctx.rotate(-(veh.heading + Math.PI)); mctx.scale(1 / s, 1 / s);
@@ -703,6 +711,12 @@ const SHOP_WORDS = { supermarket: 'supermarkt boodschappen', convenience: 'buurt
   toys: 'speelgoed', pet: 'dierenwinkel', alcohol: 'slijterij drank', wine: 'wijn slijterij', sports: 'sport', doityourself: 'bouwmarkt', hardware: 'ijzerwaren bouwmarkt',
   paint: 'verf', furniture: 'meubels', music: 'muziek', ice_cream: 'ijs', department_store: 'warenhuis', variety_store: 'winkel' };
 const mapView = { cx: SIZE / 2, cz: SIZE / 2, span: SIZE, mark: null };
+let mapFilter = 'all';
+function shopMatchesMapFilter(shop) {
+  if (mapFilter === 'all') return true;
+  const items = itemsForShop(shop.shop);
+  return mapFilter === 'buyable' ? items.length > 0 : items.some(item => item.group === mapFilter);
+}
 function mapClamp() {
   mapView.span = Math.min(SIZE, Math.max(250, mapView.span));
   const h = mapView.span / 2;
@@ -740,6 +754,7 @@ function drawMap() {
     const named = span <= 1200;
     const vis = [];
     for (const sh of allShops) {
+      if (!shopMatchesMapFilter(sh)) continue;
       const x = X(sh.x), y = Z(sh.z);
       if (x < -20 || y < -20 || x > W + 20 || y > W + 20) continue;
       vis.push({ sh, x, y, pri: (FAV_CAFES.has(sh.n) ? -1e9 : 0) + Math.hypot(x - W / 2, y - W / 2) });
@@ -759,7 +774,7 @@ function drawMap() {
       }
     }
   }
-  for (const c of favCafes) if (span > 900) label('🍺 ' + c.n, X(c.x), Z(c.z), `700 ${12 * dpr}px Barlow, system-ui`, '#ffd400');
+  for (const c of favCafes) if (span > 900 && shopMatchesMapFilter(c)) label('🍺 ' + c.n, X(c.x), Z(c.z), `700 ${12 * dpr}px Barlow, system-ui`, '#ffd400');
   // a shop picked in the search: a yellow ring
   if (mapView.mark) {
     mapCtx.strokeStyle = '#ffd400'; mapCtx.lineWidth = 3 * dpr;
@@ -816,8 +831,8 @@ function mapZoom(f, px = 0.5, pz = 0.5) {
 function searchShops(q) {
   q = q.trim().toLowerCase();
   const list = $('mapResults');
-  if (q.length < 2) { list.replaceChildren(); return; }
-  const hits = allShops.filter(sh => sh.n.toLowerCase().includes(q) || (SHOP_WORDS[sh.cat] || '').includes(q))
+  if (q.length < 2 && mapFilter === 'all') { list.replaceChildren(); return; }
+  const hits = allShops.filter(sh => shopMatchesMapFilter(sh) && (q.length < 2 || sh.n.toLowerCase().includes(q) || (SHOP_WORDS[sh.cat] || '').includes(q)))
     .map(sh => ({ sh, d: Math.hypot(sh.x - veh.pos.x, sh.z - veh.pos.z) })).sort((a, b) => a.d - b.d).slice(0, 8);
   list.replaceChildren(...(hits.length ? hits.map(({ sh, d }) => {
     const b = document.createElement('button');
@@ -841,6 +856,7 @@ function syncModeUI() {
   document.querySelectorAll('#modes button').forEach(b => b.classList.toggle('on', b.dataset.m === mode));
   $('bAction').textContent = { car: 'Rem', plane: 'Rem', boat: 'Stop', bird: 'Flap', foot: 'Spring', bike: 'Rem', train: '–', heli: 'Stijg' }[mode];
   $('bBoost').textContent = { car: 'Turbo', plane: 'Gas', boat: 'Turbo', bird: 'Snel', foot: 'Rennen', bike: 'E-bike', train: '–', heli: isTouch ? 'Daal' : 'Snel' }[mode];
+  if (mode === 'bike' && ownedUpgrades.has('ebike')) $('bBoost').textContent = 'E-bike +';
   $('bHorn').textContent = mode === 'bike' ? 'Bel' : mode === 'bird' ? 'Krijs' : 'Toeter';
   $('bEnter').textContent = mode === 'foot' ? 'In' : 'Uit';
   $('bEnter').style.display = '';
@@ -1116,7 +1132,8 @@ function resetToStart() {
 const SKEY = 'nijmegen3d';
 const INTRO_KEY = 'nijmegen3d.intro';
 const SKIN_KEY = 'nijmegen3d.skins';
-const PROGRESS_KEYS = ['nijmegen3d.money', 'nijmegen3d.best', 'nijmegen3d.quests', 'nijmegen3d.kruisjes', 'nijmegen3d.wapens', SKIN_KEY];
+const SHOP_KEY = 'nijmegen3d.shop';
+const PROGRESS_KEYS = ['nijmegen3d.money', 'nijmegen3d.best', 'nijmegen3d.quests', 'nijmegen3d.kruisjes', 'nijmegen3d.wapens', SKIN_KEY, SHOP_KEY];
 let hasExistingGame = false, needsIntro = false, introPlace = null, newGamePlaces = [];
 function storageGet(key) { try { return localStorage.getItem(key); } catch { return null; } }
 function storageSet(key, value) { try { localStorage.setItem(key, value); } catch {} }
@@ -1133,6 +1150,30 @@ function saveSettings() {
 // soundtrack: off, an own chiptune, or a music file the player picks
 let musicEl = null, musicMode = 'uit', skin = 'standaard';
 let ownedSkins = new Set(['standaard', 'nec']);
+let ownedUpgrades = new Set(), ownedAccessories = new Set(), activeAccessories = new Set(), ownedCollectibles = new Set();
+function loadShopInventory() {
+  ownedUpgrades = new Set(); ownedAccessories = new Set(); activeAccessories = new Set(); ownedCollectibles = new Set();
+  try {
+    const saved = JSON.parse(storageGet(SHOP_KEY)) || {};
+    for (const id of saved.upgrades || []) ownedUpgrades.add(id);
+    for (const id of saved.accessories || []) ownedAccessories.add(id);
+    for (const id of saved.active || []) if (ownedAccessories.has(id)) activeAccessories.add(id);
+    for (const id of saved.collectibles || []) ownedCollectibles.add(id);
+  } catch {}
+}
+function saveShopInventory() {
+  storageSet(SHOP_KEY, JSON.stringify({ upgrades: [...ownedUpgrades], accessories: [...ownedAccessories], active: [...activeAccessories], collectibles: [...ownedCollectibles] }));
+}
+function syncPlayerEffects() {
+  if (!game || !vehicles.foot || !vehicles.bike) return;
+  vehicles.foot.speedMultiplier = (ownedUpgrades.has('sports_shoes') ? 1.12 : 1) * (game.energyT > 0 ? 1.2 : 1);
+  vehicles.bike.electricUpgrade = ownedUpgrades.has('ebike');
+}
+function syncAccessories() {
+  if (!vehicles.foot || !vehicles.bike) return;
+  applyPlayerAccessories(vehicles.foot.mesh, activeAccessories);
+  applyPlayerAccessories(vehicles.bike.rider, activeAccessories);
+}
 function loadSkins() {
   ownedSkins = new Set(['standaard', 'nec']);
   try {
@@ -1164,56 +1205,121 @@ function setSkin(s) {
   if (mode === 'foot') veh = vehicles.foot;
   $('skinBtn').textContent = 'Skin: ' + look.name;
   saveSettings();
+  syncAccessories();
 }
 function cycleSkin() {
   const list = Object.keys(PLAYER_SKINS).filter(id => ownedSkins.has(id));
   setSkin(list[(list.indexOf(skin) + 1) % list.length]);
 }
-let currentShop = null;
+let currentShop = null, shopQuery = '', shopFilter = 'all';
+function itemOwned(item) {
+  if (item.kind === 'skin') return ownedSkins.has(item.id);
+  if (item.kind === 'weapon') return weapons.owned.has(item.id);
+  if (item.kind === 'upgrade') return ownedUpgrades.has(item.id);
+  if (item.kind === 'accessory') return ownedAccessories.has(item.id);
+  if (item.kind === 'collectible') return ownedCollectibles.has(item.id);
+  return false;
+}
+function itemActive(item) {
+  if (item.kind === 'skin') return skin === item.id;
+  if (item.kind === 'weapon') return weapons.cur === item.id;
+  if (item.kind === 'upgrade') return ownedUpgrades.has(item.id);
+  if (item.kind === 'accessory') return activeAccessories.has(item.id);
+  if (item.kind === 'energy') return game.energyT > 0;
+  return false;
+}
+function itemStatus(item) {
+  const owned = itemOwned(item), active = itemActive(item);
+  let text = `€ ${item.price}`, disabled = false;
+  if (item.kind === 'skin' && owned) text = active ? 'Actief · geselecteerd' : 'In bezit · tik om te kiezen';
+  else if (item.kind === 'weapon' && owned) text = active ? 'Actief · uitgerust' : 'In bezit · tik om uit te rusten';
+  else if (item.kind === 'upgrade' && owned) { text = 'In bezit · actief'; disabled = true; }
+  else if (item.kind === 'accessory' && owned) text = active ? 'Actief · tik om af te zetten' : 'In bezit · tik om te dragen';
+  else if (item.kind === 'collectible' && owned) { text = 'In bezit · in je verzameling'; disabled = true; }
+  else if (item.kind === 'energy' && active) text += ` · Actief: nog ${Math.ceil(game.energyT)} s`;
+  else if (item.kind === 'repair' && vehicles.car.health >= 100) { text = 'Je auto is al in orde'; disabled = true; }
+  else if (item.kind === 'repair') text += ` · schade: ${Math.ceil(100 - vehicles.car.health)}%`;
+  else if (item.kind === 'drink' && game.tipsy >= 5) { text = 'Tipsy-maximum · even wachten'; disabled = true; }
+  if (item.kind === 'energy' && game.energyT >= 180) { text = 'Energie is al maximaal gevuld'; disabled = true; }
+  if (!owned && !disabled && game.money < item.price) text += ' · nog niet genoeg geld';
+  return { text, disabled };
+}
 function renderShop() {
   if (!currentShop) return;
-  $('shopName').textContent = currentShop[7] || 'Winkel';
-  $('shopMeta').textContent = `Je hebt € ${game.money.toLocaleString('nl-NL')} · aankopen zijn direct bruikbaar`;
-  $('shopItems').replaceChildren(...itemsForShop(currentShop).map(item => {
+  const allItems = itemsForShop(currentShop);
+  const groups = [...new Set(allItems.map(item => item.group))];
+  if (shopFilter !== 'all' && !groups.includes(shopFilter)) shopFilter = 'all';
+  const filters = [['all', 'Alles'], ...groups.map(group => [group, SHOP_GROUPS[group]])];
+  $('shopFilters').replaceChildren(...filters.map(([id, label]) => {
     const button = document.createElement('button');
-    const skinOwned = item.kind === 'skin' && ownedSkins.has(item.id);
-    const weaponOwned = item.kind === 'weapon' && weapons.owned.has(item.id);
+    button.textContent = label; button.classList.toggle('on', shopFilter === id);
+    button.onclick = () => { shopFilter = id; renderShop(); };
+    return button;
+  }));
+  const query = shopQuery.trim().toLowerCase();
+  const items = allItems.filter(item => (shopFilter === 'all' || item.group === shopFilter) && (!query || `${item.name} ${item.description} ${SHOP_GROUPS[item.group]}`.toLowerCase().includes(query)));
+  $('shopName').textContent = currentShop[7] || 'Winkel';
+  $('shopMeta').textContent = `Je hebt € ${game.money.toLocaleString('nl-NL')} · ${ownedCollectibles.size} verzamelitem${ownedCollectibles.size === 1 ? '' : 's'}`;
+  $('shopItems').replaceChildren(...(items.length ? items.map(item => {
+    const button = document.createElement('button');
+    const owned = itemOwned(item), active = itemActive(item), status = itemStatus(item);
     const title = document.createElement('b'), description = document.createElement('span'), price = document.createElement('small');
     title.textContent = `${item.icon} ${item.name}`;
     description.textContent = item.description;
-    price.textContent = skinOwned ? 'In bezit · tik om te kiezen' : weaponOwned ? 'Al in bezit' : `€ ${item.price}${game.money < item.price ? ' · nog niet genoeg geld' : ''}`;
+    price.textContent = status.text;
+    button.classList.toggle('owned', owned); button.classList.toggle('active', active);
     button.append(title, description, price);
-    button.disabled = weaponOwned || (item.kind === 'drink' && game.tipsy >= 5);
+    button.disabled = status.disabled;
     button.onclick = () => buyShopItem(item);
     return button;
-  }));
+  }) : [Object.assign(document.createElement('span'), { textContent: 'Geen items gevonden' })]));
 }
 function openNearbyShop() {
   if (mode !== 'foot') return false;
   const shop = nearestShop(world, veh.pos.x, veh.pos.z);
   if (!shop) return false;
-  currentShop = shop;
+  currentShop = shop; shopQuery = ''; shopFilter = 'all';
+  $('shopSearch').value = '';
   renderShop();
   openPanel('shop');
   return true;
 }
 function buyShopItem(item) {
-  if (item.kind === 'weapon' && weapons.owned.has(item.id)) { toast('Die heb je al'); return; }
+  const owned = itemOwned(item);
+  if (owned && !['skin', 'weapon', 'accessory'].includes(item.kind)) return;
   if (item.kind === 'drink' && game.tipsy >= 5) { toast('Even geen drankje meer'); return; }
-  const skinOwned = item.kind === 'skin' && ownedSkins.has(item.id);
-  if (!skinOwned) {
+  if (item.kind === 'energy' && game.energyT >= 180) { toast('Je energie is al maximaal gevuld'); return; }
+  if (item.kind === 'repair' && vehicles.car.health >= 100) { toast('Je auto is al in orde'); return; }
+  if (!owned) {
     if (game.money < item.price) { toast(`Je komt € ${item.price - game.money} tekort`); return; }
     game.money -= item.price;
     game.saveMoney();
   }
   if (item.kind === 'skin') {
     ownedSkins.add(item.id); saveSkins(); setSkin(item.id);
-    toast(skinOwned ? `${item.name} geselecteerd` : `${item.name} gekocht voor € ${item.price}`);
+    toast(owned ? `${item.name} geselecteerd` : `${item.name} gekocht voor € ${item.price}`);
   } else if (item.kind === 'weapon') {
     weapons.owned.add(item.id); weapons.cur = item.id; weapons.save(); syncWeapon();
-    toast(`${item.name} gekocht en uitgerust voor € ${item.price}`);
+    toast(owned ? `${item.name} uitgerust` : `${item.name} gekocht en uitgerust voor € ${item.price}`);
+  } else if (item.kind === 'upgrade') {
+    ownedUpgrades.add(item.id); saveShopInventory(); syncPlayerEffects(); syncModeUI();
+    toast(`${item.name} gekocht en direct actief`);
+  } else if (item.kind === 'accessory') {
+    ownedAccessories.add(item.id);
+    if (activeAccessories.has(item.id)) activeAccessories.delete(item.id); else activeAccessories.add(item.id);
+    saveShopInventory(); syncAccessories();
+    toast(`${item.name} ${activeAccessories.has(item.id) ? 'opgezet' : 'afgezet'}`);
+  } else if (item.kind === 'collectible') {
+    ownedCollectibles.add(item.id); saveShopInventory();
+    toast(`${item.name} toegevoegd aan je verzameling`);
+  } else if (item.kind === 'energy') {
+    game.energyT = Math.min(180, game.energyT + item.duration); syncPlayerEffects();
+    toast(`${item.name}: nog ${Math.ceil(game.energyT)} seconden energie`);
+  } else if (item.kind === 'repair') {
+    vehicles.car.repair();
+    toast(`Je auto is volledig gerepareerd voor € ${item.price}`);
   } else if (item.kind === 'drink') {
-    game.tipsy = Math.min(5, (game.tipsy || 0) + 1);
+    game.tipsy = Math.min(5, game.tipsy + 1);
     toast(`Proost! Tipsy ${game.tipsy.toFixed(1)}/5`);
   } else if (item.kind === 'party') {
     weapons.party(veh.pos);
@@ -1311,6 +1417,8 @@ function resetProgress() {
   game.saveMoney(); game.resetCrosses();
   weapons.reset(); quests.reset(); syncWeapon();
   ownedSkins = new Set(['standaard', 'nec']); saveSkins();
+  ownedUpgrades = new Set(); ownedAccessories = new Set(); activeAccessories = new Set(); ownedCollectibles = new Set();
+  saveShopInventory(); syncPlayerEffects(); syncAccessories();
   if (!ownedSkins.has(skin)) setSkin('standaard');
   storageRemove('nijmegen3d.best');
   parked = false; bikeParked = false; pendingPlace = null;
@@ -1472,6 +1580,8 @@ function buildMenus() {
   $('mapHere').onclick = () => { mapView.cx = veh.pos.x; mapView.cz = veh.pos.z; mapView.span = 800; drawMap(); };
   $('mapAll').onclick = () => { mapView.span = SIZE; mapView.mark = null; drawMap(); };
   $('mapSearch').oninput = (e) => { searchShops(e.target.value); drawMap(); };
+  $('mapFilter').onchange = (e) => { mapFilter = e.target.value; searchShops($('mapSearch').value); drawMap(); };
+  $('shopSearch').oninput = (e) => { shopQuery = e.target.value; renderShop(); };
   $('time').onclick = cycleTime;
   $('cycleBtn').onclick = toggleCycle;
   $('weatherAutoBtn').onclick = toggleWeatherAuto;
@@ -1553,11 +1663,11 @@ async function boot(saved) {
     world = new World(scene, terrain, meta, BASE);
     await world.init(img, renderer);
     world.setShops(shops);
-    allShops = shops.filter(sh => sh[7]).map(sh => ({ x: sh[0] + sh[2] * 2, z: sh[1] + sh[3] * 2, cat: sh[6], n: sh[7] }));
+    allShops = shops.filter(sh => sh[7]).map(sh => ({ shop: sh, x: sh[0] + sh[2] * 2, z: sh[1] + sh[3] * 2, cat: sh[6], n: sh[7] }));
     // ground surfaces from the BGT, loaded per tile with the buildings
     world.setSurfaceIndex(await fetch(BASE + 'surf/index.json').then(r => r.ok ? r.json() : null).catch(() => null));
-    favCafes = shops.filter(s => FAV_CAFES.has(s[7])).map(s => ({ x: s[0] + s[2] * 4, z: s[1] + s[3] * 4, n: s[7] }));
-    shopMarkers = shops.filter(s => itemsForShop(s).length).map(s => ({ x: s[0] + s[2] * 1.8, z: s[1] + s[3] * 1.8, n: s[7] }));
+    favCafes = shops.filter(s => FAV_CAFES.has(s[7])).map(s => ({ shop: s, x: s[0] + s[2] * 4, z: s[1] + s[3] * 4, cat: s[6], n: s[7] }));
+    shopMarkers = shops.filter(s => itemsForShop(s).length);
     world.setProps(await fetch(BASE + 'props.json').then(r => r.ok ? r.json() : []).catch(() => []));
     world.sharp = new Set(await fetch(BASE + 'hires.json').then(r => r.ok ? r.json() : []).catch(() => []));
     buildAreaIndex();
@@ -1585,6 +1695,7 @@ async function boot(saved) {
     syncWeapon();
     const settings = loadSettings();
     loadSkins();
+    loadShopInventory();
     world.quality = settings.quality || (isTouch ? 0.8 : 1);
     $('quality').value = String(world.quality);
     if (WEATHER[settings.weather] !== undefined) weather = settings.weather;
@@ -1615,6 +1726,7 @@ async function boot(saved) {
     buildMenus();
     syncModeUI();
     if (settings.skin && ownedSkins.has(settings.skin)) setSkin(settings.skin);
+    syncPlayerEffects(); syncAccessories(); syncModeUI();
     if (isTouch) { document.body.classList.add('touch'); setupTouch(); }
     status.textContent = 'Klaar';
     $('start').disabled = false;
@@ -1663,7 +1775,7 @@ function loop(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   readInput();
-  if (!paused) { veh.update(dt, input); game.update(dt, veh, mode); weapons.update(dt, veh, mode); quests.tick(dt, veh, mode); effects.update(dt); }
+  if (!paused) { syncPlayerEffects(); veh.update(dt, input); game.update(dt, veh, mode); weapons.update(dt, veh, mode); quests.tick(dt, veh, mode); effects.update(dt); }
   mp?.update(dt, veh, mode);
   if (!paused) { heliT -= dt; if (heliT < 0) { heliT = 1; updateHelipad(); } }
   if (!paused) { tickClock(dt); tickWeather(dt); }

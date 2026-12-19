@@ -66,7 +66,7 @@ select{font:16px Barlow,system-ui;background:#26313f;color:#fff;border:1px solid
 #gullBtn{margin-left:auto;background:#f4f4f0;color:#1d2a36;font-weight:800}
 #busted{position:fixed;inset:0;display:none;place-items:center;background:radial-gradient(rgba(10,20,60,.35),rgba(0,0,0,.75));z-index:30;text-align:center;color:#fff}#busted.show{display:grid}#busted b{font:800 clamp(48px,11vw,120px) 'Barlow Condensed',system-ui;color:#4d8bff;letter-spacing:.04em;text-shadow:0 4px 0 #0a1a40,0 0 40px rgba(60,120,255,.6)}#busted p{font:700 22px Barlow,system-ui;margin:6px 0 0;line-height:1.5}#busted p br+small,#busted small{font-weight:500;opacity:.8}
 #weapon{font:700 15px Barlow,system-ui;color:#fff;background:rgba(20,24,30,.6);border-radius:10px;padding:3px 9px;margin-top:4px;display:inline-block;cursor:pointer;pointer-events:auto}
-#fries,#crosses{font:700 15px Barlow,system-ui;color:#ffd400}
+#fries,#crosses,#energy,#collection{font:700 15px Barlow,system-ui;color:#ffd400}
 #stars{font-size:22px;color:#ffd400;letter-spacing:2px}
 #mission{position:fixed;left:50%;top:calc(max(10px,env(safe-area-inset-top)) + 60px);transform:translateX(-50%);z-index:4;display:none;align-items:center;gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 14px;max-width:min(440px,60vw)}
 #mission.show{display:flex}
@@ -90,7 +90,14 @@ label.file input{position:absolute;width:1px;height:1px;opacity:0}
 .jobs small{color:var(--acc);font-weight:600}
 .jobs button:disabled{opacity:.45;cursor:default}
 #shopMeta{margin:-6px 0 14px;color:var(--acc);font-weight:600}
+#shopSearch{width:100%;font:inherit;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.08);color:inherit}
+#shopFilters{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+#shopFilters button{min-height:34px;padding:0 10px;font-size:13px}
 #shopItems{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+#shopItems button.owned{border-color:rgba(141,240,122,.55)}
+#shopItems button.active{border-color:var(--acc)}
+#shopItems button.owned small{color:#8df07a}
+#shopItems button.active small{color:var(--acc)}
 .stop{margin-top:10px;width:100%}
 .danger{background:var(--red);border-color:var(--red)}
 #newGameConfirm,#intro{z-index:40}
@@ -137,7 +144,7 @@ body.touch .kb{display:none}
 @media (max-width:700px){#picks{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}#picks button{flex:none}#picks::before{display:none}}
 #picks:empty{display:none}
 #mapBar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:6px}#mapBar input{flex:1 1 200px;min-width:0;font:inherit;padding:7px 10px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.08);color:inherit}
-#mapBar button{min-height:36px;padding:0 12px}#mapScale{font-size:13px;opacity:.75}#mapResults{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}#mapResults button{min-height:32px;padding:0 10px;font-size:13px}#mapResults:empty{display:none}
+#mapBar button{min-height:36px;padding:0 12px}#mapBar select{min-height:36px;font-size:14px}#mapScale{font-size:13px;opacity:.75}#mapResults{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}#mapResults button{min-height:32px;padding:0 10px;font-size:13px}#mapResults:empty{display:none}
 #mapCanvas{touch-action:none;cursor:crosshair}
 #reticle{position:fixed;left:0;top:0;width:0;height:0;pointer-events:none;z-index:4;display:none;filter:drop-shadow(0 0 1.5px rgba(0,0,0,.9))}
 #reticle.show{display:block}
@@ -215,7 +222,7 @@ body.touch .kb{display:none}
 <div id="toast"></div>
 <div id="busted"><div><b>AANGEHOUDEN</b><p id="bustedInfo"></p></div></div>
 <div id="reticle" aria-hidden="true"><i></i></div>
-<div id="wallet"><div id="money">€ 0</div><div id="fries"></div><div id="crosses"></div><div id="weapon"></div><div id="stars"></div></div>
+<div id="wallet"><div id="money">€ 0</div><div id="fries"></div><div id="crosses"></div><div id="energy"></div><div id="collection"></div><div id="weapon"></div><div id="stars"></div></div>
 <div id="mission"><span id="mArrow"></span><div><b id="mText"></b><small id="mInfo"></small></div></div>
 <div id="hint"></div>
 
@@ -275,12 +282,14 @@ body.touch .kb{display:none}
 <div class="panel" id="shop" role="dialog" aria-modal="true" aria-labelledby="shopName"><div class="card menu"><button class="close" aria-label="Sluiten">✕</button>
   <h2 id="shopName">Winkel</h2>
   <p id="shopMeta"></p>
+  <input id="shopSearch" type="search" placeholder="Zoek in dit assortiment…" aria-label="Zoek in dit assortiment" autocomplete="off">
+  <div id="shopFilters" aria-label="Filter assortiment"></div>
   <div id="shopItems" class="jobs"></div>
-  <p class="note">Je aankoop wordt direct in deze browser bewaard. Stap met Esc of ✕ weer naar buiten.</p>
+  <p class="note">Upgrades, accessoires en verzamelitems worden in deze browser bewaard; energie is tijdelijk. Stap met Esc of ✕ weer naar buiten.</p>
 </div></div>
 <div class="panel" id="goto"><div class="card"><button class="close" aria-label="Sluiten">✕</button><h2>Ga naar</h2><div id="gotoList"></div></div></div>
 <div class="panel" id="map"><div class="card"><button class="close" aria-label="Sluiten">✕</button><h2>Kaart</h2><p style="margin:-6px 0 8px;opacity:.8">Zoom in om alle winkels en cafés te zien. Sleep om te schuiven, tik ergens om erheen te gaan.</p>
-  <div id="mapBar"><input id="mapSearch" type="search" placeholder="Zoek een winkel: Kruidvat, bakker, fietsenmaker…" autocomplete="off"><button id="mapIn" aria-label="Inzoomen">+</button><button id="mapOut" aria-label="Uitzoomen">−</button><button id="mapHere">⌖ Hier</button><button id="mapAll">Alles</button><span id="mapScale"></span></div>
+  <div id="mapBar"><input id="mapSearch" type="search" placeholder="Zoek een winkel: Kruidvat, bakker, fietsenmaker…" autocomplete="off"><select id="mapFilter" aria-label="Filter winkels"><option value="all">Alle winkels</option><option value="buyable">Met assortiment</option><option value="food">Eten &amp; drinken</option><option value="sport">Sport &amp; fiets</option><option value="auto">Auto &amp; service</option><option value="style">Kleding &amp; accessoires</option><option value="collect">Verzamelen</option><option value="weapons">Wapens &amp; feest</option></select><button id="mapIn" aria-label="Inzoomen">+</button><button id="mapOut" aria-label="Uitzoomen">−</button><button id="mapHere">⌖ Hier</button><button id="mapAll">Alles</button><span id="mapScale"></span></div>
   <div id="mapResults"></div>
   <div id="mapWrap"><canvas id="mapCanvas"></canvas></div></div></div>
 <div class="panel" id="install"><div class="card menu"><button class="close" aria-label="Sluiten">✕</button><h2>Op je startscherm</h2>
@@ -300,7 +309,7 @@ body.touch .kb{display:none}
     <tr><td>Vogel</td><td><span class="kb"><kbd>Spatie</kbd> flappen, </span>stuur als het vliegtuig. Je kunt landen op daken.</td></tr>
     <tr><td>Traumaheli</td><td><span class="kb"><kbd>Spatie</kbd>/<kbd>E</kbd> stijgen, <kbd>Ctrl</kbd>/<kbd>Q</kbd> dalen, <kbd>W</kbd><kbd>S</kbd> vooruit en achteruit, <kbd>A</kbd><kbd>D</kbd> draaien, <kbd>Shift</kbd> snel. </span>Staat op het dak van het Radboudumc: loop naar het ziekenhuis en neem de lift.</td></tr>
     <tr><td>Fiets</td><td><span class="kb"><kbd>W</kbd> trappen, <kbd>Shift</kbd> e-bike, <kbd>Spatie</kbd> remmen, <kbd>T</kbd> bel. </span>Lopend pak je met <kbd>F</kbd> (of In/Uit) een fiets uit een rek, of jat je er een van een fietser.</td></tr>
-    <tr><td>Winkels</td><td>Loop naar een winkel met een <b>🛍️</b> op de minimap en druk op <span class="kb"><kbd>F</kbd> </span>(of In/Uit). Kledingzaken verkopen skins, sportzaken een honkbalknuppel, speelgoedzaken een rubberen kip, muziekzaken een tamboerijn, bloemisten een gladiool en horeca drankjes of een feestje. Voertuigen en andere interacties in de buurt krijgen voorrang.</td></tr>
+    <tr><td>Winkels</td><td>Loop naar een zichtbare winkel met een <b>🛍️</b> op de minimap en druk op <span class="kb"><kbd>F</kbd> </span>(of In/Uit); je moet een vrije toegang tot de pui hebben. Zoek en filter in het assortiment. Eten en koffie geven tijdelijke energie, sport- en fietswinkels verkopen permanente upgrades, werkplaatsen repareren je auto en speciale zaken verkopen zichtbare accessoires en verzamelitems. Voertuigen en andere interacties in de buurt krijgen voorrang.</td></tr>
     <tr><td>Eerste persoon</td><td>Druk <span class="kb"><kbd>C</kbd> </span>(of Camera in het menu) tot "Eerste persoon". <span class="kb">Klik in het beeld voor muisbesturing, Esc laat los. W/S lopen, A/D zijwaarts. </span>Op een telefoon sleep je om rond te kijken. Met een wapen zie je een vizier; het wordt rood als je iemand raakt. Met een pistool of werpwapen kijk je in de achtervolgcamera over je schouder mee.</td></tr>
     <tr><td>Samen spelen</td><td>In het menu onder "Samen spelen": zet online spelen aan, kies een naam, een kleur en eventueel een kamercode. Met dezelfde kamercode zien vrienden elkaar, waar ze ook spelen (GitHub Pages, artifact of lokaal). Zonder code zit je in de openbare lobby.</td></tr>
     <tr><td>Klusjes</td><td>Mensen met een geel <b>!</b> boven hun hoofd (❗ op de minimap) hebben een klusje voor je: loop naar ze toe, haal het spul op bij de winkel en breng het terug. Er zijn er 23 in Nijmegen en omstreken, van Tante Mien met haar kapotte huulbessem tot de bruid bij de Stevenskerk.</td></tr>
@@ -313,7 +322,7 @@ body.touch .kb{display:none}
 
 <div class="panel" id="newGameConfirm" role="dialog" aria-modal="true" aria-labelledby="newGameTitle"><div class="card menu">
   <h2 id="newGameTitle">Nieuwe game starten?</h2>
-  <p>Je geld, gekochte skins, wapens, klussen, kruisjes, friet en records worden gewist. Je instellingen en multiplayerinstellingen blijven bewaard.</p>
+  <p>Je geld, gekochte skins, wapens, upgrades, accessoires, verzamelitems, klussen, kruisjes, friet en records worden gewist. Je instellingen en multiplayerinstellingen blijven bewaard.</p>
   <button id="confirmNewGame" class="big danger">Ja, start opnieuw</button>
   <button id="cancelNewGame" class="big">Annuleer</button>
 </div></div>

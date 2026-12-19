@@ -2125,6 +2125,67 @@ export class World {
     });
   }
 
+  shopGeometry(shop, tile = this.tileAt(shop[0], shop[1])) {
+    if (!tile || !tile.data || tile.data === 'loading') return null;
+    this.shopGeometryCache ||= new WeakMap();
+    const signature = [];
+    for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) signature.push(this.tileAt(shop[0] + di * 60, shop[1] + dj * 60)?.data || null);
+    const cached = this.shopGeometryCache.get(shop);
+    if (cached?.data.every((data, i) => data === signature[i])) return cached.geometry;
+    const [x, z, nx, nz, len, gr, cat] = shop;
+    const name = shop[7] || cat || 'Winkel';
+    let geometry = null;
+    if (!inLandmark(x - nx * 4, z - nz * 4)) {
+      const bx = x - nx * 2.5, bz = z - nz * 2.5;
+      const groundHere = this.terrain.heightAt(bx, bz);
+      let selected = null;
+      for (const b of this.buildingsNear(bx, bz, [])) {
+        if (!pointInBuilding(b, bx, bz) || b.ground >= groundHere + 2 || b.top <= groundHere + 3) continue;
+        const edge = buildingEdge(b, x, z);
+        if (edge.d > 3) continue;
+        const ox = edge.inside ? edge.x - x : x - edge.x, oz = edge.inside ? edge.z - z : z - edge.z;
+        const align = edge.d < 0.05 ? 1 : (ox * nx + oz * nz) / edge.d;
+        if (align < 0.15) continue;
+        const score = align * 10 - edge.d;
+        if (!selected || score > selected.score) selected = { b, score };
+      }
+      if (selected) {
+        const ground = gr > 0 ? Math.min(gr, this.terrain.heightAt(x + nx * 2, z + nz * 2) + 0.4) : this.terrain.heightAt(x + nx * 2, z + nz * 2);
+        const base = Math.max(ground, this.terrain.heightAt(x + nx * 1.5, z + nz * 1.5)) + 0.05;
+        const w = Math.min(len * 0.9, Math.max(3, Math.min(8, name.length * 0.33 + 1.4)));
+        const fw = Math.min(len * 0.96, Math.max(5, w + 3.5));
+        const tx = -nz, tz = nx;
+        const entryX = x + nx * 1.8, entryZ = z + nz * 1.8;
+        geometry = { x, z, nx, nz, len, cat, name, base, w, fw, tx, tz, entryX, entryZ, building: selected.b };
+      }
+    }
+    this.shopGeometryCache.set(shop, { data: signature, geometry });
+    return geometry;
+  }
+
+  shopAccess(geometry, x, z, maxD = 4) {
+    let best = null, bestD = maxD * maxD;
+    for (const d of [0.35, 1.1, 1.8, 2.5]) for (const f of [0, -0.45, 0.45, -0.25, 0.25]) {
+      const px = geometry.x + geometry.nx * d + geometry.tx * geometry.fw * f;
+      const pz = geometry.z + geometry.nz * d + geometry.tz * geometry.fw * f;
+      const d2 = (px - x) ** 2 + (pz - z) ** 2;
+      if (d2 >= bestD || !this.shopAccessVisible({ entryX: px, entryZ: pz }, x, z)) continue;
+      best = { x: px, z: pz, d2 }; bestD = d2;
+    }
+    return best;
+  }
+
+  shopAccessVisible(geometry, x, z) {
+    const dx = geometry.entryX - x, dz = geometry.entryZ - z;
+    const steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.65));
+    for (let k = 1; k <= steps; k++) {
+      const px = x + dx * k / steps, pz = z + dz * k / steps;
+      const y = this.terrain.heightAt(px, pz);
+      if (this.buildingsNear(px, pz, []).some(b => b.top > y + 0.6 && b.ground < y + 3 && pointInBuilding(b, px, pz) && !passable(b, px, pz))) return false;
+    }
+    return true;
+  }
+
   setShops(list) {
     for (const s of list) {
       const key = Math.floor(s[1] / TILE) * NT + Math.floor(s[0] / TILE);
@@ -2135,7 +2196,6 @@ export class World {
 
   // shop fronts: glass, a name board and, for food and flowers, an awning
   buildShops(t, meshes) {
-    const shopTmp = [];
     const list = this.shopsByTile.get(t.j * NT + t.i);
     if (!list || !list.length) return;
     const per = 64;
@@ -2148,15 +2208,11 @@ export class World {
       const S = [], SU = [], F = [], FN = [], FC = [];
       const SP = [], SA = [], SK = [], SN = [], SC = [], FL = [];
       const col = new THREE.Color();
-      chunk.forEach(([x, z, nx, nz, len, gr, cat, name], k) => {
-        if (inLandmark(x - nx * 4, z - nz * 4)) return;   // the building is drawn as part of a landmark
-        // no building behind this shop in the 3D data (demolished or not measured): leave it out
-        { const bx = x - nx * 2.5, bz = z - nz * 2.5; if (!this.buildingsNear(bx, bz, shopTmp).some(b => pointInBuilding(b, bx, bz) && b.ground < this.terrain.heightAt(bx, bz) + 2 && b.top > this.terrain.heightAt(bx, bz) + 3)) return; }
+      chunk.forEach((shop, k) => {
+        const geometry = this.shopGeometry(shop, t);
+        if (!geometry) return;
+        const { x, z, nx, nz, len, cat, name, base, w, fw, tx, tz } = geometry;
         const fav = FAV_CAFES.has(name);
-        const ground = gr > 0 ? Math.min(gr, this.terrain.heightAt(x + nx * 2, z + nz * 2) + 0.4) : this.terrain.heightAt(x + nx * 2, z + nz * 2);
-        const base = Math.max(ground, this.terrain.heightAt(x + nx * 1.5, z + nz * 1.5)) + 0.05;
-        const w = Math.min(len * 0.9, Math.max(3, Math.min(8, name.length * 0.33 + 1.4)));
-        const tx = -nz, tz = nx;
         const bg = SHOP_COLORS[cat] || ['#2a3b4c', '#4b2a2a', '#2a4b3a', '#3c3c3c', '#5a3a1a', '#22446a'][Math.abs(hashStr(name)) % 6];
         // board in the atlas
         const sx = (k % 2) * 512, sy = Math.floor(k / 2) * 64;
@@ -2186,7 +2242,7 @@ export class World {
         }
         // the shop front: frame, door and display windows, drawn by the shop shader
         {
-          const fw = Math.min(len * 0.96, Math.max(5, w + 3.5)), o2 = 0.07, seed = hash(x * 0.37 + z * 0.11);
+          const o2 = 0.07, seed = hash(x * 0.37 + z * 0.11);
           const GL = [x - tx * fw / 2 + nx * o2, z - tz * fw / 2 + nz * o2], GR = [x + tx * fw / 2 + nx * o2, z + tz * fw / 2 + nz * o2];
           const y0 = base - 0.05, y1 = base + 2.75;
           // u runs from the left edge as seen from the street
@@ -2617,4 +2673,17 @@ export function pointInBuilding(b, x, z) {
     if ((az > z) !== (cz > z) && x < (cx - ax) * (z - az) / (cz - az) + ax) inside = !inside;
   }
   return inside;
+}
+
+function buildingEdge(b, x, z) {
+  const ring = b.rings[0], n = ring.length / 2;
+  let best = Infinity, bx = x, bz = z;
+  for (let k = 0, m = n - 1; k < n; m = k++) {
+    const ax = ring[m * 2], az = ring[m * 2 + 1], cx = ring[k * 2], cz = ring[k * 2 + 1];
+    const ex = cx - ax, ez = cz - az, l2 = ex * ex + ez * ez || 1;
+    const s = Math.min(1, Math.max(0, ((x - ax) * ex + (z - az) * ez) / l2));
+    const px = ax + ex * s, pz = az + ez * s, d = (px - x) ** 2 + (pz - z) ** 2;
+    if (d < best) { best = d; bx = px; bz = pz; }
+  }
+  return { d: Math.sqrt(best), x: bx, z: bz, inside: pointInBuilding(b, x, z) };
 }

@@ -37,7 +37,7 @@ python3 -m http.server 8000
 
 Op een telefoon zet je het spel op je startscherm met de knop **📲 Op startscherm zetten** in het menu. In Chrome en op Android vraagt de browser het dan zelf; op iPhone en iPad legt het spel uit hoe het via Delen werkt. Het spel start daarna schermvullend, met een eigen icoon. `manifest.webmanifest`, de iconen en de service worker (`sw.js`, die code altijd eerst vers ophaalt) staan naast `index.html`.
 
-Het introscherm laat je in het centrum beginnen, of op een van de plekken onder "Of begin bij". Nieuwe spelers krijgen eerst de korte intro over de beet van een radioactieve meeuw. Bestaande spelers kunnen met **Doorgaan** verder spelen. Via **Nieuwe game**, op het title screen of in het menu, wis je na bevestiging je geld, gekochte skins, wapens, klussen, kruisjes, friet en records; je instellingen en multiplayerinstellingen blijven bewaard. In de intro kies je met **Startlocatie** waar je lopend begint: standaard bij het Valkhof, op een van de bekende plekken in Nijmegen en omstreken, of op een verrassingslocatie.
+Het introscherm laat je in het centrum beginnen, of op een van de plekken onder "Of begin bij". Nieuwe spelers krijgen eerst de korte intro over de beet van een radioactieve meeuw. Bestaande spelers kunnen met **Doorgaan** verder spelen. Via **Nieuwe game**, op het title screen of in het menu, wis je na bevestiging je geld, gekochte skins, wapens, upgrades, accessoires, verzamelitems, klussen, kruisjes, friet en records; je instellingen en multiplayerinstellingen blijven bewaard. In de intro kies je met **Startlocatie** waar je lopend begint: standaard bij het Valkhof, op een van de bekende plekken in Nijmegen en omstreken, of op een verrassingslocatie.
 
 ## Besturing
 
@@ -66,7 +66,7 @@ Slepen is rondkijken, scrollen of knijpen is zoomen.
 
 Je begint lopend. Voertuigen vind je, steel je of koop je:
 
-- **Fietsen.** Pak er een uit een fietsenrek met F, of jat er een van een fietser. Fietsen zijn er gewoon en elektrisch, met een bel.
+- **Fietsen.** Pak er een uit een fietsenrek met F, of jat er een van een fietser. Fietsen zijn er gewoon en elektrisch, met een bel. Bij een fietsenmaker koop je een krachtigere E-bike-motor voor € 180: Shift accelereert dan sneller en gaat tot 58 km/u.
 - **Auto's.** Geparkeerde auto's langs de stoep kun je stelen; dat levert een wantedster op. Bij autodealers kun je er een kopen voor € 300–700. Voor het politiebureau staan politieauto's; die stelen maakt de politie extra boos. Auto's raken beschadigd: onder 30% gaan ze roken en verliezen ze vermogen, en bij 0 zijn ze total loss.
 - **Boten.** Aanlegplaatsen zijn de Waalkade, de Spiegelwaal, het Wijchens Meer, het Maas-Waalkanaal, de Ooijpolder en De Oversteek. Huren kost € 25, of je steelt er een.
 - **Vliegtuig.** Een zweefvliegtuig staat op het zweefvliegveld bij Malden.
@@ -113,17 +113,25 @@ Aan de **Nieuwe Marktstraat**, nabij de Nieuwe Markt en het Kronenburgerpark, st
 
 ### Winkels en geld
 
-Verdien geld met klussen en kruisjes en loop naar een echte OSM-winkel. In de buurt verschijnt een hint; met **F** of **In/Uit** open je de winkel, mits er geen voertuiginteractie voorrang heeft. Winkels die je kunt gebruiken staan binnen 350 meter als **🛍️** op de minimap (maximaal 8 tegelijk). De winkel pauzeert het spel en je aankoop wordt direct bewaard.
+Verdien geld met klussen en kruisjes en loop naar een echte OSM-winkel. In de buurt verschijnt een hint; met **F** of **In/Uit** open je de winkel, mits er geen voertuiginteractie voorrang heeft. Dezelfde winkelgeometrie bepaalt waar de pui wordt getekend en waar je kunt kopen; een muur tussen jou en de pui blokkeert de aankoop. Winkels die je kunt gebruiken staan binnen 350 meter als **🛍️** op de minimap (maximaal 8 tegelijk). De winkel pauzeert het spel. Zoeken en filters werken in zowel de winkel als de grote kaart; **Actief** en **In bezit** maken de status van elk item duidelijk.
 
 | Winkel | Aanbod |
 |---|---|
-| Kleding- en warenhuizen | Nijmeegs geel (€ 60), Romeinse legionair (€ 100), Nachtwacht (€ 125) en Meeuwenpak (€ 150) |
+| Supermarkt, bakker, snackbar en restaurant | Een goeie lunch (€ 8): 60 seconden energie en tijdelijk 20% sneller lopen en rennen |
+| Café, koffiezaak, theewinkel en restaurant | Koffie (€ 3): 45 seconden energie; herhaald kopen verlengt tot maximaal 180 seconden |
+| Kleding-, tas- en warenhuizen | Nijmeegs geel (€ 60), Romeinse legionair (€ 100), Nachtwacht (€ 125) en Meeuwenpak (€ 150) |
 | Bloemist en tuincentrum | Gladiool (€ 20) |
-| Sport, outdoor en skate | Honkbalknuppel (€ 35) |
+| Sport, outdoor en skate | Honkbalknuppel (€ 35) en sportschoenen (€ 75, permanent 12% sneller lopen en rennen) |
+| Fietsenmaker | E-bike-motor (€ 180, permanent sneller accelereren en tot 58 km/u met Shift) |
+| Auto- en truckwerkplaats | Volledige autoreparatie (€ 60), ook voor je geparkeerde eigen auto |
+| Opticien, outdoor/bag en juwelier | Zichtbare zonnebril (€ 25), rugzak (€ 45) en gouden ketting (€ 90); na aankoop schakel je ze in de winkel aan of uit |
+| Boekhandel, antiek/collector en cadeauwinkel | Nijmeegs stripboek (€ 30), antieke meeuw (€ 50) en miniatuur Waalbrug (€ 40) als persistente verzamelitems |
 | Speelgoed, games en hobby | Rubberen kip (€ 15) |
 | Muziekzaak | Tamboerijn (€ 30) |
 | Snackbar | Frikandelkanon (€ 25) en discodel (€ 20) |
 | Horeca en feestzaken | Drankje (€ 5, één tipsy-niveau) en een rondje voor de zaak (€ 20) |
+
+Upgrades, accessoires en verzamelitems worden direct in `nijmegen3d.shop` bewaard. Energie en tipsy zijn tijdelijk en worden niet bewaard. Gekochte wapens en skins kun je zonder opnieuw te betalen opnieuw uitrusten of selecteren.
 
 Gekochte skins verander je ook via **Skin** in het menu. Ze gelden voor de loper, de fiets en de autokleur. **Standaard** en **NEC rood-groen** blijven gratis; een nieuwe game wist gekochte skins.
 
@@ -292,12 +300,12 @@ Alles in `js/`, zonder bundler:
 | Module | Wat |
 |---|---|
 | `main.js` | opstarten en laden, renderer, lucht en dag/nacht, weer, besturing (toetsenbord en touch), camera (ook eerste persoon, met wapen in beeld en vizier), HUD, minimap en kaart, menu's, plekken (`PLACES`), aanlegplaatsen, vliegveld, helipad, arrestatie |
-| `world.js` | terreinraster, tegels streamen, gebouwen met de gevelshader en contactschaduw, bomen, wegen, bruggen en decks, water, winkelpuien en terrassen, BGT-ondergrond met stoepranden, natuurkunde-queries (`surfaceAt`, `holdDeck`, `passable`, `roadNear`) |
+| `world.js` | terreinraster, tegels streamen, gebouwen met de gevelshader en contactschaduw, bomen, wegen, bruggen en decks, water, gedeelde winkelgeometrie en vrije-toegangsqueries, winkelpuien en terrassen, BGT-ondergrond met stoepranden, natuurkunde-queries (`surfaceAt`, `holdDeck`, `passable`, `roadNear`) |
 | `landmarks.js` | de handgemaakte gebouwen en hun zones |
 | `game.js` | de spellaag: lopen (`Walker`), fiets, voetgangers, verkeer, geparkeerde en dealerauto's, politie, treinen, klussen, spuiterijen, kruisjes, badeend en meeuwen |
 | `vehicles.js` | auto (met schade), vliegtuig, boot, meeuw, traumaheli en politieheli |
 | `weapons.js` | knuisten, zeldzame wapens, bloed, de discodel-party |
-| `shops.js` | winkelcatalogus, prijzen en het vinden van een winkel in de buurt |
+| `shops.js` | winkelcatalogus, prijzen, itemgroepen en het vinden van een vrij toegankelijke winkel in de buurt |
 | `quests.js` | de 23 questgevers |
 | `multiplayer.js` | samen spelen: peer-to-peer (Trystero), artifact-room en tabbladen |
 | `props.js` | straatmeubilair als instanced modellen |
@@ -315,7 +323,7 @@ Een paar dingen die handig zijn om te weten:
 - **Hoogte en natuurkunde.** `World.surfaceAt(x, z, yMax)` geeft het hoogste rijdbare oppervlak onder `yMax`. Dat is het terrein of een brugdek; waar decks overlappen wint het dek dat het dichtst bij je hoogte ligt. Extra vloeren, zoals de galerij van de Marikenstraat, voeg je toe met `World.addDeck`.
 - **BGT-ondergrond.** Binnen de gebieden uit `surf/index.json` tekent `buildRoads` geen wegstroken, stoepen en bermen voor wegen op maaiveldniveau. De BGT-vlakken (`buildSquares`) nemen het over, met stoepranden. De hartlijnen blijven voor verkeer, voetgangers en de markeringen op grote wegen.
 - **Doorgangen.** `WALKWAYS` in `world.js` maakt gebouwen begaanbaar langs een lijn (zoals de stationshal); de camera blijft daar binnen in de gang.
-- **Opslag.** Geld, records, wapens, klussen, instellingen en je naam staan in `localStorage` onder `nijmegen3d.*`.
+- **Opslag.** Geld, records, wapens, klussen, instellingen en je naam staan in `localStorage` onder `nijmegen3d.*`. Upgrades, gekochte en actieve accessoires en verzamelitems staan samen in `nijmegen3d.shop`.
 
 ## Ontwikkelen en testen
 
