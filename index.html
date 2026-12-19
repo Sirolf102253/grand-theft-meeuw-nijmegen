@@ -105,6 +105,7 @@ label.file input{position:absolute;width:1px;height:1px;opacity:0}
 .stop{margin-top:10px;width:100%}
 .danger{background:var(--red);border-color:var(--red)}
 #newGameConfirm,#intro{z-index:40}
+#install{z-index:50}
 #newGameConfirm .card,#intro .card{max-width:560px}
 #newGameConfirm p,#intro p{font-size:17px;line-height:1.55}
 #intro .kicker{color:var(--acc);font-weight:800;text-transform:uppercase;letter-spacing:1px;margin-bottom:8px}
@@ -153,7 +154,7 @@ body.touch .kb{display:none}
 #status{font-size:14px;opacity:.85;margin:8px 0 14px;color:#fff}
 #start{background:var(--acc);color:#111;border:0;font:800 24px 'Barlow Condensed',system-ui;min-height:54px;padding:0 40px;border-radius:12px;box-shadow:0 6px 0 #a88900}
 #startActions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
-#newGame{background:rgba(14,20,28,.75);font:800 18px 'Barlow Condensed',system-ui;min-height:54px}
+#newGame,#installStart{background:rgba(14,20,28,.75);font:800 18px 'Barlow Condensed',system-ui;min-height:54px}
 #newGame[hidden]{display:none}
 #picks{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;max-width:760px}
 @media (max-width:700px){#picks{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}#picks button{flex:none}#picks::before{display:none}}
@@ -344,7 +345,7 @@ body.touch .kb{display:none}
     <tr><td>Windmolens</td><td>Bij Beuningen, Persingen/Scherpenhuizen en Valburg/Homoet staan drie herkenbare windturbines met een hoge mast, gondel en drie automatisch draaiende wieken.</td></tr>
     <tr><td>Character</td><td>Bij een nieuwe game maak je in de intro je eigen character met een live voorbeeld: shirt, broek, huid, haar en kapsel. De standaardkleur is <b>Nijmeegs blauw</b>. Je character blijft bewaard, ook na herladen en een volgende nieuwe game.</td></tr>
     <tr><td>Inventory & loot</td><td>Open met <kbd>I</kbd> of de knop Rugzak je wapens en loot. Zoek naar <b>📦</b> voor items en geld en <b>🎁</b> voor wapens; neergeslagen voetgangers laten soms ook loot vallen. Rust wapens direct uit in de inventory en verkoop loot bij een winkel in de buurt. Je inventaris wordt in de browser bewaard.</td></tr>
-    <tr><td>Winkels</td><td>Loop naar een zichtbare winkel met een <b>🛍️</b> op de minimap en druk op <span class="kb"><kbd>F</kbd> </span>(of In/Uit); je moet een vrije toegang tot de pui hebben. Zoek en filter in het assortiment. Elke winkel heeft een eigen, uitgebreide catalogus met Nijmeegse humor: de bakker verkoopt een Waalbrug-tompouce en Mariken-meringue, de sportwinkel Vierdaagse-blarenpleisters, de dierenwinkel honden- en kattenbenodigdheden en Hunkemöller niet-expliciete lingerie-outfits in lokale edities. Eten en drinken hebben tijdelijke effecten, kleding en accessoires zijn zichtbaar en duurzame artikelen blijven in je verzameling. Voertuigen en andere interacties in de buurt krijgen voorrang.</td></tr>
+    <tr><td>Winkels</td><td>Loop naar een zichtbare winkel met een <b>🛍️</b> op de minimap en druk op <span class="kb"><kbd>F</kbd> </span>(of In/Uit); je moet een vrije toegang tot de pui hebben. Zoek en filter in het assortiment. Elke winkel heeft een eigen, uitgebreide catalogus met Nijmeegse humor: de bakker verkoopt een Waalbrug-tompouce en Mariken-meringue, de sportwinkel Vierdaagse-blarenpleisters, de dierenwinkel honden- en kattenbenodigdheden en Hunkemöller niet-expliciete lingerie-outfits in lokale edities. <b>Nijmeegs Jopie</b> is een speciale messenwinkel met een 🔪 op de kaart en vier uitrustbare messen. Eten en drinken hebben tijdelijke effecten, kleding en accessoires zijn zichtbaar en duurzame artikelen blijven in je verzameling. Voertuigen en andere interacties in de buurt krijgen voorrang.</td></tr>
     <tr><td>Eerste persoon</td><td>Druk <span class="kb"><kbd>C</kbd> </span>(of Camera in het menu) tot "Eerste persoon". <span class="kb">Klik in het beeld voor muisbesturing, Esc laat los. W/S lopen, A/D zijwaarts. </span>Op een telefoon sleep je om rond te kijken. Met een wapen zie je een vizier; het wordt rood als je iemand raakt. Met een pistool of werpwapen kijk je in de achtervolgcamera over je schouder mee.</td></tr>
     <tr><td>Samen spelen</td><td>In het menu onder "Samen spelen": zet online spelen aan, kies een naam, een kleur en eventueel een kamercode. Met dezelfde kamercode zien vrienden elkaar, waar ze ook spelen (GitHub Pages, artifact of lokaal). Zonder code zit je in de openbare lobby.</td></tr>
     <tr><td>Klusjes</td><td>Mensen met een geel <b>!</b> boven hun hoofd (❗ op de minimap) hebben een klusje voor je: loop naar ze toe, haal het spul op bij de winkel en breng het terug. Er zijn er 23 in Nijmegen en omstreken, van Tante Mien met haar kapotte huulbessem tot de bruid bij de Stevenskerk.</td></tr>
@@ -452,6 +453,7 @@ body.touch .kb{display:none}
     <div id="startActions">
       <button id="start" disabled>Even geduld</button>
       <button id="newGame" type="button" disabled hidden>Nieuwe game</button>
+      <button id="installStart" type="button">📲 Op startscherm zetten</button>
     </div>
     <div id="picks"></div>
     <div id="src">Bronnen: AHN, 3D BAG, BRT TOP10NL, CBS, PDOK luchtfoto, © OpenStreetMap-bijdragers</div>

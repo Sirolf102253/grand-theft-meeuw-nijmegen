@@ -681,7 +681,7 @@ function drawMinimap() {
     if (Math.hypot(shop[0] - veh.pos.x, shop[1] - veh.pos.z) >= 350) continue;
     const geometry = world.shopGeometry(shop);
     if (!geometry) continue;
-    icons.push({ x: geometry.entryX, z: geometry.entryZ, n: shop[7], i: '🛍️' }); shopIconCount++;
+    icons.push({ x: geometry.entryX, z: geometry.entryZ, n: shop[7], i: shop[7] === 'Nijmeegs Jopie' ? '🔪' : '🛍️' }); shopIconCount++;
   }
   for (const c of [...favCafes.map(c => ({ ...c, i: '🍺' })), ...icons]) {
     if (Math.hypot(c.x - veh.pos.x, c.z - veh.pos.z) > viewM * 0.7) continue;
@@ -728,14 +728,14 @@ const SHOP_ICON = { supermarket: '🛒', convenience: '🛒', bakery: '🥐', pa
   electronics: '📺', mobile_phone: '📱', computer: '💻', toys: '🧸', pet: '🐾', alcohol: '🍷', wine: '🍷', sports: '⚽', outdoor: '⛺', doityourself: '🔨', hardware: '🔨',
   paint: '🎨', furniture: '🛋️', interior_decoration: '🖼️', houseware: '🍳', kitchen: '🍳', car: '🚗', car_repair: '🔧', car_parts: '🔧', motorcycle: '🏍️', gift: '🎁',
   music: '🎵', photo: '📷', variety_store: '🛍️', department_store: '🏬', mall: '🏬', second_hand: '♻️', travel_agency: '✈️', bank: '🏦', copyshop: '🖨️',
-  laundry: '🧺', tailor: '🧵', cinema: '🎬', theatre: '🎭', massage: '💆', tobacco: '🚬', kiosk: '🗞️', smartshop: '🍄', cannabis: '🌿', funeral_directors: '⚱️' };
+  laundry: '🧺', tailor: '🧵', cinema: '🎬', theatre: '🎭', massage: '💆', tobacco: '🚬', kiosk: '🗞️', smartshop: '🍄', cannabis: '🌿', funeral_directors: '⚱️', knives: '🔪' };
 // words a player might type, in Dutch, for the kinds of shop
 const SHOP_WORDS = { supermarket: 'supermarkt boodschappen', convenience: 'buurtwinkel supermarkt', bakery: 'bakker brood', pastry: 'banketbakker taart', butcher: 'slager vlees',
   greengrocer: 'groenteboer groente fruit', cheese: 'kaas', fast_food: 'snackbar friet cafetaria', restaurant: 'restaurant eten', cafe: 'café koffie', pub: 'kroeg café bier',
   bar: 'bar kroeg', clothes: 'kleding kleren lingerie bh', shoes: 'schoenen', hairdresser: 'kapper', florist: 'bloemist bloemen', bicycle: 'fietsenmaker fiets', chemist: 'drogist',
   pharmacy: 'apotheek', optician: 'opticien bril', jewelry: 'juwelier', books: 'boekwinkel boeken', electronics: 'elektronica', mobile_phone: 'telefoon', computer: 'computer',
   toys: 'speelgoed', pet: 'dierenwinkel', alcohol: 'slijterij drank', wine: 'wijn slijterij', sports: 'sport', doityourself: 'bouwmarkt', hardware: 'ijzerwaren bouwmarkt',
-  paint: 'verf', furniture: 'meubels', music: 'muziek', ice_cream: 'ijs', department_store: 'warenhuis', variety_store: 'winkel' };
+  paint: 'verf', furniture: 'meubels', music: 'muziek', ice_cream: 'ijs', department_store: 'warenhuis', variety_store: 'winkel', knives: 'mes messen messenwinkel keukenmes broodmes zakmes vlindermes' };
 const mapView = { cx: SIZE / 2, cz: SIZE / 2, span: SIZE, mark: null };
 let mapFilter = 'all';
 function shopMatchesMapFilter(shop) {
@@ -1706,6 +1706,7 @@ async function installApp() {
   }
   openPanel('install');     // Safari and others: how to do it by hand
 }
+$('installStart').onclick = installApp;
 // the service worker that makes the game installable (not inside the Claude artifact)
 if ('serviceWorker' in navigator && !window.claude && (location.protocol === 'https:' || location.hostname === 'localhost')) {
   const hadController = !!navigator.serviceWorker.controller;
@@ -1871,7 +1872,7 @@ async function boot(saved) {
     await world.init(img, renderer);
     windmills = createWindmills(scene, terrain, meta.pois || []);
     world.setShops(shops);
-    allShops = shops.filter(sh => sh[7]).map(sh => ({ shop: sh, x: sh[0] + sh[2] * 2, z: sh[1] + sh[3] * 2, cat: sh[6], n: sh[7] }));
+    allShops = shops.filter(sh => sh[7]).map(sh => ({ shop: sh, x: sh[0] + sh[2] * 2, z: sh[1] + sh[3] * 2, cat: sh[7] === 'Nijmeegs Jopie' ? 'knives' : sh[6], n: sh[7] }));
     // ground surfaces from the BGT, loaded per tile with the buildings
     world.setSurfaceIndex(await fetch(BASE + 'surf/index.json').then(r => r.ok ? r.json() : null).catch(() => null));
     favCafes = shops.filter(s => FAV_CAFES.has(s[7])).map(s => ({ shop: s, x: s[0] + s[2] * 4, z: s[1] + s[3] * 4, cat: s[6], n: s[7] }));
