@@ -7,6 +7,7 @@
 // A room code makes a private room (the code is also the password of the introduction).
 import * as THREE from 'three';
 import { personMesh, horseMesh, trafficCarGeo, vcMat } from './game.js';
+import { WEAPONS } from './weapons.js';
 
 const COLORS = ['#e8336b', '#1e8ad8', '#2fb35a', '#f2a71a', '#8a4fd8', '#e0602a', '#17b3a8', '#d8d040'];
 const clean = (s, n = 18) => String(s ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, '').trim().slice(0, n);
@@ -70,7 +71,56 @@ function vehicleMesh(mode, color) {
 const APP = 'grand-theft-meeuw-nijmegen';
 const TRYSTERO = 'https://cdn.jsdelivr.net/npm/trystero@0.27.0/+esm';
 const MAX_PLAYERS = 12;
+const MAX_MONEY = 1000000000;
+const MAX_HEALTH = 100;
+const RESPAWN_SECONDS = 4;
+const DROP_TTL = 120000;
+const DROP_DISTANCE = 3.2;
 const MODES = ['foot', 'bike', 'horse', 'car', 'boat', 'plane', 'bird', 'heli', 'train', 'bus'];
+const money = (v) => Math.round((num(v, 0, MAX_MONEY) ?? 0) * 100) / 100;
+const sameMoney = (a, b) => Math.abs(a - b) < 0.001;
+const dropId = (v) => {
+  const id = clean(v, 80);
+  return id && id === String(v) ? id : null;
+};
+
+export function multiplayerDamage(id) {
+  const w = WEAPONS[id];
+  if (!w) return 0;
+  if (w.gun) return w.pellets ? 55 : 38;
+  if (w.ranged) return 24;
+  if (w.area) return 8;
+  return Math.max(6, Math.min(50, Math.round(8 + (w.power || 1) * 10)));
+}
+
+function multiplayerRange(w) {
+  return w.gun ? 45 : w.ranged ? 22 : w.area ? w.area : (w.reach || 1.6) + 0.4;
+}
+
+function moneyDropMesh(amount) {
+  const group = new THREE.Group();
+  const cash = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.32, 0.8), new THREE.MeshLambertMaterial({ color: 0x55c878 }));
+  cash.position.y = 0.35; group.add(cash);
+  const band = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.36, 0.18), new THREE.MeshLambertMaterial({ color: 0xe8f5b0 }));
+  band.position.y = 0.35; group.add(band);
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 12, 8, 1, true), new THREE.MeshBasicMaterial({ color: 0x70ff90, transparent: true, opacity: 0.2, depthWrite: false, blending: THREE.AdditiveBlending }));
+  beam.position.y = 6; group.add(beam);
+  const tag = nameTag(`€ ${Math.round(amount).toLocaleString('nl-NL')}`, '#8df07a');
+  tag.position.y = 1.55; tag.scale.set(3.2, 0.8, 1); group.add(tag);
+  group.userData.spinner = cash;
+  return group;
+}
+
+function disposeDrop(mesh) {
+  if (!mesh) return;
+  mesh.traverse(o => {
+    o.geometry?.dispose();
+    if (o.material) {
+      o.material.map?.dispose();
+      o.material.dispose();
+    }
+  });
+}
 
 export class Multiplayer {
   constructor(scene, api) {
@@ -80,6 +130,10 @@ export class Multiplayer {
     this.remote = new Map();          // player id -> { st, t, via }
     this.links = [];                  // active connections
     this.t = 0; this.sendT = 0;
+    this.health = MAX_HEALTH; this.dead = false; this.respawnT = 0; this.deathInfo = null;
+    this.localMoney = 0; this.localPlayer = null; this.localMode = 'foot';
+    this.drops = new Map(); this.dropSeq = 0; this.attackSeq = 0; this.dropSyncT = 0;
+    this.seenAttacks = new Map(); this.seenEvents = new Map();
     let saved = {};
     try { saved = JSON.parse(localStorage.getItem('nijmegen3d.mp')) || {}; } catch {}
     this.name = clean(saved.name) || 'Meeuw ' + Math.floor(100 + Math.random() * 900);
@@ -140,6 +194,7 @@ export class Multiplayer {
     this.links = [];
     for (const k of [...this.others.keys()]) this.drop(k);
     this.remote.clear();
+    this.clearDrops();
   }
   sendAll(d) { for (const l of this.links) { try { l.send(d); } catch {} } }
 
@@ -158,22 +213,278 @@ export class Multiplayer {
     const k = this.links.map(l => l.kind);
     return k.includes('net') ? 'internet' : k.includes('claude') ? 'Claude' : k.includes('tab') ? 'dit apparaat' : '';
   }
-  // how many others are here
-  count() { return this.others.size; }
+  count() { return this.remote.size; }
+  getMoney() { return money(this.api.getMoney ? this.api.getMoney() : this.localMoney); }
+  setMoney(value) {
+    const valueClean = money(value);
+    this.localMoney = valueClean;
+    if (this.api.setMoney) this.api.setMoney(valueClean);
+  }
+  addMoney(value) {
+    const amount = money(value);
+    if (this.api.addMoney) this.api.addMoney(amount);
+    else this.setMoney(this.getMoney() + amount);
+    this.localMoney = this.getMoney();
+  }
+  player() { return this.api.getPlayer?.() || this.localPlayer; }
+  mode() { return this.api.getMode?.() || this.localMode; }
+  hasSmartphone() { return this.api.hasSmartphone ? !!this.api.hasSmartphone() : true; }
+  players() {
+    return [...this.remote.entries()].map(([id, r]) => {
+      const o = this.others.get(id);
+      return { id, x: o?.group.position.x ?? r.st.x, y: o?.group.position.y ?? r.st.y, z: o?.group.position.z ?? r.st.z, n: r.st.n, c: r.st.c, money: r.st.money, hp: r.st.hp, dead: r.st.dead, m: r.st.m };
+    });
+  }
+  leaderboard() {
+    if (!this.enabled || !this.remote.size) return [];
+    return [{ id: this.id, n: this.name, c: this.color, money: this.getMoney(), hp: this.health, dead: this.dead, self: true }, ...this.players()]
+      .sort((a, b) => b.money - a.money || a.n.localeCompare(b.n));
+  }
+  mapDots() {
+    if (!this.hasSmartphone()) return [];
+    return this.players().map(o => ({ x: o.x, z: o.z, c: o.c, n: o.n, dead: o.dead }));
+  }
+  dots() { return this.mapDots(); }
+  dropDots() { return [...this.drops.values()].filter(d => !d.claimed && !d.expired).map(d => ({ x: d.x, z: d.z, i: '💶', amount: d.amount, id: d.id })); }
 
-  // a state that came in from somewhere: check it before it touches the scene
+  eventSeen(key, ttl = 30000) {
+    const now = performance.now();
+    if (this.seenEvents.has(key)) return true;
+    this.seenEvents.set(key, now);
+    for (const [k, t] of this.seenEvents) if (now - t > ttl) this.seenEvents.delete(k);
+    return false;
+  }
+  serializeDrop(d) { return { dropId: d.id, owner: d.owner, amount: d.amount, x: d.x, y: d.y, z: d.z, createdAt: d.createdAt }; }
+  validDrop(data) {
+    if (!data || typeof data !== 'object') return null;
+    const id = dropId(data.dropId), owner = clean(data.owner, 16);
+    const amount = num(data.amount, 0, MAX_MONEY), x = num(data.x, -500, 17500), y = num(data.y, -50, 2000), z = num(data.z, -500, 17500);
+    const createdAt = num(data.createdAt, 0, 4e12);
+    if (!id || !owner || owner !== String(data.owner) || amount === null || amount <= 0 || x === null || y === null || z === null || createdAt === null) return null;
+    return { id, owner, amount: money(amount), x, y, z, createdAt };
+  }
+  addDrop(data, claimed = false, winner = null) {
+    if (!data || this.drops.has(data.id)) return this.drops.get(data.id) || null;
+    const d = { ...data, claimed, expired: false, winner, completed: false, credited: false, mesh: null, lastClaim: 0, receivedAt: performance.now() };
+    if (!claimed) {
+      d.mesh = moneyDropMesh(d.amount);
+      d.mesh.position.set(d.x, d.y, d.z);
+      this.scene.add(d.mesh);
+    }
+    this.drops.set(d.id, d);
+    this.onChange?.();
+    return d;
+  }
+  removeDropMesh(d) {
+    if (!d?.mesh) return;
+    this.scene.remove(d.mesh);
+    disposeDrop(d.mesh);
+    d.mesh = null;
+  }
+  clearDrops() {
+    for (const d of this.drops.values()) this.removeDropMesh(d);
+    this.drops.clear();
+  }
+  authorityFor(d) {
+    if (d.owner === this.id || this.remote.has(d.owner)) return d.owner;
+    return [this.id, ...this.remote.keys()].sort()[0] || d.owner;
+  }
+  isAuthority(d) { return this.authorityFor(d) === this.id; }
+  sendClaimed(d) {
+    if (!d.winner) return;
+    this.sendAll({ type: 'claimed', id: this.id, authority: this.id, drop: this.serializeDrop(d), winner: d.winner });
+  }
+  completeClaim(d, winner) {
+    if (!d || d.completed || d.expired) return;
+    d.claimed = true; d.completed = true; d.winner = winner;
+    this.removeDropMesh(d);
+    if (winner === this.id && !d.credited) {
+      d.credited = true;
+      this.addMoney(d.amount);
+      this.api.toast?.(`💶 Je hebt € ${Math.round(d.amount).toLocaleString('nl-NL')} opgepakt!`);
+      this.api.onClaim?.(d.amount, d);
+    }
+    this.sendT = 0;
+    this.onChange?.();
+  }
+  authorizeClaim(d, winner) {
+    if (!d || d.expired) return;
+    if (d.completed) { if (d.winner) this.sendClaimed(d); return; }
+    if (winner !== this.id && !this.remote.has(winner)) return;
+    d.winner = winner;
+    this.sendClaimed(d);
+    this.completeClaim(d, winner);
+  }
+  receiveDrop(d, sender) {
+    const data = this.validDrop(d.drop || d);
+    if (!data) return;
+    const existing = this.drops.get(data.id);
+    if (existing) {
+      if (sender !== existing.owner && sender !== this.authorityFor(existing)) return;
+      if (!sameMoney(existing.amount, data.amount) || existing.owner !== data.owner) return;
+      return;
+    }
+    if (sender !== data.owner && sender !== this.authorityFor(data)) return;
+    this.addDrop(data);
+  }
+  receiveClaim(d) {
+    if (d.target !== this.id || !dropId(d.dropId)) return;
+    const drop = this.drops.get(d.dropId);
+    if (!drop || drop.expired || !this.isAuthority(drop) || d.owner !== drop.owner) return;
+    if (drop.completed) { this.sendClaimed(drop); return; }
+    const claimant = this.remote.get(d.id);
+    if (!claimant || claimant.st.dead) return;
+    const x = num(d.x, -500, 17500), y = num(d.y, -50, 2000), z = num(d.z, -500, 17500);
+    if (x === null || y === null || z === null) return;
+    const remoteDistance = Math.hypot(claimant.st.x - drop.x, claimant.st.z - drop.z);
+    const eventDistance = Math.hypot(x - drop.x, z - drop.z);
+    if (remoteDistance > DROP_DISTANCE + 3 || eventDistance > DROP_DISTANCE + 3 || Math.abs(y - drop.y) > 5 || Math.abs(claimant.st.y - drop.y) > 5) return;
+    this.authorizeClaim(drop, d.id);
+  }
+  receiveClaimed(d) {
+    const winner = clean(d.winner, 16);
+    if (d.authority !== d.id || !d.drop || !winner || winner !== String(d.winner)) return;
+    const data = this.validDrop(d.drop);
+    if (!data) return;
+    let drop = this.drops.get(data.id);
+    if (!drop) {
+      if (d.id !== data.owner && d.id !== this.authorityFor(data)) return;
+      drop = this.addDrop(data, true, winner);
+    }
+    if (!drop || drop.expired || !sameMoney(drop.amount, data.amount) || drop.owner !== data.owner) return;
+    if (d.id !== drop.owner && d.id !== this.authorityFor(drop)) return;
+    if (drop.completed && drop.winner !== winner) return;
+    this.completeClaim(drop, winner);
+  }
+  receiveDeath(d) {
+    const eventId = clean(d.eventId, 80);
+    if (d.victim !== d.id || !eventId || eventId !== String(d.eventId) || (d.killer !== null && typeof d.killer !== 'string')) return;
+    const x = num(d.x, -500, 17500), y = num(d.y, -50, 2000), z = num(d.z, -500, 17500), amount = num(d.amount, 0, MAX_MONEY);
+    if (x === null || y === null || z === null || amount === null) return;
+    const r = this.remote.get(d.id);
+    if (r && !r.st.dead && amount > r.st.money + 0.001) return;
+    let drop = null;
+    if (d.drop) {
+      drop = this.validDrop(d.drop);
+      if (!drop || drop.owner !== d.id || !sameMoney(drop.amount, amount) || Math.abs(drop.x - x) > 0.01 || Math.abs(drop.y - y) > 0.01 || Math.abs(drop.z - z) > 0.01) return;
+    }
+    if ((amount > 0) !== !!drop) return;
+    if (d.killer === d.id) return;
+    if (this.eventSeen(`death:${d.id}:${eventId}`)) return;
+    if (r) Object.assign(r.st, { x, y, z, dead: true, hp: 0, money: 0 });
+    if (drop) this.receiveDrop({ ...d, drop: d.drop }, d.id);
+    if (d.killer === this.id) {
+      this.api.onKill?.(r?.st.n || clean(d.name) || 'een speler', money(amount));
+      this.api.toast?.(`💀 Je hebt ${r?.st.n || clean(d.name) || 'een speler'} neergeslagen!`);
+    }
+    this.onChange?.();
+  }
+  receiveHit(d) {
+    if (d.target !== this.id || this.dead || typeof d.attackId !== 'string' || !d.attackId || d.attackId.length > 80) return;
+    const attacker = this.remote.get(d.id), w = WEAPONS[d.weapon];
+    if (!attacker || attacker.st.dead || !w) return;
+    const key = `${d.id}:${d.attackId}`;
+    if (this.seenAttacks.has(key)) return;
+    const x = num(d.x, -500, 17500), y = num(d.y, -50, 2000), z = num(d.z, -500, 17500);
+    const p = this.player()?.pos;
+    if (x === null || y === null || z === null || !p) return;
+    const distance = Math.hypot(attacker.st.x - p.x, attacker.st.z - p.z);
+    const tolerance = w.gun ? 7 : w.ranged ? 6 : 3;
+    if (distance > multiplayerRange(w) + tolerance || Math.abs(attacker.st.y - p.y) > 5 || Math.hypot(x - attacker.st.x, z - attacker.st.z) > 18) return;
+    const damage = multiplayerDamage(d.weapon);
+    if (!damage || (d.damage !== undefined && !sameMoney(num(d.damage, 0, MAX_HEALTH) ?? -1, damage))) return;
+    this.seenAttacks.set(key, performance.now());
+    for (const [k, t] of this.seenAttacks) if (performance.now() - t > 15000) this.seenAttacks.delete(k);
+    this.health = Math.max(0, this.health - damage);
+    this.api.onDamage?.(damage, attacker.st.n);
+    this.sendT = 0;
+    this.sendAll({ type: 'hitAck', id: this.id, target: d.id, attackId: d.attackId, damage, killed: this.health <= 0 });
+    if (this.health <= 0) this.die(d.id);
+    this.onChange?.();
+  }
+  receiveHitAck(d) {
+    if (d.target !== this.id || !this.remote.has(d.id) || typeof d.attackId !== 'string') return;
+    if (this.eventSeen(`ack:${d.id}:${d.attackId}`)) return;
+    const damage = num(d.damage, 0, MAX_HEALTH);
+    if (damage === null) return;
+    this.api.onHitConfirmed?.(d.id, damage, d.killed === true);
+  }
+  attack(player, weaponId, w = WEAPONS[weaponId]) {
+    if (!this.enabled || !this.online || this.dead || !player?.pos || !w) return 0;
+    const range = multiplayerRange(w), fx = Math.sin(player.heading || 0), fz = Math.cos(player.heading || 0);
+    const targets = [];
+    for (const [id, r] of this.remote) {
+      if (r.st.dead) continue;
+      const dx = r.st.x - player.pos.x, dz = r.st.z - player.pos.z, distance = Math.hypot(dx, dz);
+      if (distance > range + 1.5 || distance < 0.15 || Math.abs(r.st.y - player.pos.y) > 3) continue;
+      const cos = (dx * fx + dz * fz) / distance;
+      if (!w.area && cos < (w.gun ? 0.985 - 0.5 / distance : w.ranged ? 0.96 : 0.35)) continue;
+      targets.push({ id, distance });
+    }
+    targets.sort((a, b) => a.distance - b.distance);
+    const selected = w.gun || w.ranged ? targets.slice(0, 1) : targets.slice(0, w.area ? 12 : 4);
+    const attackId = `${this.id}-${++this.attackSeq}-${Date.now().toString(36)}`;
+    for (const target of selected) this.sendAll({ type: 'hit', id: this.id, target: target.id, attackId, weapon: weaponId, damage: multiplayerDamage(weaponId), x: player.pos.x, y: player.pos.y, z: player.pos.z, h: player.heading || 0 });
+    return selected.length;
+  }
+  aimTarget(player, weaponId, w = WEAPONS[weaponId]) {
+    if (!this.enabled || !this.online || !player?.pos || !w) return null;
+    const range = multiplayerRange(w), fx = Math.sin(player.heading || 0), fz = Math.cos(player.heading || 0);
+    let best = null, bestDistance = Infinity;
+    for (const [id, r] of this.remote) {
+      if (r.st.dead) continue;
+      const dx = r.st.x - player.pos.x, dz = r.st.z - player.pos.z, distance = Math.hypot(dx, dz);
+      if (distance > range || distance < 0.15 || distance >= bestDistance || Math.abs(r.st.y - player.pos.y) > 3) continue;
+      const cos = (dx * fx + dz * fz) / distance;
+      if (!w.area && cos < (w.gun ? 0.985 - 0.5 / distance : w.ranged ? 0.96 : 0.35)) continue;
+      best = { id, pos: { x: r.st.x, y: r.st.y, z: r.st.z }, state: 'remote', remote: true }; bestDistance = distance;
+    }
+    return best;
+  }
+  die(killerId = null) {
+    if (this.dead) return;
+    const p = this.player()?.pos || { x: 0, y: 0, z: 0 };
+    const amount = this.getMoney();
+    this.dead = true; this.health = 0; this.respawnT = RESPAWN_SECONDS;
+    this.deathInfo = { killerId, amount, x: p.x, z: p.z };
+    this.setMoney(0);
+    let drop = null;
+    if (amount > 0) {
+      const data = { id: `${this.id}-drop-${Date.now().toString(36)}-${++this.dropSeq}`, owner: this.id, amount, x: p.x, y: p.y, z: p.z, createdAt: Date.now() };
+      drop = this.addDrop(data);
+      this.sendAll({ type: 'drop', id: this.id, drop: this.serializeDrop(drop) });
+    }
+    this.sendAll({ type: 'death', id: this.id, eventId: `${this.id}-${Date.now().toString(36)}-${this.dropSeq}`, victim: this.id, killer: killerId, name: this.name, amount, x: p.x, y: p.y, z: p.z, drop: drop ? this.serializeDrop(drop) : null });
+    this.api.onDeath?.(this.deathInfo);
+    this.sendT = 0; this.onChange?.();
+  }
+  respawn() {
+    if (!this.dead) return;
+    this.dead = false; this.health = MAX_HEALTH; this.respawnT = 0; this.deathInfo = null;
+    this.api.respawnPlayer?.();
+    this.sendT = 0; this.onChange?.();
+  }
+  resetLocal() {
+    this.dead = false; this.health = MAX_HEALTH; this.respawnT = 0; this.deathInfo = null; this.sendT = 0;
+  }
   ingest(d, via) {
     if (!d || typeof d !== 'object' || typeof d.id !== 'string' || d.id === this.id || d.id.length > 16) return;
     if (d.bye) { this.remote.delete(d.id); this.drop(d.id); this.onChange?.(); return; }
+    if (d.type === 'hit') { this.receiveHit(d); return; }
+    if (d.type === 'hitAck') { this.receiveHitAck(d); return; }
+    if (d.type === 'death') { this.receiveDeath(d); return; }
+    if (d.type === 'drop') { this.receiveDrop(d, d.id); return; }
+    if (d.type === 'claim') { this.receiveClaim(d); return; }
+    if (d.type === 'claimed') { this.receiveClaimed(d); return; }
+    if (d.type) return;
     const x = num(d.x, -500, 17500), y = num(d.y, -50, 2000), z = num(d.z, -500, 17500);
     if (x === null || y === null || z === null) return;
     const isNew = !this.remote.has(d.id);
     if (isNew && this.remote.size >= MAX_PLAYERS) return;
-    this.remote.set(d.id, {
-      st: { x, y, z, h: num(d.h, -1e3, 1e3) ?? 0, m: MODES.includes(d.m) ? d.m : 'foot', s: num(d.s, 0, 400) ?? 0, n: clean(d.n) || 'Speler', c: COLORS.includes(d.c) ? d.c : '#cccccc' },
-      t: performance.now(), via,
-    });
-    if (isNew) this.onChange?.();
+    const previous = this.remote.get(d.id);
+    const st = { x, y, z, h: num(d.h, -1e3, 1e3) ?? 0, m: MODES.includes(d.m) ? d.m : 'foot', s: num(d.s, 0, 400) ?? 0, n: clean(d.n) || 'Speler', c: COLORS.includes(d.c) ? d.c : '#cccccc', money: typeof d.money === 'number' ? money(d.money) : previous?.st.money ?? 0, hp: typeof d.hp === 'number' ? num(d.hp, 0, MAX_HEALTH) ?? MAX_HEALTH : previous?.st.hp ?? MAX_HEALTH, dead: typeof d.dead === 'boolean' ? d.dead : previous?.st.dead ?? false };
+    this.remote.set(d.id, { st, t: performance.now(), via });
+    if (isNew || !previous || previous.st.money !== st.money || previous.st.hp !== st.hp || previous.st.dead !== st.dead || previous.st.n !== st.n || previous.st.c !== st.c) this.onChange?.();
   }
 
   drop(id) {
@@ -182,42 +493,73 @@ export class Multiplayer {
     this.scene.remove(o.group);
     this.others.delete(id);
   }
-
+  sendState(veh = this.player(), mode = this.mode()) {
+    if (!veh?.pos) return;
+    const p = veh.pos;
+    this.sendAll({ id: this.id, x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10, z: Math.round(p.z * 10) / 10, h: Math.round((veh.heading || 0) * 100) / 100, m: mode, s: Math.round(Math.abs(veh.speed || 0)), n: this.name, c: this.color, money: this.getMoney(), hp: Math.round(this.health), dead: this.dead });
+  }
+  updateDrops(dt) {
+    const now = performance.now(), p = this.player()?.pos, mode = this.mode();
+    for (const d of [...this.drops.values()]) {
+      const age = Date.now() - d.createdAt;
+      if (!d.completed && age > DROP_TTL) {
+        d.expired = true; d.completed = true; this.removeDropMesh(d); this.onChange?.(); continue;
+      }
+      if (d.completed && age > DROP_TTL + 300000) { this.removeDropMesh(d); this.drops.delete(d.id); continue; }
+      if (!d.mesh) continue;
+      d.mesh.userData.spinner.rotation.y += dt * 2.5;
+      d.mesh.position.y = d.y + Math.sin(this.t * 3 + d.x) * 0.12;
+      if (d.claimed || d.expired || this.dead || mode !== 'foot' || !p || Math.hypot(p.x - d.x, p.z - d.z) > DROP_DISTANCE || Math.abs(p.y - d.y) > 4) continue;
+      if (now - d.lastClaim < 800) continue;
+      d.lastClaim = now;
+      const authority = this.authorityFor(d);
+      if (authority === this.id) this.authorizeClaim(d, this.id);
+      else this.sendAll({ type: 'claim', id: this.id, target: authority, owner: d.owner, dropId: d.id, x: p.x, y: p.y, z: p.z });
+    }
+  }
   update(dt, veh, mode) {
     this.t += dt;
-    if (!this.links.length) return;
-    // share where I am, ten times a second
-    this.sendT -= dt;
-    if (this.sendT <= 0) {
-      this.sendT = 0.1;
-      const p = veh.pos;
-      this.sendAll({ id: this.id, x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10, z: Math.round(p.z * 10) / 10, h: Math.round((veh.heading || 0) * 100) / 100, m: mode, s: Math.round(Math.abs(veh.speed || 0)), n: this.name, c: this.color });
+    this.localPlayer = veh; this.localMode = mode;
+    if (this.dead) {
+      this.respawnT -= dt;
+      if (this.respawnT <= 0) {
+        this.respawn();
+        veh = this.player(); mode = this.mode();
+        this.localPlayer = veh; this.localMode = mode;
+      }
     }
-    // players in the artifact room arrive as presence
+    this.updateDrops(dt);
+    if (!this.links.length) return;
+    this.sendT -= dt;
+    if (this.sendT <= 0) { this.sendT = 0.1; this.sendState(veh, mode); }
     for (const l of this.links) {
       if (l.kind !== 'claude') continue;
       for (const peer of l.room.peers()) if (!peer.sameTab && peer.kind === 'viewer' && peer.presence?.s) this.ingest(peer.presence.s, 'claude');
     }
-    // whoever has been quiet for six seconds has gone
     const now = performance.now();
     for (const [id, r] of this.remote) if (now - r.t > 6000) { this.remote.delete(id); this.drop(id); this.onChange?.(); }
+    this.dropSyncT -= dt;
+    if (this.dropSyncT <= 0) {
+      this.dropSyncT = 2;
+      for (const d of this.drops.values()) if (!d.completed && this.isAuthority(d)) this.sendAll({ type: 'drop', id: this.id, drop: this.serializeDrop(d) });
+    }
     for (const [id, r] of this.remote) {
-      const { x, y, z, h, m, c: color, n: name } = r.st;
+      const { x, y, z, h, m, c: color, n: name, dead, hp } = r.st;
       let o = this.others.get(id);
-      if (!o || o.mode !== m || o.color !== color || o.name !== name) {
+      if (!o || o.mode !== m || o.color !== color || o.name !== name || o.dead !== dead) {
         if (o) this.scene.remove(o.group);
         const group = new THREE.Group();
         const body = vehicleMesh(m, color); group.add(body);
-        const tag = nameTag(name, color);
+        const tag = nameTag(name + (dead ? ' 💀' : ''), color);
         tag.position.y = m === 'car' ? 3 : m === 'plane' || m === 'heli' ? 4 : 2.7; group.add(tag);
-        group.position.set(x, y, z); group.rotation.y = h;
+        group.position.set(x, y, z); group.rotation.y = h; group.rotation.z = dead ? Math.PI / 2 : 0;
         this.scene.add(group);
-        o = { group, body, mode: m, color, name, phase: 0 };
+        o = { group, body, mode: m, color, name, dead, hp, phase: 0 };
         this.others.set(id, o);
       }
-      Object.assign(o, { x, y, z, h, s: r.st.s });
+      Object.assign(o, { x, y, z, h, s: r.st.s, dead, hp });
+      o.group.rotation.z = dead ? Math.PI / 2 : 0;
     }
-    // glide towards the latest position, so ten updates a second look smooth
     const a = 1 - Math.exp(-dt * 10);
     for (const o of this.others.values()) {
       const G = o.group;
@@ -235,6 +577,4 @@ export class Multiplayer {
       if (b.userData.rotor) b.userData.rotor.rotation.y += dt * 30;
     }
   }
-  // minimap and the menu list
-  dots() { return [...this.others.values()].map(o => ({ x: o.group.position.x, z: o.group.position.z, c: o.color, n: o.name })); }
 }

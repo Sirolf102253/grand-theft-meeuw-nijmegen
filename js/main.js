@@ -274,6 +274,13 @@ function tickClock(dt) {
 // ------------------------------------------------------------------ input
 const keys = new Set();
 const input = { x: 0, y: 0, boost: false, slow: false, action: false, up: false, down: false };
+function useHorn() {
+  if (mode === 'bike') sound.bell();
+  else if (mode === 'bird') sound.gull();
+  else if (mode === 'horse') sound.tone?.('sawtooth', 620, 180, 0.32, 0.16);
+  else if (mode === 'foot') { sound.he(); game?.honk(veh); }
+  else { sound.horn(); game?.honk(veh); }
+}
 addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT') return;
   if ($('intro').classList.contains('show')) return;
@@ -289,14 +296,10 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyN') cycleTime();
   if (e.code === 'KeyB') cycleWeather();
   if (e.code === 'KeyR') respawn();
-  if (e.code === 'KeyT') {
-    if (mode === 'bike') sound.bell(); else if (mode === 'bird') sound.gull();
-    else if (mode === 'horse') sound.tone?.('sawtooth', 620, 180, 0.32, 0.16);
-    else { sound.horn(); game?.honk(veh); }
-  }
+  if (e.code === 'KeyT') useHorn();
   if (e.code === 'KeyF') { if (mode === 'bird') toggleGull(); else toggleEnter(); }
   if (e.code === 'Digit4') toggleGull();
-  if (e.code === 'KeyG' && mode === 'foot' && !paused) weapons?.attack(veh);
+  if (e.code === 'KeyG' && mode === 'foot' && !paused && !mp?.dead) weapons?.attack(veh);
   if (e.code === 'KeyX' && !paused) { weapons?.cycle(); syncWeapon(); }
   if (e.code === 'KeyJ') openJobs();
   if (e.code === 'KeyI') toggleInventory();
@@ -557,8 +560,11 @@ function areaAt(x, z) {
   return null;
 }
 
-let hudT = 0;
+let hudT = 0, mapT = 0;
 function updateHud(dt) {
+  mapT -= dt;
+  if (mapT <= 0 && $('map').classList.contains('show')) { mapT = 1; drawMap(); }
+  if (mode !== 'bird' && vehicles.bird.message) { toast(vehicles.bird.message); vehicles.bird.message = null; }
   if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').classList.remove('show'); }
   if (veh.message) {
     const msg = veh.message;
@@ -574,6 +580,7 @@ function updateHud(dt) {
   hudT -= dt;
   if (hudT <= 0) {
     hudT = 0.4;
+    renderLeaderboard();
     syncWeapon();
     const a = areaAt(veh.pos.x, veh.pos.z);
     const zone = inTippelzone(veh.pos.x, veh.pos.z) ? TIPPELZONE : null;
@@ -585,6 +592,24 @@ function updateHud(dt) {
   drawMinimap();
   // money, wanted level, job, hints
   $('money').textContent = '€ ' + game.money.toLocaleString('nl-NL');
+  if (mp) {
+    const showHealth = mp.enabled && mp.online;
+    $('mpHealth').classList.toggle('show', showHealth);
+    $('mpHealthText').textContent = mp.dead ? '💀 Neergestreken' : `❤️ ${Math.ceil(mp.health)}`;
+    $('mpHealthFill').style.width = `${Math.max(0, Math.min(100, mp.health))}%`;
+    $('mpDeath').classList.toggle('show', mp.dead);
+    if (mp.dead) {
+      const killer = mp.deathInfo?.killerId ? mp.players().find(p => p.id === mp.deathInfo.killerId)?.n : null;
+      const dropped = mp.deathInfo?.amount > 0 ? `€ ${Math.round(mp.deathInfo.amount).toLocaleString('nl-NL')} gedropt` : 'Geen geld om te droppen';
+      $('mpDeathInfo').textContent = `${killer ? `Door ${killer} · ` : ''}${dropped} · respawn over ${Math.max(0, Math.ceil(mp.respawnT))} s`;
+    }
+  }
+  const gull = vehicles.bird;
+  const gullEnergy = Math.max(0, Math.min(100, gull.energy));
+  $('gullEnergy').classList.toggle('show', mode === 'bird' || gullEnergy < 99.5);
+  $('gullEnergy').classList.toggle('low', gullEnergy < 25 || gull.exhausted);
+  $('gullEnergyFill').style.width = `${gullEnergy}%`;
+  $('gullEnergyText').textContent = gull.exhausted ? 'Rust even' : `${Math.ceil(gullEnergy)}%`;
   $('fries').textContent = game.fries ? `Gejatte friet: ${game.fries}` : '';
   $('crosses').textContent = game.got.size ? `✚ ${game.got.size}/${game.crosses.length} kruisjes` : '';
   $('energy').textContent = game.energyT > 0 ? `⚡ Energie: ${Math.ceil(game.energyT)} s` : '';
@@ -673,6 +698,7 @@ function drawMinimap() {
   for (const q of quests?.dots(veh.pos.x, veh.pos.z, viewM * 0.7) || []) icons.push({ x: q.x, z: q.z, i: '❗' });
   for (const q of game?.transitDots(veh.pos.x, veh.pos.z, viewM * 0.7) || []) icons.push({ x: q.x, z: q.z, n: q.n, i: q.kind === 'train' ? '🚆' : '🚌' });
   for (const q of loot?.dots(veh.pos.x, veh.pos.z, viewM * 0.7) || []) icons.push(q);
+  for (const q of mp?.dropDots() || []) icons.push(q);
   icons.push({ x: MANEGE.x, z: MANEGE.z, i: '🐴' });
   icons.push({ x: 11555, z: 10067.4, i: '☀️' });
   let shopIconCount = 0;
@@ -814,6 +840,17 @@ function drawMap() {
     mapCtx.strokeStyle = '#ffd400'; mapCtx.lineWidth = 3 * dpr;
     mapCtx.beginPath(); mapCtx.arc(X(mapView.mark.x), Z(mapView.mark.z), 14 * dpr, 0, 7); mapCtx.stroke();
   }
+  for (const o of mp?.mapDots() || []) {
+    const x = X(o.x), y = Z(o.z);
+    if (x < 0 || y < 0 || x > W || y > W) continue;
+    mapCtx.fillStyle = o.c; mapCtx.strokeStyle = '#fff'; mapCtx.lineWidth = 2 * dpr;
+    mapCtx.beginPath(); mapCtx.arc(x, y, 7 * dpr, 0, 7); mapCtx.fill(); mapCtx.stroke();
+    label(`${o.n}${o.dead ? ' 💀' : ''}`, x, y - 12 * dpr, `700 ${11 * dpr}px Barlow, system-ui`, '#fff');
+  }
+  for (const d of mp?.dropDots() || []) {
+    const x = X(d.x), y = Z(d.z);
+    if (x >= 0 && y >= 0 && x <= W && y <= W) label('💶', x, y, `${16 * dpr}px system-ui`, '#8df07a');
+  }
   mapCtx.save();
   mapCtx.translate(X(veh.pos.x), Z(veh.pos.z));
   mapCtx.rotate(-veh.heading + Math.PI);
@@ -929,12 +966,13 @@ function syncModeUI() {
   $('bAction').textContent = { car: 'Rem', plane: 'Rem', boat: 'Stop', bird: 'Flap', foot: 'Spring', bike: 'Rem', horse: 'Spring', train: '–', bus: '–', heli: 'Stijg' }[mode];
   $('bBoost').textContent = { car: 'Turbo', plane: 'Gas', boat: 'Turbo', bird: 'Snel', foot: 'Rennen', bike: 'E-bike', horse: 'Galop', train: '–', bus: '–', heli: isTouch ? 'Daal' : 'Snel' }[mode];
   if (mode === 'bike' && ownedUpgrades.has('ebike')) $('bBoost').textContent = 'E-bike +';
-  $('bHorn').textContent = mode === 'bike' ? 'Bel' : mode === 'bird' ? 'Krijs' : mode === 'horse' ? 'Hinik' : 'Toeter';
+  $('bHorn').textContent = mode === 'bike' ? 'Bel' : mode === 'bird' ? 'Krijs' : mode === 'horse' ? 'Hinik' : mode === 'foot' ? 'Hé!' : 'Toeter';
   $('bEnter').textContent = mode === 'foot' ? 'In' : 'Uit';
   $('bEnter').style.display = '';
   $('gullBtn').textContent = mode === 'bird' ? 'Lopen' : 'Meeuw';
 }
 function setMode(m, x = veh?.pos.x, z = veh?.pos.z) {
+  if (m === 'bird' && mode !== 'bird' && vehicles.bird && (vehicles.bird.exhausted || vehicles.bird.energy < 10)) { toast('Je meeuw is nog moe; rust eerst even op de grond'); return false; }
   if (mode === 'train' || mode === 'bus') { game.ride = null; transitRide.tr = null; transitRide.kind = null; transitRide.lastExit = null; veh = null; mode = 'foot'; }
   if (mode === 'horse' && m !== 'horse' && activeHorseSpot) {
     const spot = activeHorseSpot, horse = vehicles.horse;
@@ -954,10 +992,12 @@ function setMode(m, x = veh?.pos.x, z = veh?.pos.z) {
   cam.init = false;
   sound.whoosh();
   toast({ bike: 'Fiets: Shift is de e-bike, T de bel', car: 'Auto: rijden', horse: 'Paard: Shift is galop, Spatie is springen', plane: 'Vliegtuig: omhoog = stijgen', boat: 'Boot: vaar over de Waal', bird: 'Vogel: flap om te stijgen', foot: 'Lopen: F om in een auto te stappen' }[m]);
+  return true;
 }
 
 // get out of the car, or into your own or someone else's
 function toggleEnter() {
+  if (mp?.dead) return;
   const car = vehicles.car, foot = vehicles.foot, bike = vehicles.bike;
   if (mode === 'horse') { dismountHorse(); return; }
   if (mode === 'bike') {
@@ -1125,6 +1165,7 @@ function placeVehicle(x, z, heading) {
 }
 
 function teleport(x, z, forceMode) {
+  if (mp?.dead) return;
   sound.whoosh();
   // a boat place: arrive on the quay next to the boat moored there
   if (forceMode === 'boat') { const mo = nearestMooring(x, z); if (mo) { x = mo.lx; z = mo.lz; } forceMode = 'foot'; }
@@ -1189,7 +1230,7 @@ function boatNear(x, z) { return moorings.find(m => m.boat.mesh.parent && Math.h
 function planeNear(x, z) { return airPlane && airPlane.visible && Math.hypot(AIRFIELD.x - x, AIRFIELD.z - z) < 20; }
 
 function respawn() {
-  if (mode === 'train' || mode === 'bus') return;
+  if (mp?.dead || mode === 'train' || mode === 'bus') return;
   const alt = veh.pos.y - terrain.heightAt(veh.pos.x, veh.pos.z);
   if (mode === 'plane') veh.place(veh.pos.x, veh.pos.z, veh.heading, Math.max(alt, 250));
   else if (mode === 'bird') veh.place(veh.pos.x, veh.pos.z, veh.heading, Math.max(alt, 40));
@@ -1201,6 +1242,7 @@ function respawn() {
 
 const START = { x: 12080, z: 10180, h: Math.PI };
 function resetToStart() {
+  if (mp?.dead) return;
   game?.reset();
   setMode('car', START.x, START.z);
   cam.mode = 0; cam.zoom = 1; cam.yaw = 0;
@@ -1443,6 +1485,7 @@ function buyShopItem(item) {
     toast(`${item.name} ${activeAccessories.has(item.id) ? 'opgezet' : 'afgezet'}`);
   } else if (item.kind === 'collectible') {
     ownedCollectibles.add(item.id); saveShopInventory();
+    if (item.id === 'smartphone') renderMultiplayer();
     toast(`${item.name} toegevoegd aan je verzameling`);
   } else if (item.kind === 'energy') {
     game.energyT = Math.min(180, game.energyT + item.duration); syncPlayerEffects();
@@ -1561,11 +1604,15 @@ function startHeli() {
   cam.init = false;
   return true;
 }
-function startBird(x, z) { setMode('bird', x, z); veh.pos.y = terrain.heightAt(x, z) + 25; birdFromJob = true; }
+function startBird(x, z) {
+  if (vehicles.bird.exhausted || vehicles.bird.energy < 10) { toast('Je meeuw is nog moe; rust eerst even op de grond'); return false; }
+  setMode('bird', x, z); veh.pos.y = terrain.heightAt(x, z) + 25; birdFromJob = true;
+  return true;
+}
 // you can always turn into the gull of the title, and back
 let birdFromJob = false;
 function toggleGull() {
-  if (paused) return;
+  if (paused || mp?.dead) return;
   if (mode === 'bird') {
     const b = veh, g = world.surfaceAt(b.pos.x, b.pos.z, b.pos.y + 1);
     birdFromJob = false;
@@ -1574,6 +1621,7 @@ function toggleGull() {
     toast(b.pos.y - g > 20 ? 'Pfoe! Uit de lucht geploft en weer op twee benen' : 'Weer op twee benen');
     return;
   }
+  if (vehicles.bird.exhausted || vehicles.bird.energy < 10) { toast('Je meeuw is nog moe; rust eerst even op de grond'); return; }
   // park the car or the bike first, so they are still there when you come back
   if ((mode === 'car' || mode === 'bike' || mode === 'horse') && Math.abs(veh.speed) > 3) { toast('Eerst stoppen'); return; }
   if (mode === 'horse') dismountHorse();
@@ -1594,6 +1642,7 @@ function toggleSound() {
   toast(sound.on ? 'Geluid aan' : 'Geluid uit');
 }
 function resetProgress() {
+  mp?.resetLocal();
   if (mode === 'horse') { vehicles.horse.speed = 0; dismountHorse(); }
   game.reset();
   game.money = 0; game.fries = 0; game.busts = 0; game.friesBoost = false;
@@ -1609,6 +1658,7 @@ function resetProgress() {
   parked = false; bikeParked = false; pendingPlace = null;
   vehicles.car.repair();
   vehicles.bird.o.cruise = 13;
+  vehicles.bird.resetEnergy();
   setMode('foot', START.x, START.z);
   veh.place(START.x, START.z, START.h);
   if (document.pointerLockElement) document.exitPointerLock();
@@ -1761,13 +1811,9 @@ function buildMenus() {
   $('jStop').onclick = () => { closePanels(); if (game.mission) game.failMission('Klus gestopt'); };
   $('bEnter').addEventListener('pointerdown', () => { if (mode === 'bird') toggleGull(); else toggleEnter(); });
   $('soundBtn').onclick = toggleSound;
-  $('bPunch').addEventListener('pointerdown', () => { if (mode === 'foot') weapons.attack(veh); });
+  $('bPunch').addEventListener('pointerdown', () => { if (mode === 'foot' && !mp?.dead) weapons.attack(veh); });
   $('weapon').addEventListener('pointerdown', () => { weapons.cycle(); syncWeapon(); });
-  $('bHorn').addEventListener('pointerdown', () => {
-    if (mode === 'bike') sound.bell(); else if (mode === 'bird') sound.gull();
-    else if (mode === 'horse') sound.tone?.('sawtooth', 620, 180, 0.32, 0.16);
-    else { sound.horn(); game.honk(veh); }
-  });
+  $('bHorn').addEventListener('pointerdown', useHorn);
   addEventListener('pointerdown', () => sound.start(), { once: true });
   $('resetBtn').onclick = respawn;
   $('rVeh').onclick = () => { closePanels(); respawn(); };
@@ -1803,6 +1849,23 @@ function buildMenus() {
 
 // ------------------------------------------------------------------ samen spelen
 const MP_COLORS = ['#e8336b', '#1e8ad8', '#2fb35a', '#f2a71a', '#8a4fd8', '#e0602a', '#17b3a8', '#d8d040'];
+function renderLeaderboard() {
+  if (!mp) return;
+  const rows = mp.leaderboard();
+  const show = rows.length >= 2;
+  $('mpLeaderboard').hidden = !show;
+  $('hudLeaderboard').classList.toggle('show', show);
+  const makeRows = (entries) => entries.map((p, i) => {
+    const row = document.createElement('div'); row.className = 'lbRow' + (p.self ? ' self' : ''); row.dataset.playerId = p.id;
+    const rank = document.createElement('span'); rank.className = 'rank'; rank.textContent = `${i + 1}.`;
+    const dot = document.createElement('i'); dot.style.background = p.c;
+    const name = document.createElement('span'); name.className = 'lbName'; name.textContent = `${p.n}${p.self ? ' (jij)' : ''}${p.dead ? ' 💀' : ''}`;
+    const cash = document.createElement('span'); cash.className = 'lbMoney'; cash.textContent = `€ ${Math.round(p.money).toLocaleString('nl-NL')}`;
+    row.append(rank, dot, name, cash); return row;
+  });
+  $('mpLeaderboardRows').replaceChildren(...makeRows(rows));
+  $('hudLeaderboardRows').replaceChildren(...makeRows(rows.slice(0, 3)));
+}
 function renderMultiplayer() {
   if (!mp) return;
   $('mpToggle').textContent = 'Online spelen: ' + (mp.enabled ? 'aan' : 'uit');
@@ -1813,15 +1876,17 @@ function renderMultiplayer() {
   else if (!mp.online) st.textContent = 'Verbinden…';
   else st.textContent = (mp.code ? `Kamer "${mp.code}"` : 'Openbare lobby') + ` via ${mp.via}: ` + (n ? `${n} andere speler${n > 1 ? 's' : ''}` : 'nog niemand anders. Stuur je vrienden de link en dezelfde kamercode!');
   const list = [];
-  for (const o of mp.dots()) {
+  for (const o of mp.players()) {
     const row = document.createElement('div'); row.className = 'p';
     const dotEl = document.createElement('i'); dotEl.style.background = o.c;
-    const name = document.createElement('span'); name.textContent = o.n;
+    const name = document.createElement('span'); name.textContent = `${o.n} · € ${Math.round(o.money).toLocaleString('nl-NL')} · ${o.dead ? '💀' : `❤️ ${Math.ceil(o.hp)}`}`;
     const go = document.createElement('button'); go.textContent = 'Ga naar';
     go.onclick = () => { closePanels(); teleport(o.x + 3, o.z + 2, 'foot'); toast('Naar ' + o.n); };
     row.append(dotEl, name, go); list.push(row);
   }
   $('mpList').replaceChildren(...list);
+  $('mpMapHint').textContent = mp.hasSmartphone() ? '📱 Smartphone actief: medespelers staan op de minimap en grote kaart.' : '📱 Koop een Smartphone in een elektronicazaak om medespelers op de kaart te zien. De spelerslijst blijft altijd zichtbaar.';
+  renderLeaderboard();
 }
 function setupMultiplayer() {
   $('mpName').value = mp.name;
@@ -1905,12 +1970,37 @@ async function boot(saved) {
     weapons = new Weapons(game, scene, { ...sound, tone: (...a) => sound.tone(...a), burst: (...a) => sound.burst(...a), ding: () => sound.ding(), crash: (v) => sound.crash(v), tambourine: (v) => sound.tambourine?.(v) }, { toast, touch: isTouch });
     loot = new Loot(game, scene, sound, weapons, { toast, touch: isTouch, syncWeapon }); game.loot = loot;
     quests = new Quests(game, scene, sound, { toast, touch: isTouch }); game.quests = quests;
-    mp = new Multiplayer(scene, { toast });
+    loadShopInventory();
+    mp = new Multiplayer(scene, {
+      toast,
+      getMoney: () => game.money,
+      setMoney: (value) => { game.money = Math.max(0, value); game.saveMoney(); },
+      addMoney: (value) => { game.money += value; game.saveMoney(); },
+      getPlayer: () => veh,
+      getMode: () => mode,
+      hasSmartphone: () => ownedCollectibles.has('smartphone'),
+      respawnPlayer: () => {
+        setMode('foot', START.x, START.z);
+        veh.place(START.x, START.z, START.h);
+        cam.init = false; cam.yaw = 0; cam.zoom = 1;
+        toast('Je respawnt bij het Valkhof. Je geld ligt nog waar je viel.');
+      },
+      onDamage: (amount, attacker) => { sound.crash?.(0.18); toast(`💥 ${attacker} raakt je voor ${amount} schade`); },
+      onDeath: () => {
+        sound.crash?.(0.7); keys.clear();
+        input.x = 0; input.y = 0; input.action = false; input.boost = false; input.up = false; input.down = false;
+        birdFromJob = false;
+        if (game.mission) game.failMission('Je bent neergeslagen; klus gestopt');
+      },
+      onKill: () => { sound.ding(); },
+      onClaim: () => { sound.ding(); },
+      onHitConfirmed: () => { sound.crash?.(0.1); }
+    });
+    weapons.multiplayer = mp;
     setupMultiplayer();
     syncWeapon();
     const settings = loadSettings();
     loadSkins();
-    loadShopInventory();
     world.quality = settings.quality || (isTouch ? 0.8 : 1);
     $('quality').value = String(world.quality);
     if (WEATHER[settings.weather] !== undefined) weather = settings.weather;
@@ -1990,7 +2080,8 @@ function loop(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   readInput();
-  if (!paused) { syncPlayerEffects(); veh.update(dt, input); game.update(dt, veh, mode); weapons.update(dt, veh, mode); loot.update(dt, veh, mode); quests.tick(dt, veh, mode); updateLandmarks(dt); windmills?.update(dt); effects.update(dt); }
+  const locallyDead = !!mp?.dead;
+  if (!paused && !locallyDead) { syncPlayerEffects(); veh.update(dt, input); vehicles.bird.updateEnergy(dt, mode === 'bird', input); game.update(dt, veh, mode); weapons.update(dt, veh, mode); loot.update(dt, veh, mode); quests.tick(dt, veh, mode); updateLandmarks(dt); windmills?.update(dt); effects.update(dt); }
   mp?.update(dt, veh, mode);
   if (!paused) { heliT -= dt; if (heliT < 0) { heliT = 1; updateHelipad(); } }
   if (!paused) { tickClock(dt); tickWeather(dt); }

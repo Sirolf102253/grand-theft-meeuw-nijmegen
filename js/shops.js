@@ -293,7 +293,7 @@ const INSTRUMENT_ITEMS = [
 ];
 const ELECTRONICS_ITEMS = [
   HEADPHONES,
-  collect('smartphone', 'Smartphone', '📱', 180, 'Een moderne smartphone.'),
+  collect('smartphone', 'Smartphone', '📱', 180, 'Met deze smartphone zie je medespelers op de minimap en grote kaart.'),
   collect('laptop', 'Laptop', '💻', 450, 'Een laptop voor school of werk.'),
   collect('tablet', 'Tablet', '📱', 220, 'Een tablet om op te lezen en te kijken.'),
   collect('speaker', 'Bluetooth speaker', '🔊', 65, 'Een draadloze speaker.'),
