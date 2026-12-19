@@ -75,6 +75,7 @@ Je begint lopend. Voertuigen vind je, steel je of koop je:
 - **Traumaheli.** Hij staat op het dak van het Radboudumc. Loop het ziekenhuis in en neem de lift.
 - **Trein en bus.** Wacht bij een van de 8 treinstations of een van de 706 echte bushaltes. Stations en haltes staan als 🚆 en 🚌 op de minimap en de kaart. Met F stap je in als het voertuig stilstaat; uitstappen kan alleen bij een veilig perron of een halte, nooit tijdens het rijden. De trein kost € 4 en de bus € 2; zwartrijden kan ook. Bussen volgen het wegennet en remmen af voor haltes uit de open data. Ze hebben de Nijmegense Breng-huisstijl: een witte basis, roze dak en streep en blauwe en witte `breng`-logo's.
 - **Zonnekarretje.** Op de Lange Hezelstraat rijdt een kleine zonnetrein met een voorwagen, twee wagonnetjes en blauwe zonnepanelen langzaam heen en weer. Het is geïnspireerd op de historische zonne-pendel voor de Oude Stad en is te vinden via **Ga naar** en het ☀️-icoon op de minimap.
+- **Windmolens.** Op de drie windmolen-POI's uit de kaartdata staan nu herkenbare windturbines met een betonnen voet, een 34 meter hoge mast, gondel en drie draaiende wieken van 12 meter. Je vindt ze bij Beuningen, Persingen/Scherpenhuizen en Valburg/Homoet; de wieken draaien automatisch mee met de game-loop.
 - **Meeuw.** Je kunt altijd een meeuw worden, met de knop Meeuw of toets 4.
 
 ### Klussen (J)
@@ -329,6 +330,7 @@ Alles in `js/`, zonder bundler:
 | `main.js` | opstarten en laden, renderer, lucht en dag/nacht, weer, besturing (toetsenbord en touch), camera (ook eerste persoon, met wapen in beeld en vizier), HUD, minimap en kaart, menu's, inventory en lootverkoop, plekken (`PLACES`), aanlegplaatsen, vliegveld, helipad, arrestatie |
 | `world.js` | terreinraster, tegels streamen, gebouwen met de gevelshader en contactschaduw, bomen, wegen, bruggen en decks, water, gedeelde winkelgeometrie en vrije-toegangsqueries, winkelpuien en terrassen, BGT-ondergrond met stoepranden, natuurkunde-queries (`surfaceAt`, `holdDeck`, `passable`, `roadNear`) |
 | `landmarks.js` | de handgemaakte gebouwen en hun zones |
+| `windmills.js` | de drie windturbines op de windmolen-POI's, met mast, gondel en automatisch draaiende wieken |
 | `game.js` | de spellaag: lopen (`Walker`), fiets, voetgangers en de Nuilert, verkeer, geparkeerde en dealerauto's, politie, treinen en bussen met echte stations en haltes, klussen, spuiterijen, kruisjes, badeend en meeuwen |
 | `vehicles.js` | auto (met schade), vliegtuig, boot, meeuw, traumaheli en politieheli |
 | `models.js` | GLB laden, materiaalkopieën, kapsels, speler- en autonodes en het rechterhand-punt; valt terug op procedurele modellen als laden mislukt |
