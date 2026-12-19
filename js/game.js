@@ -80,6 +80,10 @@ export function personMesh(shirt, trousers = '#2d3440', skin = '#e0b08f', hair =
   };
   g.userData.legs = [limb(0.18, 0.86, trousers, -0.11, 0.87), limb(0.18, 0.86, trousers, 0.11, 0.87)];
   g.userData.arms = [limb(0.13, 0.6, shirt, -0.31, 1.46), limb(0.13, 0.6, shirt, 0.31, 1.46)];
+  const rightHand = new THREE.Group();
+  rightHand.name = 'RightHand'; rightHand.position.set(0, -0.61, 0);
+  rightHand.add(new THREE.Mesh(merge([coloredBox(0.14, 0.16, 0.14, 0, 0, 0, skin)]), vcMat));
+  g.userData.arms[1].add(rightHand); g.userData.rightHand = rightHand;
   g.userData.hairStyle = hairStyle;
   return g;
 }

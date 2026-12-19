@@ -88,13 +88,52 @@ export function weaponMesh(id) {
   return g;
 }
 
+const FORWARD_GRIP = new Set(['pistool', 'dubbelloop', 'kanon', 'discodel']);
+export function weaponForHand(id, direction = 1) {
+  if (id === 'vuist') return null;
+  const mesh = weaponMesh(id), wrap = new THREE.Group();
+  wrap.add(mesh); wrap.userData.id = id;
+  mesh.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(mesh);
+  if (FORWARD_GRIP.has(id)) {
+    mesh.position.z -= box.min.z;
+    if (direction < 0) wrap.rotation.y = Math.PI;
+  } else {
+    mesh.position.y -= box.max.y;
+    wrap.rotation.x = direction < 0 ? Math.PI / 2 : -Math.PI / 2;
+  }
+  wrap.position.z = direction < 0 ? 0.025 : -0.025;
+  return wrap;
+}
+
+const clamp01 = value => Math.max(0, Math.min(1, value));
+const ease = value => { const t = clamp01(value); return t * t * (3 - 2 * t); };
+const mix = (a, b, t) => a + (b - a) * t;
+export function swingPose(swing, duration = 0.3) {
+  const progress = clamp01(1 - Math.max(0, swing) / (duration || 0.3));
+  let arm, side, weapon, lunge;
+  if (progress < 0.42) {
+    const t = ease(progress / 0.42);
+    arm = mix(-0.4, -2.4, t); side = mix(0, -0.22, t); weapon = mix(0, -0.18, t); lunge = 0;
+  } else if (progress < 0.55) {
+    arm = -2.4; side = -0.22; weapon = -0.18; lunge = 0.15;
+  } else if (progress < 0.72) {
+    const t = ease((progress - 0.55) / 0.17);
+    arm = mix(-2.4, 0.85, t); side = mix(-0.22, 0.18, t); weapon = mix(-0.18, 0.32, t); lunge = mix(0.15, 1, t);
+  } else {
+    const t = ease((progress - 0.72) / 0.28);
+    arm = mix(0.85, -0.4, t); side = mix(0.18, 0, t); weapon = mix(0.32, 0, t); lunge = mix(1, 0, t);
+  }
+  return { progress, arm, side, weapon, lunge };
+}
+
 export class Weapons {
   constructor(game, scene, sound, api) {
     this.game = game; this.scene = scene; this.sound = sound; this.api = api;
     try { this.owned = new Set(JSON.parse(localStorage.getItem('nijmegen3d.wapens')) || []); } catch { this.owned = new Set(); }
     if (this.owned.delete('discodel')) this.owned.add('discodel');
     this.owned.add('vuist');
-    this.cur = 'vuist'; this.cool = 0; this.swing = 0; this.held = null; this.heldOn = null;
+    this.cur = 'vuist'; this.cool = 0; this.swing = 0; this.held = null; this.heldOn = null; this.heldId = null; this.heldHand = null;
     this.pickups = SPOTS.map(([id, x, z]) => ({ id, x, z }));
     this.shots = [];
     this.t = 0;
@@ -105,7 +144,7 @@ export class Weapons {
     for (const q of this.pickups) if (q.mesh) this.scene.remove(q.mesh);
     for (const o of [...this.shots, ...(this.drops || []), ...(this.splats || [])]) this.scene.remove(o.m);
     this.owned = new Set(['vuist']); this.cur = 'vuist';
-    this.cool = 0; this.swing = 0; this.held = null; this.heldOn = null;
+    this.cool = 0; this.swing = 0; this.held = null; this.heldOn = null; this.heldId = null; this.heldHand = null;
     this.pickups = SPOTS.map(([id, x, z]) => ({ id, x, z }));
     this.shots = []; this.drops = []; this.splats = [];
     this.save();
@@ -118,11 +157,13 @@ export class Weapons {
   }
   // hold the weapon in the right hand of whoever the player is on foot
   equip(walker) {
-    if (this.heldOn === walker.mesh && this.held?.userData.id === this.cur) return;
+    const hand = walker.mesh.userData.rightHand || walker.mesh.userData.arms?.[1];
+    if (!hand) return;
+    if (this.heldOn === walker.mesh && this.heldHand === hand && this.heldId === this.cur) return;
     if (this.held) this.held.parent?.remove(this.held);
-    this.held = this.cur === 'vuist' ? null : weaponMesh(this.cur);
-    if (this.held) { this.held.userData.id = this.cur; walker.mesh.userData.arms[1].add(this.held); }
-    this.heldOn = walker.mesh;
+    this.held = weaponForHand(this.cur);
+    if (this.held) hand.add(this.held);
+    this.heldOn = walker.mesh; this.heldHand = hand; this.heldId = this.cur;
   }
   // a little blood: a few red drops and a small splat on the ground that fades away
   blood(pos, amount = 1) {
@@ -305,9 +346,13 @@ export class Weapons {
       this.equip(player);
       if (this.swing > 0) {
         this.swing -= dt;
+        const pose = swingPose(this.swing, this.swingDuration), arm = player.mesh.userData.arms[1];
+        arm.rotation.x = pose.arm; arm.rotation.y = 0; arm.rotation.z = pose.side;
+        if (this.held) this.held.rotation.z = pose.weapon;
+      } else if (this.held) {
         const arm = player.mesh.userData.arms[1];
-        arm.rotation.x = -2.4 * Math.sin(Math.max(0, this.swing) / (this.swingDuration || 0.3) * Math.PI);
-      } else if (this.held) player.mesh.userData.arms[1].rotation.x = -0.4;
+        arm.rotation.x = -0.4; arm.rotation.y = 0; arm.rotation.z = 0; this.held.rotation.z = 0;
+      }
     }
     // rare weapons lying about: a spinning item in a red beam
     const px = player.pos.x, pz = player.pos.z;

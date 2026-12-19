@@ -1,3 +1,5 @@
+import * as THREE from 'three';
+
 function cloneModel(source) {
   const model = source.clone(true), materials = new Map();
   const cloneMaterial = material => {
@@ -51,6 +53,13 @@ export function createPlayerModel(source, look) {
   }
   model.userData.legs = [model.getObjectByName('LegL'), model.getObjectByName('LegR')];
   model.userData.arms = [model.getObjectByName('ArmL'), model.getObjectByName('ArmR')];
+  const rightArm = model.userData.arms[1];
+  let rightHand = model.getObjectByName('RightHand');
+  if (!rightHand && rightArm) {
+    rightHand = new THREE.Group(); rightHand.name = 'RightHand'; rightHand.position.set(0, -0.61, 0);
+    rightArm.add(rightHand);
+  }
+  model.userData.rightHand = rightHand || null;
   model.userData.hairStyle = style;
   model.userData.isGLB = true;
   return model;
