@@ -151,7 +151,7 @@ Je slaat met je **knuisten**. Zeldzame wapens liggen in een rode lichtstraal en 
 | Gladiool | de Wedren, waar de Vierdaagse finisht |
 | Rubberen kip | het Goffertpark |
 | Frikandelkanon | een snackbar bij de Grote Markt |
-| Keiharde menukaart | The Black Fox aan het Kelfkensbos |
+| Loden menukaart | The Black Fox aan het Kelfkensbos; een trage zwaai met extreme knockback. |
 | Gladius | elke keer een andere Romeinse plek: het Valkhof, het Kops Plateau, het amfitheater op de Hunerberg, de wachtpost in Heumensoord of De Holdeurn bij Berg en Dal. De Romein laat hem ook vallen. |
 | Discodel | Cafetaria Keizer Karelplein. Na het gooien danst iedereen in de buurt, ook de politie. Een nieuwe ligt er na een minuut. |
 | Honkbalknuppel | de sportvelden bij De Goffert |
@@ -225,7 +225,7 @@ Gebouwen komen uit de 3D BAG en krijgen een gevelshader met ramen, deuren, winke
 
 **Bruggen:** de Waalbrug, De Oversteek, de Snelbinder (fietsbrug langs het spoor) en de spoorbrug. Je kunt erover rijden, fietsen en lopen.
 
-**Cafés:** alle horeca uit OpenStreetMap heeft een terras. Café Camelot aan de Grote Markt heeft een eigen gevel: een groen naambord met gouden letters, een gestreepte luifel, lantaarns en een zwaard in de steen op het terras. The Black Fox aan het Kelfkensbos, waar de keiharde menukaart ligt, heeft een zwart bord met een koperen vossenkop (en staat niet in OpenStreetMap, dus `SHOP_ADD` in `process.py` voegt hem toe). Café de Fiets aan de Grotestraat (in OpenStreetMap nu Café de Burgemeester; `SHOP_RENAME` houdt de oude naam) heeft een bordeauxrood bord en een fiets aan de muur. De klassiekers hebben uithangborden, lichtslingers en grotere terrassen: Café Jos, Camelot, De Blonde Pater, Samson, Grand Café Moenen, The Black Fox en Café de Fiets.
+**Cafés:** alle horeca uit OpenStreetMap heeft een terras. Café Camelot aan de Grote Markt heeft een eigen gevel: een groen naambord met gouden letters, een gestreepte luifel, lantaarns en een zwaard in de steen op het terras. The Black Fox aan het Kelfkensbos, waar de loden menukaart ligt, heeft een zwart bord met een koperen vossenkop (en staat niet in OpenStreetMap, dus `SHOP_ADD` in `process.py` voegt hem toe). Café de Fiets aan de Grotestraat (in OpenStreetMap nu Café de Burgemeester; `SHOP_RENAME` houdt de oude naam) heeft een bordeauxrood bord en een fiets aan de muur. De klassiekers hebben uithangborden, lichtslingers en grotere terrassen: Café Jos, Camelot, De Blonde Pater, Samson, Grand Café Moenen, The Black Fox en Café de Fiets.
 
 **Ondergrond:**
 
