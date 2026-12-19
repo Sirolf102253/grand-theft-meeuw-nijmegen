@@ -12,44 +12,48 @@ let weapons = null, quests = null, mp = null;
 import { Effects } from './effects.js';
 let effects;
 let game, parked = false, bikeParked = false;
-// riding along in a Sprinter: a stand-in vehicle that follows the train
-const trainRide = {
-  label: 'Trein', cam: { dist: 34, height: 9, look: 3 }, pos: new THREE.Vector3(), heading: 0, speed: 0, vy: 0, pitch: 0, bank: 0, message: null,
-  mesh: new THREE.Group(), tr: null,
+const transitRide = {
+  label: 'OV', cam: { dist: 34, height: 9, look: 3 }, pos: new THREE.Vector3(), heading: 0, speed: 0, vy: 0, pitch: 0, bank: 0, message: null,
+  mesh: new THREE.Group(), tr: null, kind: null, lastExit: null,
   place() {},
   update() {
-    const tr = this.tr;
-    if (!tr || !game.trains.includes(tr)) { this.message = 'De trein is weg'; leaveTrain(); return; }
-    const m = tr.cars[0];
-    this.pos.copy(m.position); this.pos.y += 2;
+    const tr = this.tr, list = this.kind === 'train' ? game.trains : game.buses;
+    if (!tr || !list.includes(tr)) { this.message = 'De rit is geëindigd'; leaveTransit(true); return; }
+    const m = this.kind === 'train' ? tr.cars[0] : tr.mesh;
+    this.pos.copy(m.position); this.pos.y += this.kind === 'train' ? 2 : 1.4;
     this.heading = m.rotation.y; this.speed = tr.speed;
     this.mesh.position.copy(this.pos);
+    const exit = game.transitExitPoint(tr); if (exit) this.lastExit = exit;
   },
-  kmh() { return this.speed * 3.6; },
+  kmh() { return Math.abs(this.speed) * 3.6; },
   setNight() {},
 };
-function boardTrain(tr) {
-  const foot = vehicles.foot;
+function boardTransit(tr, kind) {
+  const foot = vehicles.foot, fare = kind === 'train' ? 4 : 2;
   scene.remove(foot.mesh);
-  trainRide.tr = tr; game.ride = tr;
-  mode = 'train'; veh = trainRide; trainRide.update();
+  transitRide.tr = tr; transitRide.kind = kind; transitRide.lastExit = game.transitExitPoint(tr);
+  transitRide.label = kind === 'train' ? 'Trein' : 'Bus';
+  transitRide.cam = kind === 'train' ? { dist: 34, height: 9, look: 3 } : { dist: 20, height: 7, look: 2 };
+  game.ride = tr; mode = kind; veh = transitRide; transitRide.update();
   cam.init = false; syncModeUI();
-  if (game.money >= 4) { game.money -= 4; game.saveMoney(); toast('Ingecheckt: € 4. Goede reis!'); }
+  if (game.money >= fare) { game.money -= fare; game.saveMoney(); toast(`Ingecheckt: € ${fare}. Goede reis!`); }
   else toast('Geen saldo… zwartrijden dan maar');
   sound.ding();
 }
-function leaveTrain() {
-  const tr = trainRide.tr, foot = vehicles.foot;
-  game.ride = null; trainRide.tr = null;
-  // step out on the platform side, beside the middle carriage
-  const m = tr ? tr.cars[Math.floor(tr.cars.length / 2)] : null;
-  const x = m ? m.position.x : trainRide.pos.x, z = m ? m.position.z : trainRide.pos.z, h = m ? m.rotation.y : trainRide.heading;
-  let side = 1;
-  const st = (meta.pois || []).filter(p => p.t === 'treinstation').sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0];
-  if (st) side = Math.sign((st.x - x) * Math.cos(h) - (st.z - z) * Math.sin(h)) || 1;
+function leaveTransit(force = false) {
+  const tr = transitRide.tr, kind = transitRide.kind, foot = vehicles.foot;
+  let exit = game.transitExitPoint(tr) || (force ? transitRide.lastExit : null);
+  if (!exit && force) {
+    const r = world.roadNear(transitRide.pos.x, transitRide.pos.z, 100, [2, 3, 4, 5]);
+    exit = { x: r?.x ?? transitRide.pos.x, z: r?.z ?? transitRide.pos.z, heading: transitRide.heading };
+  }
+  if (!exit) { toast(kind === 'train' ? 'Wacht tot de trein stilstaat bij een perron' : 'Wacht tot de bus stilstaat bij een halte'); return; }
+  game.ride = null; transitRide.tr = null; transitRide.kind = null; transitRide.lastExit = null;
   mode = 'foot'; veh = foot; scene.add(foot.mesh);
-  foot.place(x + Math.cos(h) * 4 * side, z - Math.sin(h) * 4 * side, h);
+  foot.place(exit.x, exit.z, exit.heading);
+  if (exit.y !== undefined) { foot.pos.y = exit.y; foot.mesh.position.copy(foot.pos); }
   cam.init = false; syncModeUI();
+  toast(kind === 'train' ? `Uitgecheckt bij ${exit.stop?.n || 'het station'}` : `Uitgestapt bij ${exit.stop?.n || 'de halte'}`);
 }
 const sound = new Sound();
 
@@ -427,7 +431,7 @@ function updateReticle() {
   el.className = 'show' + (weapons.cur === 'vuist' ? ' dot' : '') + (weapons.aimTarget(veh) ? ' hit' : '');
 }
 // eye height and how far forward of the vehicle's origin, per mode
-const EYE = { foot: [1.72, 0.15], bike: [1.9, 0.1], car: [1.2, 0.25, -0.38], boat: [2.1, 0.5], plane: [1.35, 1.2], heli: [1.3, 1.4], bird: [0.35, 0.75], train: [2.6, 4] };
+const EYE = { foot: [1.72, 0.15], bike: [1.9, 0.1], car: [1.2, 0.25, -0.38], boat: [2.1, 0.5], plane: [1.35, 1.2], heli: [1.3, 1.4], bird: [0.35, 0.75], train: [2.6, 4], bus: [2.2, 3.5] };
 const _e = new THREE.Vector3();
 function fpCamera(dt) {
   const [up, fwd, left = 0] = EYE[mode] || [1.7, 0];
@@ -598,7 +602,8 @@ function updateHud(dt) {
       else if (planeNear(fx, fz)) hint = `${key}: vliegtuig lenen`;
       else if (heliNear(fx, fz)) hint = heliShow.position.y - terrain.heightAt(fx, fz) > 6 ? `${key}: met de lift naar de traumaheli` : `${key}: in de heli`;
     }
-    if (game.trainNear(fx, fz, 6)) hint = isTouch ? 'In/Uit: instappen in de trein' : 'F: instappen in de trein';
+    const ov = game.transitNear(fx, fz, 6);
+    if (ov) hint = isTouch ? `In/Uit: instappen in de ${ov.kind === 'train' ? 'trein' : 'bus'}` : `F: instappen in de ${ov.kind === 'train' ? 'trein' : 'bus'}`;
   } else if (mode === 'boat') {
     hint = Math.abs(veh.speed) < 3 ? (isTouch ? 'In/Uit: aan wal' : 'F: aan wal') : '';
   } else if (mode === 'bird') {
@@ -607,8 +612,8 @@ function updateHud(dt) {
     hint = veh.grounded && Math.abs(veh.speed) < 3 ? (isTouch ? 'In/Uit: uitstappen' : 'F: uitstappen') : '';
   } else if (mode === 'plane') {
     hint = veh.speed < 6 && veh.pos.y - terrain.heightAt(veh.pos.x, veh.pos.z) < 3 ? (isTouch ? 'In/Uit: uitstappen' : 'F: uitstappen') : '';
-  } else if (mode === 'train') {
-    hint = veh.speed < 0.5 ? (isTouch ? 'In/Uit: uitstappen' : 'F: uitstappen') : '';
+  } else if (mode === 'train' || mode === 'bus') {
+    hint = game.transitExitPoint(veh.tr) ? (isTouch ? 'In/Uit: uitstappen' : 'F: uitstappen') : '';
   }
   if (!hint && mode === 'foot') {
     const shop = nearestShop(world, veh.pos.x, veh.pos.z);
@@ -648,6 +653,7 @@ function drawMinimap() {
   const icons = (game?.stars ? game.garagesNear(veh.pos.x, veh.pos.z, viewM * 0.7).map(s => ({ x: s[0], z: s[1], i: '🔧' })) : []);
   for (const q of weapons?.dots(veh.pos.x, veh.pos.z, viewM * 0.7) || []) icons.push({ x: q.x, z: q.z, i: '⭐' });
   for (const q of quests?.dots(veh.pos.x, veh.pos.z, viewM * 0.7) || []) icons.push({ x: q.x, z: q.z, i: '❗' });
+  for (const q of game?.transitDots(veh.pos.x, veh.pos.z, viewM * 0.7) || []) icons.push({ x: q.x, z: q.z, n: q.n, i: q.kind === 'train' ? '🚆' : '🚌' });
   icons.push({ x: TIPPELZONE.x, z: TIPPELZONE.z, i: '📍' });
   let shopIconCount = 0;
   for (const shop of shopMarkers) {
@@ -774,6 +780,14 @@ function drawMap() {
       }
     }
   }
+  if (span <= 5000) for (const st of meta.pois || []) {
+    if (st.t !== 'treinstation') continue;
+    label(`🚆 ${st.n}`, X(st.x), Z(st.z), `700 ${12 * dpr}px Barlow, system-ui`, '#fff');
+  }
+  if (span <= 1800 && game) for (const st of game.busStops()) {
+    const x = X(st.x), y = Z(st.z);
+    if (x >= 0 && y >= 0 && x <= W && y <= W) mapCtx.fillText('🚌', x, y);
+  }
   for (const c of favCafes) if (span > 900 && shopMatchesMapFilter(c)) label('🍺 ' + c.n, X(c.x), Z(c.z), `700 ${12 * dpr}px Barlow, system-ui`, '#ffd400');
   // a shop picked in the search: a yellow ring
   if (mapView.mark) {
@@ -854,8 +868,8 @@ function syncWeapon() {
 function syncModeUI() {
   syncWeapon();
   document.querySelectorAll('#modes button').forEach(b => b.classList.toggle('on', b.dataset.m === mode));
-  $('bAction').textContent = { car: 'Rem', plane: 'Rem', boat: 'Stop', bird: 'Flap', foot: 'Spring', bike: 'Rem', train: '–', heli: 'Stijg' }[mode];
-  $('bBoost').textContent = { car: 'Turbo', plane: 'Gas', boat: 'Turbo', bird: 'Snel', foot: 'Rennen', bike: 'E-bike', train: '–', heli: isTouch ? 'Daal' : 'Snel' }[mode];
+  $('bAction').textContent = { car: 'Rem', plane: 'Rem', boat: 'Stop', bird: 'Flap', foot: 'Spring', bike: 'Rem', train: '–', bus: '–', heli: 'Stijg' }[mode];
+  $('bBoost').textContent = { car: 'Turbo', plane: 'Gas', boat: 'Turbo', bird: 'Snel', foot: 'Rennen', bike: 'E-bike', train: '–', bus: '–', heli: isTouch ? 'Daal' : 'Snel' }[mode];
   if (mode === 'bike' && ownedUpgrades.has('ebike')) $('bBoost').textContent = 'E-bike +';
   $('bHorn').textContent = mode === 'bike' ? 'Bel' : mode === 'bird' ? 'Krijs' : 'Toeter';
   $('bEnter').textContent = mode === 'foot' ? 'In' : 'Uit';
@@ -863,7 +877,7 @@ function syncModeUI() {
   $('gullBtn').textContent = mode === 'bird' ? 'Lopen' : 'Meeuw';
 }
 function setMode(m, x = veh?.pos.x, z = veh?.pos.z) {
-  if (mode === 'train') { game.ride = null; trainRide.tr = null; veh = null; mode = 'foot'; }
+  if (mode === 'train' || mode === 'bus') { game.ride = null; transitRide.tr = null; transitRide.kind = null; transitRide.lastExit = null; veh = null; mode = 'foot'; }
   const heading = veh ? veh.heading : 0;
   if (veh) scene.remove(veh.mesh);
   if (veh === vehicles.car) parked = false;
@@ -933,15 +947,14 @@ function toggleEnter() {
     setMode('foot', p.pos.x + Math.cos(p.heading) * 6, p.pos.z - Math.sin(p.heading) * 6);
     return;
   }
-  if (mode === 'train') {
-    if (trainRide.tr && trainRide.tr.speed > 0.5) { toast('Wacht tot de trein stopt'); return; }
-    leaveTrain();
+  if (mode === 'train' || mode === 'bus') {
+    leaveTransit();
     return;
   }
   if (mode === 'foot') {
     const fx = foot.pos.x, fz = foot.pos.z;
-    const trn = game.trainNear(fx, fz, 6);
-    if (trn) { boardTrain(trn); return; }
+    const ov = game.transitNear(fx, fz, 6);
+    if (ov) { boardTransit(ov.vehicle, ov.kind); return; }
     const carNear = (parked && Math.hypot(car.pos.x - fx, car.pos.z - fz) < 5) || game.nearestTraffic(fx, fz, 6);
     let how = null;
     if (!carNear) {
@@ -1110,7 +1123,7 @@ function boatNear(x, z) { return moorings.find(m => m.boat.mesh.parent && Math.h
 function planeNear(x, z) { return airPlane && airPlane.visible && Math.hypot(AIRFIELD.x - x, AIRFIELD.z - z) < 20; }
 
 function respawn() {
-  if (mode === 'train') return;
+  if (mode === 'train' || mode === 'bus') return;
   const alt = veh.pos.y - terrain.heightAt(veh.pos.x, veh.pos.z);
   if (mode === 'plane') veh.place(veh.pos.x, veh.pos.z, veh.heading, Math.max(alt, 250));
   else if (mode === 'bird') veh.place(veh.pos.x, veh.pos.z, veh.heading, Math.max(alt, 40));
@@ -1396,7 +1409,7 @@ function toggleGull() {
   // park the car or the bike first, so they are still there when you come back
   if ((mode === 'car' || mode === 'bike') && Math.abs(veh.speed) > 3) { toast('Eerst stoppen'); return; }
   if (mode === 'car' || mode === 'bike') toggleEnter();
-  if (mode === 'train') { toast('Niet in de trein, de conducteur kijkt'); return; }
+  if (mode === 'train' || mode === 'bus') { toast('Niet tijdens de OV-rit, de conducteur kijkt'); return; }
   const x = veh.pos.x, z = veh.pos.z, y = veh.pos.y;
   setMode('bird', x, z);
   veh.pos.y = Math.max(y + 6, terrain.heightAt(x, z) + 8);

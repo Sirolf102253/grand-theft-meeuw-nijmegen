@@ -202,13 +202,15 @@ export class Weapons {
       if (n) g.addHeat(w.heat);
       return;
     }
-    let hit = 0;
+    let hit = 0, punishable = false;
     for (const p of g.peds) {
       const dx = p.pos.x - player.pos.x, dz = p.pos.z - player.pos.z, d = Math.hypot(dx, dz);
       if (d > w.reach || d < 0.01 || Math.abs(p.pos.y - player.pos.y) > 2) continue;
       if ((dx * fx + dz * fz) / d < 0.35) continue;
       hit++;
-      const msg = this.cur === 'kip' ? pick(['PIEP!', 'Geslagen met een rubberen kip. Dit gebeurt echt.', 'Pok pok PIEP']) :
+      if (p.type !== 'nuilert') punishable = true;
+      const msg = p.type === 'nuilert' ? pick(['Teruggemeppt! Nuilert gaat even liggen', 'BONK! De Nuilert had dit verdiend', 'Nuilert uitgeschakeld. De politie doet niets']) :
+        this.cur === 'kip' ? pick(['PIEP!', 'Geslagen met een rubberen kip. Dit gebeurt echt.', 'Pok pok PIEP']) :
         this.cur === 'gladiool' ? pick(['Bloemetje!', 'Gladiolen in je gezicht', 'Vierdaagse-groeten!']) :
         this.cur === 'gladius' ? pick(['Voor Noviomagus!', 'Veni, vidi, ploink', 'Romeinse les']) :
         this.cur === 'knuppel' ? pick(['Homerun!', 'BONK', 'Die komt hard aan']) :
@@ -218,8 +220,10 @@ export class Weapons {
       if (w.blood) this.blood(p.pos, w.blood);
     }
     if (this.cur === 'kip') this.sound.tone?.('square', 1400, 2200, 0.18, 0.25);
-    if (hit) { this.sound.crash?.(0.12 * (this.cur === 'gladius' || this.cur === 'menukaart' ? 2 : 1)); g.addHeat(w.heat); }
-    else this.sound.tone?.('sine', 300, 120, 0.08, 0.08);
+    if (hit) {
+      this.sound.crash?.(0.12 * (this.cur === 'gladius' || this.cur === 'menukaart' ? 2 : 1));
+      if (punishable) g.addHeat(w.heat);
+    } else this.sound.tone?.('sine', 300, 120, 0.08, 0.08);
   }
   flash(player, fx, fz) {
     const f = new THREE.Mesh(new THREE.SphereGeometry(0.18, 6, 4), new THREE.MeshBasicMaterial({ color: 0xffd060 }));
