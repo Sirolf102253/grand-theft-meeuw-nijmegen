@@ -259,6 +259,14 @@ export const PLAYER_SKINS = {
   romein: { name: 'Romeinse legionair', shirt: '#a52622', pants: '#8c2d24', skin: '#d9a77c', hair: '#3b2416', car: 0x9c2f24, bike: '#9c2f24' },
   nacht: { name: 'Nachtwacht', shirt: '#20242e', pants: '#11141b', skin: '#c68e6a', hair: '#151515', car: 0x20242e, bike: '#20242e' },
   meeuw: { name: 'Meeuwenpak', shirt: '#f2f0e8', pants: '#8c969e', skin: '#e0b08f', hair: '#d7d7d7', car: 0xe7e7df, bike: '#d7d7d7' },
+  denim: { name: 'Denim streetwear', shirt: '#35648c', pants: '#1c354d', skin: '#e0b08f', hair: '#2a1d14', hairStyle: 'kort', car: 0x35648c, bike: '#35648c' },
+  sport: { name: 'Sportieve training', shirt: '#6c4ba0', pants: '#252b36', skin: '#e0b08f', hair: '#2a1d14', hairStyle: 'ponytail', car: 0x6c4ba0, bike: '#6c4ba0' },
+  lingerie_roze: { name: 'Roze bh-set', shirt: '#d94f8a', pants: '#d94f8a', skin: '#e0b08f', hair: '#2a1d14', hairStyle: 'lang', car: 0xd94f8a, bike: '#d94f8a' },
+  lingerie_blauw: { name: 'Blauwe bh-set', shirt: '#315b8a', pants: '#172b4d', skin: '#e0b08f', hair: '#2a1d14', hairStyle: 'lang', car: 0x315b8a, bike: '#315b8a' },
+  lingerie_zwart: { name: 'Zwarte kanten set', shirt: '#24202a', pants: '#17141d', skin: '#c68e6a', hair: '#151515', hairStyle: 'krullen', car: 0x24202a, bike: '#24202a' },
+  lingerie_sport: { name: 'Sport-bh en legging', shirt: '#7b4fa0', pants: '#252b36', skin: '#e0b08f', hair: '#2a1d14', hairStyle: 'ponytail', car: 0x7b4fa0, bike: '#7b4fa0' },
+  lingerie_sleep: { name: 'Satijnen slaapset', shirt: '#b78bc2', pants: '#6d4b78', skin: '#e0b08f', hair: '#2a1d14', hairStyle: 'lang', car: 0xb78bc2, bike: '#b78bc2' },
+  lingerie_robe: { name: 'Fluwelen ochtendjas', shirt: '#6e3f5d', pants: '#2d2333', skin: '#e0b08f', hair: '#2a1d14', hairStyle: 'lang', car: 0x6e3f5d, bike: '#6e3f5d' },
 };
 let playerModelFactory = null;
 export function setPlayerModelFactory(factory) { playerModelFactory = factory; }
@@ -289,6 +297,36 @@ export function applyPlayerAccessories(m, active) {
   if (active.has('chain')) parts.push(
     coloredBox(0.28, 0.05, 0.04, 0, 1.43, 0.15, '#f2c14e'),
     coloredBox(0.08, 0.1, 0.04, 0, 1.36, 0.16, '#f2c14e'),
+  );
+  if (active.has('cap')) parts.push(
+    coloredBox(0.34, 0.12, 0.32, 0, 1.9, -0.01, '#1e5aa8'),
+    coloredBox(0.32, 0.04, 0.2, 0, 1.84, 0.19, '#172b4d'),
+  );
+  if (active.has('beanie')) parts.push(
+    coloredBox(0.34, 0.18, 0.34, 0, 1.9, -0.01, '#8a4b36'),
+    coloredBox(0.36, 0.06, 0.36, 0, 1.8, -0.01, '#d6a35f'),
+  );
+  if (active.has('scarf')) parts.push(
+    coloredBox(0.4, 0.1, 0.32, 0, 1.46, 0, '#c8102e'),
+    coloredBox(0.1, 0.42, 0.06, 0.12, 1.22, 0.17, '#c8102e'),
+  );
+  if (active.has('headphones')) parts.push(
+    coloredBox(0.42, 0.06, 0.08, 0, 1.91, -0.01, '#20242e'),
+    coloredBox(0.08, 0.22, 0.16, -0.21, 1.68, 0, '#20242e'),
+    coloredBox(0.08, 0.22, 0.16, 0.21, 1.68, 0, '#20242e'),
+  );
+  if (active.has('apron')) parts.push(
+    coloredBox(0.4, 0.52, 0.05, 0, 1.12, 0.16, '#f0e6d2'),
+    coloredBox(0.05, 0.36, 0.04, -0.14, 1.46, 0.14, '#f0e6d2'),
+    coloredBox(0.05, 0.36, 0.04, 0.14, 1.46, 0.14, '#f0e6d2'),
+  );
+  if (active.has('bandana')) parts.push(
+    coloredBox(0.38, 0.1, 0.32, 0, 1.46, 0, '#ef5ba1'),
+    coloredBox(0.12, 0.2, 0.05, 0, 1.34, 0.18, '#ef5ba1'),
+  );
+  if (active.has('watch')) parts.push(
+    coloredBox(0.16, 0.08, 0.16, 0.34, 1.02, 0.02, '#d4b04a'),
+    coloredBox(0.1, 0.1, 0.04, 0.34, 1.02, 0.11, '#f4f1ea'),
   );
   if (parts.length) m.userData.accessoryMesh = addTo(m, parts);
 }
