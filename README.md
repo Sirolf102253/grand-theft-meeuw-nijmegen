@@ -35,7 +35,7 @@ python3 -m http.server 8000
 # open http://localhost:8000
 ```
 
-Op een telefoon zet je het spel op je startscherm met de knop **📲 Op startscherm zetten** in het menu. In Chrome en op Android vraagt de browser het dan zelf; op iPhone en iPad legt het spel uit hoe het via Delen werkt. Het spel start daarna schermvullend, met een eigen icoon. `manifest.webmanifest`, de iconen en de service worker (`sw.js`, die code altijd eerst vers ophaalt) staan in ``.
+Op een telefoon zet je het spel op je startscherm met de knop **📲 Op startscherm zetten** in het menu. In Chrome en op Android vraagt de browser het dan zelf; op iPhone en iPad legt het spel uit hoe het via Delen werkt. Het spel start daarna schermvullend, met een eigen icoon. `manifest.webmanifest`, de iconen en de service worker (`sw.js`, die code altijd eerst vers ophaalt) staan naast `index.html`.
 
 Het introscherm laat je in het centrum beginnen, of op een van de plekken onder "Of begin bij". Nieuwe spelers krijgen eerst de korte intro over de beet van een radioactieve meeuw. Bestaande spelers kunnen met **Doorgaan** verder spelen. Via **Nieuwe game**, op het title screen of in het menu, wis je na bevestiging je geld, gekochte skins, wapens, klussen, kruisjes, friet en records; je instellingen en multiplayerinstellingen blijven bewaard. In de intro kies je met **Startlocatie** waar je lopend begint: standaard bij het Valkhof, op een van de bekende plekken in Nijmegen en omstreken, of op een verrassingslocatie.
 
@@ -56,7 +56,9 @@ Het introscherm laat je in het centrum beginnen, of op een van de plekken onder 
 
 Slepen is rondkijken, scrollen of knijpen is zoomen.
 
-**Camera.** C wisselt tussen achtervolgen, dichtbij, hoog overzicht en eerste persoon. In eerste persoon zie je je knuist of wapen rechtsonder. In voertuigen zit je achter het stuur of in de cockpit. Met een wapen verschijnt een **vizier**, dat rood kleurt als je iemand raakt. Met een pistool, het frikandelkanon of de discodel schuift de achtervolgcamera over je rechterschouder, met het vizier voor je uit. Op de kaart (M, of tik op de minimap) tik je ergens om erheen te springen.
+**Camera.** C wisselt tussen achtervolgen, dichtbij, hoog overzicht en eerste persoon. In eerste persoon zie je je knuist of wapen rechtsonder. In voertuigen zit je achter het stuur of in de cockpit. Met een wapen verschijnt een **vizier**, dat rood kleurt als je iemand raakt. Met een pistool, het frikandelkanon of de discodel schuift de achtervolgcamera over je rechterschouder, met het vizier voor je uit.
+
+**Kaart.** M, of tik op de minimap. Zoom in met scrollen, knijpen of de knoppen + en −; ⌖ Hier zoomt in op waar je bent, Alles toont het hele gebied. Sleep om te schuiven, tik ergens om erheen te springen. Ingezoomd staan alle ruim 2000 winkels, cafés en restaurants uit OpenStreetMap met een icoon op de kaart, en met hun naam waar die past; de klassieke cafés in geel. Met het zoekveld vind je een winkel op naam of soort ("Kruidvat", "bakker", "fietsenmaker"): de dichtstbijzijnde eerst, met de afstand.
 
 ## Gameplay
 
@@ -157,8 +159,9 @@ De sterren kwijtraken kan in een spuiterij: rij langzaam naar binnen (🔧 op de
 - 50 Vierdaagsekruisjes, verspreid over de stad, sommige hoog. Wie alles vindt, krijgt € 1000.
 - Gejatte friet: als meeuw duik je op mensen met een zak friet.
 - De tamboerijnvrouw en de Romeinse legionair lopen soms rond; je krijgt pas een melding als je echt dichtbij bent.
-- Een reuzenbadeend op de Waal, zwermen meeuwen, zon, bewolking en regen.
-- **Dag en nacht.** De klok loopt: een speldag duurt 24 minuten, de nacht gaat twee keer zo snel. De zon komt op in het oosten en gaat onder in het westen, met een roze ochtend en een oranje avond. 's Avonds gaan lantaarns, etalages en ramen aan, 's nachts zie je sterren. Rechts staat de klok. N springt naar het volgende dagdeel, en in het menu zet je de klok stil.
+- Een reuzenbadeend op de Waal en zwermen meeuwen.
+- **Weer.** Het weer wisselt vanzelf en geleidelijk, in ongeveer een halve minuut. Meestal is het zonnig of grijs; een bui is zeldzaam en duurt maar een of twee minuten. B kiest zelf het weer, en in het menu zet je de weerwissel uit.
+- **Dag en nacht.** De klok loopt: een speldag duurt 24 minuten, de nacht gaat twee keer zo snel. De zon komt op in het oosten en gaat onder in het westen, met een roze ochtend en een oranje avond. 's Avonds gaan lantaarns, etalages en ramen aan, 's nachts zie je sterren. De klok staat linksboven onder de straatnaam, met het weer erbij (☀️ ⛅ 🌧️ 🌙). De klokken op de stationstoren lopen mee. N springt naar het volgende dagdeel, en in het menu zet je de klok stil.
 
 ## Nijmegen in het spel
 
@@ -181,7 +184,7 @@ Gebouwen komen uit de 3D BAG en krijgen een gevelshader met ramen, deuren, winke
   - de Marikenstraat met de loopgalerij op de eerste verdieping: trappen, loopbruggen en leuningen, en je kunt erover lopen;
   - De Lindenberg, met de figuren op het dak en de letters.
 - Stad:
-  - Station Nijmegen, met de klokkentoren en de luifel;
+  - Station Nijmegen, met de klokkentoren (met lopende klokken) en de luifel, en een doorgang door de hal van het Stationsplein naar de perrons, met de echte winkels van de hal (Albert Heijn to go, Etos, Bruna, Starbucks, Smullers en Julia's) en een vertrekbord;
   - de fontein op het Keizer Karelplein;
   - het Stedelijk Gymnasium;
   - het politiebureau aan de Stieltjesstraat;
@@ -196,7 +199,7 @@ Gebouwen komen uit de 3D BAG en krijgen een gevelshader met ramen, deuren, winke
 
 **Bruggen:** de Waalbrug, De Oversteek, de Snelbinder (fietsbrug langs het spoor) en de spoorbrug. Je kunt erover rijden, fietsen en lopen.
 
-**Cafés:** alle horeca uit OpenStreetMap heeft een terras. Café Camelot aan de Grote Markt heeft een eigen gevel: een groen naambord met gouden letters, een gestreepte luifel, lantaarns en een zwaard in de steen op het terras. The Black Fox aan het Kelfkensbos, waar de keiharde menukaart ligt, heeft een zwart bord met een koperen vossenkop (en staat niet in OpenStreetMap, dus `SHOP_ADD` in `process.py` voegt hem toe). De klassiekers hebben uithangborden, lichtslingers en grotere terrassen: Café Jos, Camelot, De Blonde Pater, Samson, Grand Café Moenen en The Black Fox.
+**Cafés:** alle horeca uit OpenStreetMap heeft een terras. Café Camelot aan de Grote Markt heeft een eigen gevel: een groen naambord met gouden letters, een gestreepte luifel, lantaarns en een zwaard in de steen op het terras. The Black Fox aan het Kelfkensbos, waar de keiharde menukaart ligt, heeft een zwart bord met een koperen vossenkop (en staat niet in OpenStreetMap, dus `SHOP_ADD` in `process.py` voegt hem toe). Café de Fiets aan de Grotestraat (in OpenStreetMap nu Café de Burgemeester; `SHOP_RENAME` houdt de oude naam) heeft een bordeauxrood bord en een fiets aan de muur. De klassiekers hebben uithangborden, lichtslingers en grotere terrassen: Café Jos, Camelot, De Blonde Pater, Samson, Grand Café Moenen, The Black Fox en Café de Fiets.
 
 **Ondergrond:**
 
@@ -311,6 +314,7 @@ Een paar dingen die handig zijn om te weten:
 - **Terreinhoogte.** Het zichtbare terrein is een raster van driehoeken op 10 m. `Terrain.heightAt` volgt precies die driehoeken, zodat lopen, rijden en alles wat op de grond ligt ook op hellingen en taluds exact aansluit. `rawHeightAt` is de vloeiende interpolatie van het hoogtemodel. BGT-vlakken en stoepranden worden op hellingen langs de randen van de terreindriehoeken geknipt (`sliceToMesh`, `meshCuts`); op vlak terrein blijven ze heel (`planarOver`).
 - **Hoogte en natuurkunde.** `World.surfaceAt(x, z, yMax)` geeft het hoogste rijdbare oppervlak onder `yMax`. Dat is het terrein of een brugdek; waar decks overlappen wint het dek dat het dichtst bij je hoogte ligt. Extra vloeren, zoals de galerij van de Marikenstraat, voeg je toe met `World.addDeck`.
 - **BGT-ondergrond.** Binnen de gebieden uit `surf/index.json` tekent `buildRoads` geen wegstroken, stoepen en bermen voor wegen op maaiveldniveau. De BGT-vlakken (`buildSquares`) nemen het over, met stoepranden. De hartlijnen blijven voor verkeer, voetgangers en de markeringen op grote wegen.
+- **Doorgangen.** `WALKWAYS` in `world.js` maakt gebouwen begaanbaar langs een lijn (zoals de stationshal); de camera blijft daar binnen in de gang.
 - **Opslag.** Geld, records, wapens, klussen, instellingen en je naam staan in `localStorage` onder `nijmegen3d.*`.
 
 ## Ontwikkelen en testen

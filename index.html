@@ -136,6 +136,9 @@ body.touch .kb{display:none}
 #picks{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;max-width:760px}
 @media (max-width:700px){#picks{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}#picks button{flex:none}#picks::before{display:none}}
 #picks:empty{display:none}
+#mapBar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:6px}#mapBar input{flex:1 1 200px;min-width:0;font:inherit;padding:7px 10px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.08);color:inherit}
+#mapBar button{min-height:36px;padding:0 12px}#mapScale{font-size:13px;opacity:.75}#mapResults{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}#mapResults button{min-height:32px;padding:0 10px;font-size:13px}#mapResults:empty{display:none}
+#mapCanvas{touch-action:none;cursor:crosshair}
 #reticle{position:fixed;left:0;top:0;width:0;height:0;pointer-events:none;z-index:4;display:none;filter:drop-shadow(0 0 1.5px rgba(0,0,0,.9))}
 #reticle.show{display:block}
 #reticle i,#reticle::before,#reticle::after{content:'';position:absolute;display:block;background:#fff}
@@ -147,7 +150,7 @@ body.touch .kb{display:none}
 #reticle.hit::before{background:linear-gradient(90deg,#ff3b30 0 9px,transparent 9px 17px,#ff3b30 17px)}
 #reticle.hit::after{background:linear-gradient(180deg,#ff3b30 0 9px,transparent 9px 17px,#ff3b30 17px)}
 .grid.mp input{width:9em;margin-left:6px;font:inherit;padding:4px 8px;border-radius:8px;border:1px solid var(--line);background:rgba(255,255,255,.08);color:inherit}
-#clock{font:700 14px Barlow,system-ui;color:#fff;background:rgba(20,24,30,.55);border-radius:10px;padding:2px 8px;margin-top:4px;display:inline-block;margin-left:4px}
+#clock{font:800 22px/1 'Barlow Condensed',system-ui,sans-serif;color:#fff;background:rgba(20,24,30,.55);border-radius:12px;padding:5px 11px 4px;margin-top:6px;display:inline-block;letter-spacing:.5px;text-shadow:none}
 #mpColors{display:flex;gap:8px;margin:10px 0}#mpColors button{width:30px;height:30px;min-height:0;border-radius:50%;padding:0;border:3px solid transparent}#mpColors button.on{border-color:#fff}
 #mpList{display:flex;flex-direction:column;gap:6px}#mpList .p{display:flex;align-items:center;gap:8px}#mpList .p i{width:12px;height:12px;border-radius:50%;flex:none}#mpList .p span{flex:1}#mpList .p button{min-height:32px;padding:0 10px}
 #picks::before{content:'Of begin bij:';width:100%;font-size:14px;color:#fff;opacity:.85}
@@ -206,13 +209,13 @@ body.touch .kb{display:none}
   <button id="gullBtn" title="Meeuw worden (4)" class="gull">Meeuw</button><button id="jobBtn" title="Koeriersklus (J)">Klus</button>
   <button id="resetBtn" title="Terugzetten (R)">Reset</button>
 </div>
-<div id="loc"><div id="street"></div><div id="area"></div></div>
+<div id="loc"><div id="street"></div><div id="area"></div><div id="clock"></div></div>
 <canvas id="minimap" width="300" height="300" title="Open de kaart"></canvas>
 <div id="gauge"><span id="speed">0</span> <small>km/u</small><div id="alt"></div></div>
 <div id="toast"></div>
 <div id="busted"><div><b>AANGEHOUDEN</b><p id="bustedInfo"></p></div></div>
 <div id="reticle" aria-hidden="true"><i></i></div>
-<div id="wallet"><div id="money">€ 0</div><div id="fries"></div><div id="crosses"></div><div id="weapon"></div><div id="clock"></div><div id="stars"></div></div>
+<div id="wallet"><div id="money">€ 0</div><div id="fries"></div><div id="crosses"></div><div id="weapon"></div><div id="stars"></div></div>
 <div id="mission"><span id="mArrow"></span><div><b id="mText"></b><small id="mInfo"></small></div></div>
 <div id="hint"></div>
 
@@ -228,6 +231,7 @@ body.touch .kb{display:none}
     <button id="time">Tijd: 13:00</button>
     <button id="cycleBtn">Dag/nacht: loopt</button>
     <button id="weatherBtn">Weer: zon</button>
+    <button id="weatherAutoBtn">Weerwissel: aan</button>
     <button id="camBtn">Camera</button>
     <button id="helpBtn">Besturing</button>
     <button id="installBtn">📲 Op startscherm zetten</button>
@@ -275,7 +279,10 @@ body.touch .kb{display:none}
   <p class="note">Je aankoop wordt direct in deze browser bewaard. Stap met Esc of ✕ weer naar buiten.</p>
 </div></div>
 <div class="panel" id="goto"><div class="card"><button class="close" aria-label="Sluiten">✕</button><h2>Ga naar</h2><div id="gotoList"></div></div></div>
-<div class="panel" id="map"><div class="card"><button class="close" aria-label="Sluiten">✕</button><h2>Kaart</h2><p style="margin:-6px 0 10px;opacity:.8">Tik ergens op de kaart om erheen te gaan.</p><div id="mapWrap"><canvas id="mapCanvas"></canvas></div></div></div>
+<div class="panel" id="map"><div class="card"><button class="close" aria-label="Sluiten">✕</button><h2>Kaart</h2><p style="margin:-6px 0 8px;opacity:.8">Zoom in om alle winkels en cafés te zien. Sleep om te schuiven, tik ergens om erheen te gaan.</p>
+  <div id="mapBar"><input id="mapSearch" type="search" placeholder="Zoek een winkel: Kruidvat, bakker, fietsenmaker…" autocomplete="off"><button id="mapIn" aria-label="Inzoomen">+</button><button id="mapOut" aria-label="Uitzoomen">−</button><button id="mapHere">⌖ Hier</button><button id="mapAll">Alles</button><span id="mapScale"></span></div>
+  <div id="mapResults"></div>
+  <div id="mapWrap"><canvas id="mapCanvas"></canvas></div></div></div>
 <div class="panel" id="install"><div class="card menu"><button class="close" aria-label="Sluiten">✕</button><h2>Op je startscherm</h2>
   <p>Zet Grand Theft Meeuw als app op je telefoon: dan start het schermvullend met een eigen icoon.</p>
   <h3>iPhone en iPad (Safari)</h3>
@@ -299,7 +306,7 @@ body.touch .kb{display:none}
     <tr><td>Klusjes</td><td>Mensen met een geel <b>!</b> boven hun hoofd (❗ op de minimap) hebben een klusje voor je: loop naar ze toe, haal het spul op bij de winkel en breng het terug. Er zijn er 23 in Nijmegen en omstreken, van Tante Mien met haar kapotte huulbessem tot de bruid bij de Stevenskerk.</td></tr>
     <tr><td>Slaan en wapens</td><td><span class="kb"><kbd>G</kbd> slaan of het wapen gebruiken, <kbd>X</kbd> wisselen. </span>Zeldzame wapens liggen in een rode lichtstraal (⭐ op de minimap): een gladiool op de Wedren, een rubberen kip in het Goffertpark, een frikandelkanon bij de Grote Markt, een keiharde menukaart bij The Black Fox aan het Kelfkensbos, een gladius op een Romeinse plek (het Valkhof, het Kops Plateau, het amfitheater op de Hunerberg, de wachtpost in Heumensoord of De Holdeurn bij Berg en Dal; elke keer een andere), een discodel (frikandel met discodip) bij Cafetaria Keizer Karelplein, een honkbalknuppel bij de sportvelden van De Goffert en een pistool in het Kronenburgerpark. De tamboerijn krijg je van de tamboerijnvrouw. Wie je mept, valt om en belt de politie.</td></tr>
     <tr><td>Politie kwijt</td><td>Rijd met de auto langzaam een garage binnen (🔧 op de minimap zolang je gezocht wordt): overspuiten kost € 100 en de sterren zijn weg.</td></tr>
-    <tr><td>Overal</td><td><span class="kb"><kbd>4</kbd> meeuw worden (en terug), <kbd>M</kbd> kaart, <kbd>N</kbd> volgende dagdeel (de klok loopt vanzelf, een dag duurt 24 minuten; stilzetten kan in het menu), <kbd>B</kbd> weer, <kbd>C</kbd> camera, <kbd>F</kbd> instappen, stelen, kopen of uitstappen, <kbd>J</kbd> klussen, <kbd>R</kbd> terugzetten, <kbd>T</kbd> toeter, <kbd>V</kbd> geluid, <kbd>Esc</kbd> menu. </span>Sleep om rond te kijken, scroll of knijp om te zoomen.</td></tr>
+    <tr><td>Overal</td><td><span class="kb"><kbd>4</kbd> meeuw worden (en terug), <kbd>M</kbd> kaart, <kbd>N</kbd> volgende dagdeel (de klok loopt vanzelf, een dag duurt 24 minuten; stilzetten kan in het menu), <kbd>B</kbd> ander weer (het weer wisselt ook vanzelf; uitzetten in het menu), <kbd>C</kbd> camera, <kbd>F</kbd> instappen, stelen, kopen of uitstappen, <kbd>J</kbd> klussen, <kbd>R</kbd> terugzetten, <kbd>T</kbd> toeter, <kbd>V</kbd> geluid, <kbd>Esc</kbd> menu. </span>Sleep om rond te kijken, scroll of knijp om te zoomen.</td></tr>
   </table>
   <p>Gebouwd met open data: AHN (hoogte en bomen), 3D BAG (gebouwen), BRT TOP10NL (wegen, spoor, water), CBS wijken en buurten, en PDOK luchtfoto's.</p>
 </div></div>

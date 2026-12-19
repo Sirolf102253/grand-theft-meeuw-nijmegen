@@ -645,6 +645,10 @@ SHOP_FIX = {
 }
 for sh in shops:
     if sh[7] in SHOP_FIX: sh[:5] = SHOP_FIX[sh[7]]
+# names the game keeps from before (OpenStreetMap has the new one)
+SHOP_RENAME = {'Café de Burgemeester': ['Café de Fiets', 'pub']}    # Grotestraat 8
+for sh in shops:
+    if sh[7] in SHOP_RENAME: sh[7], sh[6] = SHOP_RENAME[sh[7]]
 # venues that are not in OpenStreetMap
 SHOP_ADD = [
     [12281.37, 10259.37, 0.349, -0.937, 5.4, 33.7, 'pub', 'The Black Fox'],   # Kelfkensbos, by the hard menu
