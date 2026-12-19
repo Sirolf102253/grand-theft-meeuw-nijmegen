@@ -3,7 +3,7 @@
 Een open-world browsergame van Nijmegen en omstreken, in de geest van GTA maar dan met meeuwen, discodip en Vierdaagsekruisjes. Je loopt, fietst, rijdt, vaart, vliegt en zweeft als meeuw door Nijmegen, Lent, Oosterhout, Elst, Beuningen, Weurt, Wijchen, Malden, Heilig Landstichting en de Ooijpolder. De hele wereld komt uit Nederlandse open data: elk gebouw, elke boom, elke straat en elke dijk staat waar hij in het echt staat.
 
 - Gebied: 17 × 17 km, RD x 176000–193000 en y 422000–439000.
-- Techniek: Three.js r170 via een importmap, ES-modules zonder build-stap. Alle geluid wordt met Web Audio gemaakt, er zijn geen geluidsbestanden.
+- Techniek: Three.js r170 via een importmap, ES-modules zonder build-stap. De speler en auto gebruiken GLB-modellen uit Blender met een procedurele fallback. Alle geluid wordt met Web Audio gemaakt, er zijn geen geluidsbestanden.
 - Taal van het spel: Nederlands, met een vleugje Nimweegs.
 
 ## Inhoud
@@ -299,7 +299,7 @@ python3 tools/surfaces.py data           # BGT-ondergrond van de gebieden -> sur
 
 ## Dataformaten
 
-Alles in `data/`:
+Alles in `data/` en `assets/`:
 
 - **Coördinaten:** wereldcoördinaten in meters: `x = RD_x − 176000` (oost), `z = 439000 − RD_y` (zuid), `y` = hoogte t.o.v. NAP. Tegels zijn 1 km² (`i` = kolom, `j` = rij).
 - **Gecomprimeerde bestanden:** `terrain.txt`, `blocks/*.json`, `squares.txt` en de tegels in `surf/*.json` zijn gzip in base64. De browser pakt ze uit met `DecompressionStream`.
@@ -314,6 +314,7 @@ Alles in `data/`:
 | `shops.json` | winkels en horeca: `[x, z, nx, nz, breedte, maaiveld, categorie, naam]`; (nx, nz) wijst van de gevel naar de straat |
 | `props.json` | straatmeubilair: `[type, x, z, extra]` |
 | `landmarks.json` | contouren voor de handgemaakte landmarks |
+| `assets/models/player.glb`, `assets/models/car.glb` | Blender-modellen met benoemde ledematen, wielnodes en afzonderlijke materialen voor skins en character-keuzes |
 | `squares.txt` | BGT-voetgangersgebieden: `[[soort, ring, gat…]]`, ringen als platte lijst in decimeters; invoer voor `surfaces.py` |
 | `surf/b_BI_BJ.json`, `surf/rest.json` | BGT-ondergrond per km² (gzip in base64), gebundeld per 2 × 2 km waar de gebieden liggen en in `rest.json` voor de losse pleinen daarbuiten; geladen met de tegel. Binnen de gebieden alles, daarbuiten de pleinen. Soorten 0 tegels, 1 klinkers, 2 asfalt, 3 klinkerweg, 4 rood asfalt fietspad, 5 rode klinker fietspad, 6 groen, 7 erf, 8 zand/grind |
 | `surf/index.json` | de gebieden (rechthoeken) waar de BGT de wegstroken vervangt, en in welke bundel elke tegel zit |
@@ -329,6 +330,7 @@ Alles in `js/`, zonder bundler:
 | `landmarks.js` | de handgemaakte gebouwen en hun zones |
 | `game.js` | de spellaag: lopen (`Walker`), fiets, voetgangers en de Nuilert, verkeer, geparkeerde en dealerauto's, politie, treinen en bussen met echte stations en haltes, klussen, spuiterijen, kruisjes, badeend en meeuwen |
 | `vehicles.js` | auto (met schade), vliegtuig, boot, meeuw, traumaheli en politieheli |
+| `models.js` | GLB laden, materiaalkopieën, zichtbaarheid van kapsels en de koppeling van speler- en autonodes; valt terug op procedurele modellen als laden mislukt |
 | `weapons.js` | knuisten, zeldzame wapens en lootwapens, bloed, de discodel-party |
 | `loot.js` | lootkisten en drops, persistente inventorydata, wapenselectie en de missies Lootrun, Wapenjacht en Nuilertjacht |
 | `shops.js` | winkelcatalogus, prijzen, itemgroepen en het vinden van een vrij toegankelijke winkel in de buurt |
@@ -355,6 +357,7 @@ Een paar dingen die handig zijn om te weten:
 
 - Lokaal serveren met `python3 -m http.server` in ``.
 - Testen gaat met Playwright en Chromium (SwiftShader). `window.nijmegen` geeft toegang tot `teleport`, `setMode`, `world`, `game`, `veh`, `renderer` en meer.
+- Genereer de speler- en automodellen opnieuw met Blender 4.2 of nieuwer: `blender -b -P tools/create_models.py`. Het script schrijft `assets/models/player.glb` en `assets/models/car.glb`; Blender is alleen voor het genereren nodig, niet om te spelen.
 - De startknop pulseert; klik hem in tests met `{ force: true }`.
 - Multiplayer test je met twee aparte browsercontexten (peer-to-peer over internet, binnen ongeveer 10 seconden verbonden), of met twee pagina's in één context (BroadcastChannel). `window.nijmegen.mp` en `window.nijmegen.weapons` zijn beschikbaar voor tests.
 

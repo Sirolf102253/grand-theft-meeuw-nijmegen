@@ -3,7 +3,8 @@ import { Terrain, World, fetchBytes, gunzip, SIZE, pointInBuilding, passable, FA
 import { TIPPELZONE, inTippelzone, setTowerClocks, updateLandmarks } from './landmarks.js';
 import { Car, Plane, Boat, Bird, Heli } from './vehicles.js';
 import { Sound } from './audio.js';
-import { Game, Walker, Bicycle, Horse, horseMesh, PLAYER_SKINS, applyPlayerAccessories } from './game.js';
+import { Game, Walker, Bicycle, Horse, horseMesh, PLAYER_SKINS, applyPlayerAccessories, setPlayerModelFactory } from './game.js';
+import { loadModels, createPlayerModel, createCarModel } from './models.js';
 import { Weapons, weaponMesh, WEAPONS } from './weapons.js';
 import { Loot, LOOT_ITEMS } from './loot.js';
 import { itemsForShop, nearestShop, SHOP_GROUPS } from './shops.js';
@@ -1873,7 +1874,11 @@ async function boot(saved) {
     world.setProps(await fetch(BASE + 'props.json').then(r => r.ok ? r.json() : []).catch(() => []));
     world.sharp = new Set(await fetch(BASE + 'hires.json').then(r => r.ok ? r.json() : []).catch(() => []));
     buildAreaIndex();
-    vehicles.car = new Car(world); vehicles.plane = new Plane(world); vehicles.boat = new Boat(world); vehicles.bird = new Bird(world);
+    status.textContent = 'Modellen laden…';
+    const assets = await loadModels();
+    setPlayerModelFactory(assets.player ? look => createPlayerModel(assets.player, look) : null);
+    const playerCar = assets.car ? createCarModel(assets.car) : null;
+    vehicles.car = new Car(world, playerCar); vehicles.plane = new Plane(world); vehicles.boat = new Boat(world); vehicles.bird = new Bird(world);
     vehicles.foot = new Walker(world);
     // a car that is a write-off goes up in flames and you climb out
     vehicles.car.onWreck = () => {
@@ -1929,7 +1934,7 @@ async function boot(saved) {
     if (saved.h !== undefined) veh.heading = saved.h;
     buildMenus();
     syncModeUI();
-    if (settings.skin && ownedSkins.has(settings.skin)) setSkin(settings.skin);
+    setSkin(settings.skin && ownedSkins.has(settings.skin) ? settings.skin : 'standaard');
     syncPlayerEffects(); syncAccessories(); syncModeUI();
     if (isTouch) { document.body.classList.add('touch'); setupTouch(); }
     status.textContent = 'Klaar';

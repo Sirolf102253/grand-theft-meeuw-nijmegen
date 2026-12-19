@@ -260,9 +260,16 @@ export const PLAYER_SKINS = {
   nacht: { name: 'Nachtwacht', shirt: '#20242e', pants: '#11141b', skin: '#c68e6a', hair: '#151515', car: 0x20242e, bike: '#20242e' },
   meeuw: { name: 'Meeuwenpak', shirt: '#f2f0e8', pants: '#8c969e', skin: '#e0b08f', hair: '#d7d7d7', car: 0xe7e7df, bike: '#d7d7d7' },
 };
+let playerModelFactory = null;
+export function setPlayerModelFactory(factory) { playerModelFactory = factory; }
 export function playerPerson(id) {
   const look = PLAYER_SKINS[id] || PLAYER_SKINS.standaard;
-  return look.nec ? necPerson() : personMesh(look.shirt, look.pants, look.skin, look.hair, look.hairStyle);
+  if (look.nec) return necPerson();
+  if (playerModelFactory) {
+    const model = playerModelFactory(look);
+    if (model) return model;
+  }
+  return personMesh(look.shirt, look.pants, look.skin, look.hair, look.hairStyle);
 }
 
 export function applyPlayerAccessories(m, active) {

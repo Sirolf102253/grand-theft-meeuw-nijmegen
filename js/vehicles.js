@@ -150,8 +150,8 @@ class Vehicle {
 
 // ------------------------------------------------------------------ car
 export class Car extends Vehicle {
-  constructor(world) {
-    super(world, carModel());
+  constructor(world, model = null) {
+    super(world, model || carModel());
     this.label = 'Auto';
     this.cam = { dist: 11, height: 4, look: 1.6 };
     this.tilt = new THREE.Quaternion();
