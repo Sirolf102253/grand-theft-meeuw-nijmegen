@@ -735,7 +735,7 @@ const SHOP_ICON = { supermarket: '🛒', convenience: '🛒', bakery: '🥐', pa
 // words a player might type, in Dutch, for the kinds of shop
 const SHOP_WORDS = { supermarket: 'supermarkt boodschappen', convenience: 'buurtwinkel supermarkt', bakery: 'bakker brood', pastry: 'banketbakker taart', butcher: 'slager vlees',
   greengrocer: 'groenteboer groente fruit', cheese: 'kaas', fast_food: 'snackbar friet cafetaria', restaurant: 'restaurant eten', cafe: 'café koffie', pub: 'kroeg café bier',
-  bar: 'bar kroeg', clothes: 'kleding kleren', shoes: 'schoenen', hairdresser: 'kapper', florist: 'bloemist bloemen', bicycle: 'fietsenmaker fiets', chemist: 'drogist',
+  bar: 'bar kroeg', clothes: 'kleding kleren lingerie bh', shoes: 'schoenen', hairdresser: 'kapper', florist: 'bloemist bloemen', bicycle: 'fietsenmaker fiets', chemist: 'drogist',
   pharmacy: 'apotheek', optician: 'opticien bril', jewelry: 'juwelier', books: 'boekwinkel boeken', electronics: 'elektronica', mobile_phone: 'telefoon', computer: 'computer',
   toys: 'speelgoed', pet: 'dierenwinkel', alcohol: 'slijterij drank', wine: 'wijn slijterij', sports: 'sport', doityourself: 'bouwmarkt', hardware: 'ijzerwaren bouwmarkt',
   paint: 'verf', furniture: 'meubels', music: 'muziek', ice_cream: 'ijs', department_store: 'warenhuis', variety_store: 'winkel' };
@@ -1394,7 +1394,7 @@ function renderShop() {
   const query = shopQuery.trim().toLowerCase();
   const items = allItems.filter(item => (shopFilter === 'all' || item.group === shopFilter) && (!query || `${item.name} ${item.description} ${SHOP_GROUPS[item.group]}`.toLowerCase().includes(query)));
   $('shopName').textContent = currentShop[7] || 'Winkel';
-  $('shopMeta').textContent = `Je hebt € ${game.money.toLocaleString('nl-NL')} · ${ownedCollectibles.size} verzamelitem${ownedCollectibles.size === 1 ? '' : 's'}`;
+  $('shopMeta').textContent = `Je hebt € ${game.money.toLocaleString('nl-NL')} · ${allItems.length} artikelen · ${ownedCollectibles.size} verzamelitem${ownedCollectibles.size === 1 ? '' : 's'}`;
   $('shopItems').replaceChildren(...(items.length ? items.map(item => {
     const button = document.createElement('button');
     const owned = itemOwned(item), active = itemActive(item), status = itemStatus(item);

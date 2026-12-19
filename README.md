@@ -121,23 +121,24 @@ Aan de **Nieuwe Marktstraat**, nabij de Nieuwe Markt en het Kronenburgerpark, st
 
 Verdien geld met klussen en kruisjes en loop naar een echte OSM-winkel. In de buurt verschijnt een hint; met **F** of **In/Uit** open je de winkel, mits er geen voertuiginteractie voorrang heeft. Dezelfde winkelgeometrie bepaalt waar de pui wordt getekend en waar je kunt kopen; een muur tussen jou en de pui blokkeert de aankoop. Winkels die je kunt gebruiken staan binnen 350 meter als **🛍️** op de minimap (maximaal 8 tegelijk). De winkel pauzeert het spel. Zoeken en filters werken in zowel de winkel als de grote kaart; **Actief** en **In bezit** maken de status van elk item duidelijk.
 
-| Winkel | Aanbod |
+| Winkeltype | Voorbeelden van het specifieke assortiment |
 |---|---|
-| Supermarkt, bakker, snackbar en restaurant | Een goeie lunch (€ 8): 60 seconden energie en tijdelijk 20% sneller lopen en rennen |
-| Café, koffiezaak, theewinkel en restaurant | Koffie (€ 3): 45 seconden energie; herhaald kopen verlengt tot maximaal 180 seconden |
-| Kleding-, tas- en warenhuizen | Nijmeegs geel (€ 60), Romeinse legionair (€ 100), Nachtwacht (€ 125) en Meeuwenpak (€ 150) |
-| Bloemist en tuincentrum | Gladiool (€ 20) |
-| Sport, outdoor en skate | Honkbalknuppel (€ 35) en sportschoenen (€ 75, permanent 12% sneller lopen en rennen) |
-| Fietsenmaker | E-bike-motor (€ 180, permanent sneller accelereren en tot 58 km/u met Shift) |
-| Auto- en truckwerkplaats | Volledige autoreparatie (€ 60), ook voor je geparkeerde eigen auto |
-| Opticien, outdoor/bag en juwelier | Zichtbare zonnebril (€ 25), rugzak (€ 45) en gouden ketting (€ 90); na aankoop schakel je ze in de winkel aan of uit |
-| Boekhandel, antiek/collector en cadeauwinkel | Nijmeegs stripboek (€ 30), antieke meeuw (€ 50) en miniatuur Waalbrug (€ 40) als persistente verzamelitems |
-| Speelgoed, games en hobby | Rubberen kip (€ 15) |
-| Muziekzaak | Tamboerijn (€ 30) |
-| Snackbar | Frikandelkanon (€ 25) en discodel (€ 20) |
-| Horeca en feestzaken | Drankje (€ 5, één tipsy-niveau) en een rondje voor de zaak (€ 20) |
+| Supermarkt en buurtwinkel | Verse melk, eieren, volkoren brood, groentepakketten, fruit, pasta, soep en chips |
+| Bakker en banketbakker | Wit brood, verse bollen, boter croissants, appeltaart, tompoucen, banketstaaf en slagroomtaart |
+| Slager, groenteboer, kaas- en viswinkel | Gehakt, kipfilet, speklappen, aardappelen, aardbeien, jonge en oude kaas, kibbeling en mosselen |
+| Snackbar en restaurant | Frikandel speciaal, friet, hamburger, loempia, stamppot, pasta van de chef, vis van de dag en dessert |
+| Café, kroeg, bar en slijterij | Cappuccino, latte, thee, pils, speciaalbier, huiswijn, cocktails, gin tonic en bitterballen |
+| Kleding-, schoenen- en warenhuizen | Nijmeegse outfits, denim streetwear, sportieve training, caps, mutsen, sjaals, sneakers en wandelschoenen |
+| Hunkemöller en lingeriezaken | Niet-expliciete roze en blauwe bh-sets, een zwarte kanten set, sport-bh met legging, satijnen slaapset en fluwelen ochtendjas als selectieerbare outfits |
+| Dierenwinkel | Honden- en kattenbrok, vogelvoer, knaagdierenhooi, aquariumplanten, hondenspeeltjes en een zichtbare bandana |
+| Boekhandel, kiosk en schrijfwaren | Romans, kookboeken, kinderboeken, stripalbums, wandelgidsen, kranten, puzzelboeken, notitieboeken en pennen |
+| Elektronica, telefoons en muziek | Smartphones, laptops, tablets, koptelefoons, speakers, powerbanks, vinyl, cd’s, gitaarsnaren en muziekinstrumenten |
+| Sport, outdoor, fiets en auto | Voetballen, tennisrackets, yogamatten, tenten, slaapzakken, fietssloten, fietsverlichting, dashcams en motorolie |
+| Bloemist, tuincentrum en cadeauwinkel | Gladiool, rozen, tulpen, kamerplanten, tulpenbollen, tuinhandschoenen, Nijmeegse souvenirs en miniatuur Waalbruggen |
+| Woonwinkel, keuken en doe-het-zelf | Stoelen, tafels, banken, koekenpannen, messensets, koffiezetapparaten, hamers, schroevendraaiers en verf |
+| Speciaalzaken en horeca | Zonnebrillen, rugzakken, gouden kettingen, horloges, parfums, verzorgingsproducten, feestartikelen en de bestaande wapens en upgrades |
 
-Upgrades, accessoires en verzamelitems worden direct in `nijmegen3d.shop` bewaard. Energie en tipsy zijn tijdelijk en worden niet bewaard. Gekochte wapens en skins kun je zonder opnieuw te betalen opnieuw uitrusten of selecteren.
+De catalogus bevat ruim 350 unieke artikelen en verschilt per winkeltype. De Nijmeegse specials zorgen voor de humor: denk aan een **Waalbrug-tompouce**, **Mariken-meringue**, **Vierdaagse-blarenpleisters**, een **Nijmeegse meeuw-knuffel**, een **Breng-bus simulator** en **frikandel met discodip**. Ook de niet-expliciete lingerie-outfits hebben lokale edities, van Breng-roze tot de Waalkade. Duurzame producten worden als verzamelitem bewaard, terwijl kleding en accessoires echt door je character gedragen kunnen worden. Upgrades, accessoires en verzamelitems worden direct in `nijmegen3d.shop` bewaard. Energie en tipsy zijn tijdelijk en worden niet bewaard. Gekochte wapens en skins kun je zonder opnieuw te betalen opnieuw uitrusten of selecteren.
 
 Gekochte skins verander je ook via **Skin** in het menu. Ze gelden voor de loper, de fiets, de ruiter en de autokleur. **Nijmeegs blauw** en **NEC rood-groen** blijven gratis; een nieuwe game wist gekochte skins. Je eigen character uit de intro wordt als **Eigen character** bewaard in `nijmegen3d.character` en blijft ook na een nieuwe game beschikbaar.
 
