@@ -2,6 +2,8 @@
 // Positions and sizes from OpenStreetMap (© OpenStreetMap contributors) and 3D BAG.
 import * as THREE from 'three';
 
+let solarShuttle = null;
+
 // areas where the generic 3D BAG blocks are left out (world x/z)
 export const LANDMARK_ZONES = [
   { x0: 11727, x1: 11812, z0: 10039, z1: 10099 },   // Stevenskerk
@@ -1434,6 +1436,74 @@ function blackFox(scene, T) {
   });
 }
 
+function solarCart(scene, T) {
+  const route = [[11424, 10038.7], [11513.2, 10057.5], [11555, 10067.4], [11598.7, 10078.3], [11655.1, 10099.7], [11677.5, 10106.7]];
+  const root = new THREE.Group(); root.name = 'zonnekarretje-hezelstraat';
+  const white = new THREE.MeshLambertMaterial({ color: 0xf1f3f4 }), blue = new THREE.MeshLambertMaterial({ color: 0x1676b8 });
+  const panel = new THREE.MeshPhongMaterial({ color: 0x173f73, shininess: 110, specular: 0x77aaff });
+  const grid = new THREE.MeshBasicMaterial({ color: 0x8fc5e8 }), dark = new THREE.MeshLambertMaterial({ color: 0x20262c });
+  const wheels = [], sign = signTex('ZONNEKARRETJE', '#1676b8', '#ffffff', 1024, 160);
+  const signMat = new THREE.MeshBasicMaterial({ map: sign, side: THREE.DoubleSide });
+  const addCar = (z, lead) => {
+    const car = new THREE.Group(); car.position.z = z; root.add(car);
+    const length = lead ? 2.3 : 1.8;
+    const part = (geo, mat, x, y, zz) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, zz); car.add(m); return m; };
+    part(new THREE.BoxGeometry(1.35, 0.35, length), white, 0, 0.65, 0);
+    part(new THREE.BoxGeometry(1.42, 0.14, length + 0.08), blue, 0, 0.43, 0);
+    for (const x of [-0.72, 0.72]) for (const zz of [-length * 0.32, length * 0.32]) {
+      const geo = new THREE.CylinderGeometry(0.28, 0.28, 0.16, 10); geo.rotateZ(Math.PI / 2);
+      const wheel = part(geo, dark, x, 0.32, zz); wheels.push(wheel);
+    }
+    for (const x of [-0.55, 0.55]) for (const zz of [-length * 0.36, length * 0.36]) part(new THREE.BoxGeometry(0.07, 1.35, 0.07), blue, x, 1.48, zz);
+    part(new THREE.BoxGeometry(1.55, 0.09, length + 0.25), panel, 0, 2.2, 0);
+    for (const x of [-0.5, 0, 0.5]) part(new THREE.BoxGeometry(0.025, 0.018, length + 0.2), grid, x, 2.255, 0);
+    for (const zz of [-length * 0.25, 0, length * 0.25]) part(new THREE.BoxGeometry(1.5, 0.018, 0.025), grid, 0, 2.255, zz);
+    for (const zz of [-0.35, 0.35]) {
+      part(new THREE.BoxGeometry(1.08, 0.16, 0.42), blue, 0, 1.02, zz);
+      part(new THREE.BoxGeometry(1.08, 0.5, 0.1), blue, 0, 1.28, zz - 0.2);
+    }
+    for (const side of [-1, 1]) {
+      const face = part(new THREE.PlaneGeometry(length * 0.78, 0.3), signMat, side * 0.681, 0.72, 0); face.rotation.y = side * Math.PI / 2;
+    }
+    if (lead) {
+      part(new THREE.BoxGeometry(0.08, 0.65, 0.08), dark, 0, 1.15, 0.72).rotation.x = -0.35;
+      part(new THREE.TorusGeometry(0.2, 0.025, 6, 14), dark, 0, 1.43, 0.62).rotation.x = Math.PI / 2;
+      for (const x of [-0.42, 0.42]) part(new THREE.BoxGeometry(0.22, 0.16, 0.05), grid, x, 0.72, length / 2 + 0.03);
+    }
+  };
+  addCar(0, true); addCar(-2.75, false); addCar(-4.85, false);
+  scene.add(root);
+  const segments = []; let total = 0;
+  for (let i = 0; i < route.length - 1; i++) {
+    const a = route[i], b = route[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz);
+    segments.push({ ax: a[0], az: a[1], dx: dx / len, dz: dz / len, len, start: total }); total += len;
+  }
+  solarShuttle = { root, T, segments, total, distance: 0, dir: 1, wait: 0, speed: 1.8, wheels, initialized: false };
+  updateLandmarks(0);
+}
+
+function manege(scene, T) {
+  const x = 12690.5, z = 13135.2, y = T.heightAt(x, z);
+  const root = new THREE.Group(); root.name = 'manege-brakkenstein'; root.position.set(x, y, z); root.rotation.y = -Math.PI / 2;
+  const postMat = new THREE.MeshLambertMaterial({ color: 0x5a3420 }), frameMat = new THREE.MeshLambertMaterial({ color: 0x1e5aa8 });
+  for (const px of [-2.1, 2.1]) {
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.16, 2.5, 0.16), postMat); post.position.set(px, 1.25, 0); root.add(post);
+  }
+  const board = new THREE.Mesh(new THREE.BoxGeometry(5.2, 1.35, 0.16), frameMat); board.position.y = 2.35; root.add(board);
+  const tex = canvasTex(1024, 256, (g, w, h) => {
+    g.fillStyle = '#1e5aa8'; g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#ffffff'; g.lineWidth = 10; g.strokeRect(12, 12, w - 24, h - 24);
+    g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = '800 92px "Barlow Condensed", Arial, sans-serif'; g.fillText('MANEGE', w / 2, 82);
+    g.font = '700 46px Barlow, Arial, sans-serif'; g.fillText('BRAKKENSTEIN · PAARDEN', w / 2, 178);
+  }, false);
+  for (const side of [-1, 1]) {
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(5.05, 1.2), new THREE.MeshBasicMaterial({ map: tex }));
+    face.position.set(0, 2.35, side * 0.085); if (side < 0) face.rotation.y = Math.PI; root.add(face);
+  }
+  scene.add(root);
+}
+
 function tippelzone(scene, T) {
   const root = new THREE.Group();
   root.name = 'tippelzone-nieuwe-markt';
@@ -1607,6 +1677,27 @@ function stationHall(scene, T) {
   scene.add(grp);
 }
 
+export function updateLandmarks(dt) {
+  const s = solarShuttle;
+  if (!s) return;
+  if (s.wait > 0) { s.wait = Math.max(0, s.wait - dt); return; }
+  s.distance += s.dir * s.speed * dt;
+  if (s.distance >= s.total) { s.distance = s.total; s.dir = -1; s.wait = 2; }
+  else if (s.distance <= 0) { s.distance = 0; s.dir = 1; s.wait = 2; }
+  const d = Math.max(0, Math.min(s.total, s.distance));
+  const seg = s.segments.find(q => d <= q.start + q.len) || s.segments[s.segments.length - 1];
+  const f = Math.max(0, Math.min(seg.len, d - seg.start));
+  const x = seg.ax + seg.dx * f, z = seg.az + seg.dz * f;
+  const heading = Math.atan2(seg.dx * s.dir, seg.dz * s.dir);
+  if (!s.initialized) { s.root.rotation.y = heading; s.initialized = true; }
+  else {
+    const dh = Math.atan2(Math.sin(heading - s.root.rotation.y), Math.cos(heading - s.root.rotation.y));
+    s.root.rotation.y += dh * Math.min(1, dt * 3);
+  }
+  s.root.position.set(x, s.T.heightAt(x, z) + 0.08, z);
+  for (const wheel of s.wheels) wheel.rotation.x += s.dir * s.speed * dt / 0.28;
+}
+
 export function buildLandmarks(scene, terrain, lm = {}, world = null) {
   faculties(scene, terrain, lm.faculties);
   elstChurch(scene, terrain, lm.church);
@@ -1633,6 +1724,8 @@ export function buildLandmarks(scene, terrain, lm = {}, world = null) {
   stadhuis(scene, terrain);
   camelot(scene, terrain);
   blackFox(scene, terrain);
+  solarCart(scene, terrain);
+  manege(scene, terrain);
   cafeDeFiets(scene, terrain);
   stationHall(scene, terrain);
 }

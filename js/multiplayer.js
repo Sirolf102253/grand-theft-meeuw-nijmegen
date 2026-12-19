@@ -6,7 +6,7 @@
 //  - a BroadcastChannel between tabs of the same browser.
 // A room code makes a private room (the code is also the password of the introduction).
 import * as THREE from 'three';
-import { personMesh, trafficCarGeo, vcMat } from './game.js';
+import { personMesh, horseMesh, trafficCarGeo, vcMat } from './game.js';
 
 const COLORS = ['#e8336b', '#1e8ad8', '#2fb35a', '#f2a71a', '#8a4fd8', '#e0602a', '#17b3a8', '#d8d040'];
 const clean = (s, n = 18) => String(s ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, '').trim().slice(0, n);
@@ -42,6 +42,7 @@ function gullMesh(color) {
 
 function vehicleMesh(mode, color) {
   if (mode === 'car') { const m = new THREE.Mesh(trafficCarGeo(color), vcMat); return m; }
+  if (mode === 'horse') return horseMesh('#8b5a2b', personMesh(color, '#2d3440'));
   if (mode === 'bird') return gullMesh(color);
   if (mode === 'boat') {
     const g = new THREE.Group();
@@ -69,7 +70,7 @@ function vehicleMesh(mode, color) {
 const APP = 'grand-theft-meeuw-nijmegen';
 const TRYSTERO = 'https://cdn.jsdelivr.net/npm/trystero@0.27.0/+esm';
 const MAX_PLAYERS = 12;
-const MODES = ['foot', 'bike', 'car', 'boat', 'plane', 'bird', 'heli', 'train', 'bus'];
+const MODES = ['foot', 'bike', 'horse', 'car', 'boat', 'plane', 'bird', 'heli', 'train', 'bus'];
 
 export class Multiplayer {
   constructor(scene, api) {
