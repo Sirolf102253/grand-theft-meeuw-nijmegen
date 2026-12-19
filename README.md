@@ -50,10 +50,10 @@ Het introscherm laat je in het centrum beginnen, of op een van de plekken onder 
 | Boot | als de auto, alleen op water | joystick, Turbo, Stop |
 | Vliegtuig | W stijgen, S dalen, A/D bochten, Shift vol gas, Ctrl langzaam | joystick, Gas, Rem |
 | Traumaheli | Spatie/E stijgen, Ctrl/Q dalen, W/S vooruit en achteruit, A/D draaien, Shift snel | joystick, knoppen |
-| Meeuw | Spatie flappen, sturen als het vliegtuig, landen op daken kan | joystick, Snel, Flap |
+| Meeuw | Spatie flappen, sturen als het vliegtuig, landen op daken kan; vliegen verbruikt energie en rust herstelt die | joystick, Snel, Flap |
 | Slaan en wapens | G slaan of het wapen gebruiken, X wisselen | Slaan, tik op het wapen |
 | Eerste persoon | C tot "Eerste persoon", klik voor muisbesturing (Esc laat los), W/S lopen, A/D zijwaarts | sleep om rond te kijken |
-| Overal | F instappen, stelen, kopen of uitstappen; I of Rugzak: inventory; 4 of de knop Meeuw: meeuw worden en terug; J klussen; M kaart; N naar het volgende dagdeel; B weer; C camera; R terugzetten; T toeter; V geluid; H hulp; Esc menu | knoppen bovenin en rechts |
+| Overal | F instappen, stelen, kopen of uitstappen; I of Rugzak: inventory; 4 of de knop Meeuw: meeuw worden en terug; J klussen; M kaart; N naar het volgende dagdeel; B weer; C camera; R terugzetten; T toeter (te voet: “Hé!”); V geluid; H hulp; Esc menu | knoppen bovenin en rechts |
 
 Slepen is rondkijken, scrollen of knijpen is zoomen.
 
@@ -76,7 +76,7 @@ Je begint lopend. Voertuigen vind je, steel je of koop je:
 - **Trein en bus.** Wacht bij een van de 8 treinstations of een van de 706 echte bushaltes. Stations en haltes staan als 🚆 en 🚌 op de minimap en de kaart. Met F stap je in als het voertuig stilstaat; uitstappen kan alleen bij een veilig perron of een halte, nooit tijdens het rijden. De trein kost € 4 en de bus € 2; zwartrijden kan ook. Bussen volgen het wegennet en remmen af voor haltes uit de open data. Ze hebben de Nijmegense Breng-huisstijl: een witte basis, roze dak en streep en blauwe en witte `breng`-logo's.
 - **Zonnekarretje.** Op de Lange Hezelstraat rijdt een kleine zonnetrein met een voorwagen, twee wagonnetjes en blauwe zonnepanelen langzaam heen en weer. Het is geïnspireerd op de historische zonne-pendel voor de Oude Stad en is te vinden via **Ga naar** en het ☀️-icoon op de minimap.
 - **Windmolens.** Op de drie windmolen-POI's uit de kaartdata staan nu herkenbare windturbines met een betonnen voet, een 34 meter hoge mast, gondel en drie draaiende wieken van 12 meter. Je vindt ze bij Beuningen, Persingen/Scherpenhuizen en Valburg/Homoet; de wieken draaien automatisch mee met de game-loop.
-- **Meeuw.** Je kunt altijd een meeuw worden, met de knop Meeuw of toets 4.
+- **Meeuw.** Je kunt een meeuw worden met de knop Meeuw of toets 4. Vliegen verbruikt de meeuwenergiemeter; flappen en versnellen kosten extra. Op de grond en tijdens het lopen laadt de meter weer op. Bij 0% forceert de meeuw een landing en moet je tot minimaal 25% rusten voordat je weer kunt vertrekken.
 
 ### Klussen (J)
 
@@ -247,7 +247,7 @@ Gebouwen komen uit de 3D BAG en krijgen een gevelshader met ramen, deuren, winke
 
 ## Samen spelen
 
-Spelers zien elkaar lopen, fietsen, rijden, varen en vliegen, met een eigen kleur en een naamkaartje. Op de minimap staan ze als gekleurde stip. Het werkt overal: op GitHub Pages, lokaal en in het artifact. Claude is er niet voor nodig.
+Spelers zien elkaar lopen, fietsen, rijden, varen en vliegen, met een eigen kleur en een naamkaartje. Met een gekochte **Smartphone** staan ze ook als gekleurde stip op de minimap en grote kaart; de spelerslijst in het menu is altijd zichtbaar. Het werkt overal: op GitHub Pages, lokaal en in het artifact. Claude is er niet voor nodig.
 
 - In het menu onder "Samen spelen" zet je online spelen aan of uit, en kies je naam, kleur en eventueel een **kamercode**.
 - Met dezelfde kamercode zien vrienden elkaar, waar ze ook spelen. Zonder code zit je in de openbare lobby.
@@ -265,7 +265,8 @@ Hoe het werkt (`js/multiplayer.js`):
   2. **De Claude-room:** als het spel als artifact draait, ook via de `room`-capability van het artifact.
   3. **Tabbladen:** in dezelfde browser via een BroadcastChannel.
 - Er is geen eigen server en er wordt niets opgeslagen. Wat anderen sturen, wordt gecontroleerd voordat het in beeld komt.
-- Je ziet elkaar, maar je kunt elkaar nog niet raken. Klussen en geld zijn per speler.
+- Vanaf twee spelers toont het leaderboard het actuele geldsaldo, hoog naar laag. Spelers kunnen elkaar met hun wapens raken. Het slachtoffer verwerkt de schade lokaal; bij 0 gezondheid volgt een respawn na 4 seconden en verdwijnt het volledige saldo in een gedeelde 💶-drop op de doodlocatie. Wie als eerste binnen bereik is, claimt de drop; dubbele claims leveren nooit dubbel geld op. Dit is peer-to-peer spelplezier, geen volledige anti-cheatoplossing.
+- Klussen blijven per speler. Geld en gezondheid worden wel in de multiplayer-toestand gedeeld.
 
 ## Databronnen
 
@@ -377,6 +378,6 @@ Een paar dingen die handig zijn om te weten:
 
 - Buiten de BGT-gebieden zijn wegen nog stroken met een geschatte breedte. Uitbreiden kan door rechthoeken toe te voegen aan `AREAS` in `tools/surfaces.py` en het script opnieuw te draaien.
 - Verkeer en voetgangers volgen de OSM/TOP10NL-hartlijnen, niet de BGT-vlakken.
-- Multiplayer: je ziet elkaar, maar er zijn nog geen gedeelde klussen, races of gevechten. Zonder TURN-server lukt peer-to-peer niet achter elke firewall.
+- Multiplayer: gevechten en geld-drops zijn gedeeld, maar klussen en races blijven lokaal. Zonder TURN-server lukt peer-to-peer niet achter elke firewall.
 - De Holdeurn ligt net buiten de kaart; de gladius ligt daar aan de kaartrand.
 - The Black Fox staat niet in OpenStreetMap; de plek is Kelfkensbos 32, volgens een gemeentelijke vergunning.

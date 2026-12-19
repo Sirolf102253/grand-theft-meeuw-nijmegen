@@ -102,7 +102,7 @@ export class Sound {
     if (mode === 'bird') {
       this.gullT -= dt;
       if (this.gullT < 0) { this.gull(); this.gullT = 4 + Math.random() * 7; }
-      if (input.action) this.flap();
+      if (input.action && v.energy > 0 && !v.exhausted) this.flap();
     }
   }
 
@@ -143,6 +143,21 @@ export class Sound {
     if (!this.ok()) return;
     // a silly three-tone honk
     [[466, 0], [370, 0.18], [311, 0.36]].forEach(([f, at]) => { this.tone('square', f, f * 0.98, 0.22, 0.18, at); this.tone('sawtooth', f * 1.26, f * 1.24, 0.22, 0.1, at); });
+  }
+  he() {
+    if (!this.on) return;
+    try {
+      if (window.speechSynthesis && window.SpeechSynthesisUtterance) {
+        const utterance = new window.SpeechSynthesisUtterance('Hé!');
+        utterance.lang = 'nl-NL'; utterance.rate = 0.85; utterance.pitch = 0.8; utterance.volume = 0.9;
+        const voices = window.speechSynthesis.getVoices?.() || [];
+        const voice = voices.find(v => v.lang?.toLowerCase().startsWith('nl'));
+        if (voice) utterance.voice = voice;
+        window.speechSynthesis.cancel(); window.speechSynthesis.speak(utterance);
+        return;
+      }
+    } catch {}
+    if (this.ok()) { this.tone('sawtooth', 240, 180, 0.16, 0.16); this.tone('sine', 520, 390, 0.22, 0.12, 0.08); }
   }
   crash(strength = 1) {
     if (!this.ok()) return;

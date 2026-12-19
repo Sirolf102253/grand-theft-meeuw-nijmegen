@@ -505,6 +505,34 @@ export class Bird extends Flyer {
     this.label = 'Vogel';
     this.cam = { dist: 8.5, height: 4.5, look: 1 };
     this.phase = 0;
+    this.maxEnergy = 100; this.energy = 100; this.energyDelay = 0; this.exhausted = false;
+  }
+  update(dt, inp) {
+    const limited = this.exhausted ? { ...inp, action: false, boost: false, up: false, down: false, y: this.grounded ? 0 : -0.3 } : inp;
+    super.update(dt, limited);
+  }
+  updateEnergy(dt, active, inp = {}) {
+    const ground = this.world.surfaceAt(this.pos.x, this.pos.z, this.pos.y + 2);
+    const airborne = active && !this.grounded && this.pos.y > ground + 1;
+    if (airborne) {
+      const drain = 2.4 + (inp.action ? 3.8 : 0) + (inp.boost ? 2.2 : 0);
+      this.energy = Math.max(0, this.energy - drain * dt);
+      this.energyDelay = 1.2;
+      if (this.energy <= 0 && !this.exhausted) {
+        this.exhausted = true;
+        this.message = 'Je meeuw is moe: land en rust even op de grond';
+      }
+    } else {
+      this.energyDelay = Math.max(0, this.energyDelay - dt);
+      if (this.energyDelay <= 0) this.energy = Math.min(this.maxEnergy, this.energy + 14 * dt);
+      if (this.exhausted && this.energy >= 25) {
+        this.exhausted = false;
+        this.message = 'Je meeuw is weer fit voor een nieuwe vlucht';
+      }
+    }
+  }
+  resetEnergy() {
+    this.energy = this.maxEnergy; this.energyDelay = 0; this.exhausted = false;
   }
   animate(dt, inp) {
     const flapping = inp.action || inp.boost || this.pitch > 0.15 || this.speed < 9;

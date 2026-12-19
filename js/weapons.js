@@ -149,6 +149,7 @@ export function swingPose(swing, duration = 0.3) {
 export class Weapons {
   constructor(game, scene, sound, api) {
     this.game = game; this.scene = scene; this.sound = sound; this.api = api;
+    this.multiplayer = null;
     try { this.owned = new Set(JSON.parse(localStorage.getItem('nijmegen3d.wapens')) || []); } catch { this.owned = new Set(); }
     if (this.owned.delete('discodel')) this.owned.add('discodel');
     this.owned.add('vuist');
@@ -225,14 +226,15 @@ export class Weapons {
       const cos = (dx * fx + dz * fz) / d;
       if (w.area ? true : cos > (w.gun ? 0.985 - 0.5 / d : w.ranged ? 0.96 : 0.35)) return p;
     }
-    return null;
+    return this.multiplayer?.aimTarget(player, this.cur, w) || null;
   }
   attack(player) {
-    if (this.cool > 0) return;
+    if (this.cool > 0 || this.multiplayer?.dead) return;
     const w = this.info, g = this.game;
     this.cool = w.ranged ? 0.6 : (w.cooldown || 0.45);
     this.swingDuration = w.swingTime || 0.3; this.swing = this.swingDuration;
     const fx = Math.sin(player.heading), fz = Math.cos(player.heading);
+    this.multiplayer?.attack(player, this.cur, w);
     if (w.gun) {
       // a shot: the first person in the line of fire within 45 m goes down, bleeding a little
       let best = null, bd = 45;

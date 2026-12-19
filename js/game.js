@@ -1265,7 +1265,7 @@ export class Game {
       return;
     }
     if (type === 'fries') {
-      this.api.startBird(11813, 10135);
+      if (this.api.startBird(11813, 10135) === false) return;
       this.friesBoost = true;
       this.mission = { type: 'fries', t: 120, start: this.fries, goal: 5, x: 11813, z: 10135 };
       this.api.toast('Frietroof: jat 5 zakken friet binnen 2 minuten!');
