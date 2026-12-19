@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { Terrain, World, fetchBytes, gunzip, SIZE, pointInBuilding, passable, FAV_CAFES } from './world.js';
-import { TIPPELZONE, inTippelzone, setTowerClocks } from './landmarks.js';
+import { TIPPELZONE, inTippelzone, setTowerClocks, updateLandmarks } from './landmarks.js';
 import { Car, Plane, Boat, Bird, Heli } from './vehicles.js';
 import { Sound } from './audio.js';
-import { Game, Walker, Bicycle, PLAYER_SKINS, applyPlayerAccessories } from './game.js';
+import { Game, Walker, Bicycle, Horse, horseMesh, PLAYER_SKINS, applyPlayerAccessories } from './game.js';
 import { Weapons, weaponMesh, WEAPONS } from './weapons.js';
 import { Loot, LOOT_ITEMS } from './loot.js';
 import { itemsForShop, nearestShop, SHOP_GROUPS } from './shops.js';
@@ -61,10 +61,17 @@ const sound = new Sound();
 const BASE = 'data/';
 const $ = (id) => document.getElementById(id);
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+const MANEGE = { x: 12680.5, z: 13165.2 };
+const HORSE_SPOTS = [
+  [12710.5, 13165.2, -2.82, '#8b5a2b'], [12700.5, 13155.2, -2.82, '#3b2b26'],
+  [12710.5, 13155.2, -2.82, '#c49a6c'], [12700.5, 13175.2, -2.82, '#e5e0d8'],
+];
 
 const PLACES = [
   ['Waalbrug', 12470, 10035], ['Valkhof', 12290, 10075], ['Stevenskerk', 11765, 10112], ['Grote Markt', 11813, 10135], ['Station Nijmegen', 11058, 10596],
   ['De Oversteek', 10333, 9354], ['Spiegelwaal', 11296, 9181, 'boat'], ['Goffertpark', 9870, 12417], ['Radboud Campus', 11943, 13182],
+  ['Manege Brakkenstein', MANEGE.x, MANEGE.z, 'foot'],
+  ['Zonnekarretje (Hezelstraat)', 11555, 10067.4, 'foot'],
   ['Dukenburg', 7118, 13434], ['Heilig Landstichting', 14013, 13391], ['Ooijpolder', 16466, 9479], ['Lent', 12324, 8284],
   ['Oosterhout', 9282, 6523], ['Elst', 10701, 2131], ['Beuningen', 5093, 8661], ['Wijchen', 2296, 14460],
   ['Wijchens Meer', 2844, 13679, 'boat'], ['Maas-Waalkanaal', 8276, 10980, 'boat'],
@@ -204,7 +211,8 @@ function blendTime(h) {
 const clockText = () => `${String(Math.floor(clock)).padStart(2, '0')}:${String(Math.floor((clock % 1) * 60)).padStart(2, '0')}`;
 
 let world, terrain, meta;
-const vehicles = {};
+const vehicles = {}, horses = [];
+let activeHorseSpot = null;
 let mode = 'car', veh;
 
 // weather on top of the time of day: 0 sun, 0.6 clouds, 1 rain
@@ -279,7 +287,11 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyN') cycleTime();
   if (e.code === 'KeyB') cycleWeather();
   if (e.code === 'KeyR') respawn();
-  if (e.code === 'KeyT') { if (mode === 'bike') sound.bell(); else if (mode === 'bird') sound.gull(); else sound.horn(); game?.honk(veh); }
+  if (e.code === 'KeyT') {
+    if (mode === 'bike') sound.bell(); else if (mode === 'bird') sound.gull();
+    else if (mode === 'horse') sound.tone?.('sawtooth', 620, 180, 0.32, 0.16);
+    else { sound.horn(); game?.honk(veh); }
+  }
   if (e.code === 'KeyF') { if (mode === 'bird') toggleGull(); else toggleEnter(); }
   if (e.code === 'Digit4') toggleGull();
   if (e.code === 'KeyG' && mode === 'foot' && !paused) weapons?.attack(veh);
@@ -384,9 +396,11 @@ function updateViewmodel(dt, fp) {
   if (!show) { if (viewmodel.group) viewmodel.group.visible = false; return; }
   if (!viewmodel.group) {
     viewmodel.group = new THREE.Group();
-    const skin = new THREE.MeshLambertMaterial({ color: 0xe0b08f }), sleeve = new THREE.MeshLambertMaterial({ color: 0xf2b51c });
+    const look = PLAYER_SKINS[skin] || PLAYER_SKINS.standaard;
+    const skinMaterial = new THREE.MeshLambertMaterial({ color: look.skin }), sleeve = new THREE.MeshLambertMaterial({ color: look.shirt });
+    viewmodel.skinMaterial = skinMaterial; viewmodel.sleeve = sleeve;
     const arm = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.075, 0.42), sleeve); arm.position.set(0, -0.02, 0.2); viewmodel.group.add(arm);
-    const fist = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.08, 0.09), skin); fist.position.set(0, 0, -0.03); viewmodel.group.add(fist);
+    const fist = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.08, 0.09), skinMaterial); fist.position.set(0, 0, -0.03); viewmodel.group.add(fist);
     viewmodel.hand = new THREE.Group(); viewmodel.hand.position.set(0, 0.01, -0.05); viewmodel.group.add(viewmodel.hand);
     camera.add(viewmodel.group);
     if (!camera.parent) scene.add(camera);
@@ -434,7 +448,7 @@ function updateReticle() {
   el.className = 'show' + (weapons.cur === 'vuist' ? ' dot' : '') + (weapons.aimTarget(veh) ? ' hit' : '');
 }
 // eye height and how far forward of the vehicle's origin, per mode
-const EYE = { foot: [1.72, 0.15], bike: [1.9, 0.1], car: [1.2, 0.25, -0.38], boat: [2.1, 0.5], plane: [1.35, 1.2], heli: [1.3, 1.4], bird: [0.35, 0.75], train: [2.6, 4], bus: [2.2, 3.5] };
+const EYE = { foot: [1.72, 0.15], bike: [1.9, 0.1], horse: [2.65, 0.2], car: [1.2, 0.25, -0.38], boat: [2.1, 0.5], plane: [1.35, 1.2], heli: [1.3, 1.4], bird: [0.35, 0.75], train: [2.6, 4], bus: [2.2, 3.5] };
 const _e = new THREE.Vector3();
 function fpCamera(dt) {
   const [up, fwd, left = 0] = EYE[mode] || [1.7, 0];
@@ -590,15 +604,18 @@ function updateHud(dt) {
     $('mInfo').textContent = `${d > 1000 ? (d / 1000).toFixed(1) + ' km' : Math.round(d) + ' m'}` + (m.info ? ' · ' + m.info : '');
   }
   let hint = '';
-  if (mode === 'car' && Math.abs(veh.speed) < 3) hint = isTouch ? 'In/Uit: uitstappen' : 'F: uitstappen';
+  if (mode === 'horse' && Math.abs(veh.speed) < 2) hint = isTouch ? 'In/Uit: afstappen' : 'F: afstappen';
+  else if (mode === 'car' && Math.abs(veh.speed) < 3) hint = isTouch ? 'In/Uit: uitstappen' : 'F: uitstappen';
   else if (mode === 'bike' && Math.abs(veh.speed) < 2) hint = isTouch ? 'In/Uit: afstappen' : 'F: afstappen';
   else if (mode === 'foot') {
     const fx = veh.pos.x, fz = veh.pos.z;
+    const horse = nearestHorse(fx, fz, 4);
     const near = (parked && Math.hypot(vehicles.car.pos.x - fx, vehicles.car.pos.z - fz) < 5) || game.nearestTraffic(fx, fz, 6);
     const bike = (bikeParked && Math.hypot(vehicles.bike.pos.x - fx, vehicles.bike.pos.z - fz) < 3) || game.nearestCyclist(fx, fz, 4) || game.bikeRackNear(fx, fz, 6);
-    if (near) hint = isTouch ? 'In/Uit: instappen' : 'F: instappen';
+    if (horse) hint = isTouch ? 'In/Uit: paard berijden' : 'F: paard berijden';
+    else if (near) hint = isTouch ? 'In/Uit: instappen' : 'F: instappen';
     else if (bike) hint = isTouch ? 'In/Uit: fiets pakken' : 'F: fiets pakken';
-    if (!near && !bike) {
+    if (!near && !bike && !horse) {
       const key = isTouch ? 'In/Uit' : 'F';
       const pc = game.nearestParked(fx, fz, 3.5);
       if (pc) hint = pc.dealer ? (game.money >= pc.price ? `${key}: kopen voor € ${pc.price}` : `€ ${pc.price} (te duur) · ${key}: stelen`) : `${key}: auto openbreken`;
@@ -660,6 +677,8 @@ function drawMinimap() {
   for (const q of game?.transitDots(veh.pos.x, veh.pos.z, viewM * 0.7) || []) icons.push({ x: q.x, z: q.z, n: q.n, i: q.kind === 'train' ? '🚆' : '🚌' });
   for (const q of loot?.dots(veh.pos.x, veh.pos.z, viewM * 0.7) || []) icons.push(q);
   icons.push({ x: TIPPELZONE.x, z: TIPPELZONE.z, i: '📍' });
+  icons.push({ x: MANEGE.x, z: MANEGE.z, i: '🐴' });
+  icons.push({ x: 11555, z: 10067.4, i: '☀️' });
   let shopIconCount = 0;
   for (const shop of shopMarkers) {
     if (shopIconCount >= 8) break;
@@ -861,6 +880,45 @@ function searchShops(q) {
   }) : [Object.assign(document.createElement('span'), { textContent: 'Niets gevonden' })]));
 }
 
+function nearestHorse(x, z, radius = 4) {
+  let best = null, bd = radius;
+  for (const spot of horses) {
+    if (!spot.available) continue;
+    const d = Math.hypot(spot.x - x, spot.z - z);
+    if (d < bd) { bd = d; best = spot; }
+  }
+  return best;
+}
+function setupHorses() {
+  vehicles.horse = new Horse(world); vehicles.horse.setSkin(skin);
+  for (const [x, z, heading, color] of HORSE_SPOTS) {
+    const mesh = horseMesh(color), spot = { x, z, heading, color, mesh, available: true };
+    mesh.position.set(x, world.surfaceAt(x, z, 1e4), z); mesh.rotation.y = heading;
+    scene.add(mesh); horses.push(spot);
+  }
+}
+function mountHorse(spot) {
+  const horse = vehicles.horse, foot = vehicles.foot;
+  activeHorseSpot = spot; spot.available = false; spot.mesh.visible = false;
+  horse.setCoat(spot.color); horse.setSkin(skin); horse.place(spot.x, spot.z, spot.heading);
+  scene.remove(foot.mesh); scene.add(horse.mesh);
+  mode = 'horse'; veh = horse; syncModeUI(); cam.init = false;
+  sound.whoosh(); toast('Paard berijden: W/S stappen, Shift galop, Spatie springen, F afstappen');
+}
+function dismountHorse() {
+  const horse = vehicles.horse, spot = activeHorseSpot, foot = vehicles.foot;
+  if (Math.abs(horse.speed) > 2) { toast('Eerst afremmen'); return; }
+  horse.speed = 0;
+  if (spot) {
+    spot.x = horse.pos.x; spot.z = horse.pos.z; spot.heading = horse.heading; spot.available = true;
+    spot.mesh.position.copy(horse.pos); spot.mesh.rotation.set(0, horse.heading, 0); spot.mesh.visible = true;
+  }
+  scene.remove(horse.mesh); activeHorseSpot = null;
+  const x = horse.pos.x + Math.cos(horse.heading) * 1.4, z = horse.pos.z - Math.sin(horse.heading) * 1.4;
+  mode = 'foot'; veh = foot; scene.add(foot.mesh); foot.place(x, z, horse.heading);
+  syncModeUI(); cam.init = false; toast('Afgestapt. Je paard blijft hier staan.');
+}
+
 // ------------------------------------------------------------------ modes, teleports
 function syncWeapon() {
   if (!weapons) return;
@@ -873,16 +931,21 @@ function syncWeapon() {
 function syncModeUI() {
   syncWeapon();
   document.querySelectorAll('#modes button').forEach(b => b.classList.toggle('on', b.dataset.m === mode));
-  $('bAction').textContent = { car: 'Rem', plane: 'Rem', boat: 'Stop', bird: 'Flap', foot: 'Spring', bike: 'Rem', train: '–', bus: '–', heli: 'Stijg' }[mode];
-  $('bBoost').textContent = { car: 'Turbo', plane: 'Gas', boat: 'Turbo', bird: 'Snel', foot: 'Rennen', bike: 'E-bike', train: '–', bus: '–', heli: isTouch ? 'Daal' : 'Snel' }[mode];
+  $('bAction').textContent = { car: 'Rem', plane: 'Rem', boat: 'Stop', bird: 'Flap', foot: 'Spring', bike: 'Rem', horse: 'Spring', train: '–', bus: '–', heli: 'Stijg' }[mode];
+  $('bBoost').textContent = { car: 'Turbo', plane: 'Gas', boat: 'Turbo', bird: 'Snel', foot: 'Rennen', bike: 'E-bike', horse: 'Galop', train: '–', bus: '–', heli: isTouch ? 'Daal' : 'Snel' }[mode];
   if (mode === 'bike' && ownedUpgrades.has('ebike')) $('bBoost').textContent = 'E-bike +';
-  $('bHorn').textContent = mode === 'bike' ? 'Bel' : mode === 'bird' ? 'Krijs' : 'Toeter';
+  $('bHorn').textContent = mode === 'bike' ? 'Bel' : mode === 'bird' ? 'Krijs' : mode === 'horse' ? 'Hinik' : 'Toeter';
   $('bEnter').textContent = mode === 'foot' ? 'In' : 'Uit';
   $('bEnter').style.display = '';
   $('gullBtn').textContent = mode === 'bird' ? 'Lopen' : 'Meeuw';
 }
 function setMode(m, x = veh?.pos.x, z = veh?.pos.z) {
   if (mode === 'train' || mode === 'bus') { game.ride = null; transitRide.tr = null; transitRide.kind = null; transitRide.lastExit = null; veh = null; mode = 'foot'; }
+  if (mode === 'horse' && m !== 'horse' && activeHorseSpot) {
+    const spot = activeHorseSpot, horse = vehicles.horse;
+    spot.x = horse.pos.x; spot.z = horse.pos.z; spot.heading = horse.heading; spot.available = true;
+    spot.mesh.position.copy(horse.pos); spot.mesh.rotation.set(0, horse.heading, 0); spot.mesh.visible = true; activeHorseSpot = null;
+  }
   const heading = veh ? veh.heading : 0;
   if (veh) scene.remove(veh.mesh);
   if (veh === vehicles.car) parked = false;
@@ -895,12 +958,13 @@ function setMode(m, x = veh?.pos.x, z = veh?.pos.z) {
   syncModeUI();
   cam.init = false;
   sound.whoosh();
-  toast({ bike: 'Fiets: Shift is de e-bike, T de bel', car: 'Auto: rijden', plane: 'Vliegtuig: omhoog = stijgen', boat: 'Boot: vaar over de Waal', bird: 'Vogel: flap om te stijgen', foot: 'Lopen: F om in een auto te stappen' }[m]);
+  toast({ bike: 'Fiets: Shift is de e-bike, T de bel', car: 'Auto: rijden', horse: 'Paard: Shift is galop, Spatie is springen', plane: 'Vliegtuig: omhoog = stijgen', boat: 'Boot: vaar over de Waal', bird: 'Vogel: flap om te stijgen', foot: 'Lopen: F om in een auto te stappen' }[m]);
 }
 
 // get out of the car, or into your own or someone else's
 function toggleEnter() {
   const car = vehicles.car, foot = vehicles.foot, bike = vehicles.bike;
+  if (mode === 'horse') { dismountHorse(); return; }
   if (mode === 'bike') {
     if (Math.abs(bike.speed) > 3) { toast('Eerst afremmen'); return; }
     bike.speed = 0; bike.rider.visible = false; bike.lean.rotation.z = 0.12;   // on its stand
@@ -958,6 +1022,8 @@ function toggleEnter() {
   }
   if (mode === 'foot') {
     const fx = foot.pos.x, fz = foot.pos.z;
+    const horse = nearestHorse(fx, fz, 4);
+    if (horse) { mountHorse(horse); return; }
     const ov = game.transitNear(fx, fz, 6);
     if (ov) { boardTransit(ov.vehicle, ov.kind); return; }
     const carNear = (parked && Math.hypot(car.pos.x - fx, car.pos.z - fz) < 5) || game.nearestTraffic(fx, fz, 6);
@@ -1150,12 +1216,60 @@ function resetToStart() {
 const SKEY = 'nijmegen3d';
 const INTRO_KEY = 'nijmegen3d.intro';
 const SKIN_KEY = 'nijmegen3d.skins';
+const CHARACTER_KEY = 'nijmegen3d.character';
+const DEFAULT_CHARACTER = Object.freeze({ shirt: '#1e5aa8', pants: '#172b4d', skin: '#e0b08f', hair: '#2a1d14', hairStyle: 'kort' });
 const SHOP_KEY = 'nijmegen3d.shop';
 const PROGRESS_KEYS = ['nijmegen3d.money', 'nijmegen3d.best', 'nijmegen3d.quests', 'nijmegen3d.kruisjes', 'nijmegen3d.wapens', 'nijmegen3d.loot', SKIN_KEY, SHOP_KEY];
 let hasExistingGame = false, needsIntro = false, introPlace = null, newGamePlaces = [];
 function storageGet(key) { try { return localStorage.getItem(key); } catch { return null; } }
 function storageSet(key, value) { try { localStorage.setItem(key, value); } catch {} }
 function storageRemove(key) { try { localStorage.removeItem(key); } catch {} }
+let customCharacter = { ...DEFAULT_CHARACTER };
+function cleanCharacter(value) {
+  const c = value && typeof value === 'object' ? value : {};
+  const color = (v, fallback) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v : fallback;
+  return {
+    shirt: color(c.shirt, DEFAULT_CHARACTER.shirt), pants: color(c.pants, DEFAULT_CHARACTER.pants),
+    skin: color(c.skin, DEFAULT_CHARACTER.skin), hair: color(c.hair, DEFAULT_CHARACTER.hair),
+    hairStyle: ['kort', 'lang', 'ponytail', 'krullen', 'kaal'].includes(c.hairStyle) ? c.hairStyle : DEFAULT_CHARACTER.hairStyle,
+  };
+}
+function syncCustomCharacter() {
+  const c = customCharacter;
+  PLAYER_SKINS.custom = { name: 'Eigen character', ...c, car: Number.parseInt(c.shirt.slice(1), 16), bike: c.shirt };
+}
+function loadCharacter() {
+  try { customCharacter = cleanCharacter(JSON.parse(storageGet(CHARACTER_KEY))); } catch { customCharacter = { ...DEFAULT_CHARACTER }; }
+  syncCustomCharacter();
+}
+function characterFromForm() {
+  return cleanCharacter({ shirt: $('charShirt').value, pants: $('charPants').value, skin: $('charSkin').value, hair: $('charHair').value, hairStyle: $('charHairStyle').value });
+}
+function drawCharacterPreview() {
+  const c = characterFromForm(), canvas = $('characterPreview'), g = canvas.getContext('2d');
+  g.clearRect(0, 0, canvas.width, canvas.height);
+  const rect = (color, x, y, w, h) => { g.fillStyle = color; g.fillRect(x, y, w, h); };
+  rect(c.pants, 62, 158, 24, 66); rect(c.pants, 94, 158, 24, 66);
+  rect('#151a22', 56, 218, 34, 12); rect('#151a22', 90, 218, 34, 12);
+  rect(c.shirt, 52, 88, 76, 78); rect(c.shirt, 32, 92, 20, 72); rect(c.shirt, 128, 92, 20, 72);
+  rect(c.skin, 32, 158, 20, 20); rect(c.skin, 128, 158, 20, 20); rect(c.skin, 64, 38, 52, 52);
+  if (c.hairStyle !== 'kaal') rect(c.hair, 60, 28, 60, 18);
+  if (c.hairStyle === 'lang') { rect(c.hair, 56, 40, 12, 82); rect(c.hair, 112, 40, 12, 82); rect(c.hair, 64, 26, 52, 14); }
+  if (c.hairStyle === 'ponytail') { rect(c.hair, 116, 42, 20, 70); rect(c.hair, 108, 34, 18, 16); }
+  if (c.hairStyle === 'krullen') for (const [x, y] of [[62, 30], [78, 24], [96, 24], [112, 30], [58, 46], [118, 46]]) { g.fillStyle = c.hair; g.beginPath(); g.arc(x, y, 12, 0, Math.PI * 2); g.fill(); }
+  rect('#20242a', 76, 60, 6, 7); rect('#20242a', 98, 60, 6, 7); rect('#9b5f55', 84, 78, 14, 3);
+}
+function fillCharacterForm() {
+  for (const [id, key] of [['charShirt', 'shirt'], ['charPants', 'pants'], ['charSkin', 'skin'], ['charHair', 'hair'], ['charHairStyle', 'hairStyle']]) $(id).value = customCharacter[key];
+  drawCharacterPreview();
+}
+function saveCharacterFromForm() {
+  customCharacter = characterFromForm();
+  syncCustomCharacter();
+  storageSet(CHARACTER_KEY, JSON.stringify(customCharacter));
+  ownedSkins.add('custom'); saveSkins();
+}
+loadCharacter();
 function hasStoredGame(saved) {
   if (Number.isFinite(saved?.x) && Number.isFinite(saved?.z)) return true;
   return PROGRESS_KEYS.some(key => storageGet(key) !== null);
@@ -1191,9 +1305,11 @@ function syncAccessories() {
   if (!vehicles.foot || !vehicles.bike) return;
   applyPlayerAccessories(vehicles.foot.mesh, activeAccessories);
   applyPlayerAccessories(vehicles.bike.rider, activeAccessories);
+  if (vehicles.horse?.mesh.userData.rider) applyPlayerAccessories(vehicles.horse.mesh.userData.rider, activeAccessories);
 }
 function loadSkins() {
   ownedSkins = new Set(['standaard', 'nec']);
+  if (storageGet(CHARACTER_KEY)) ownedSkins.add('custom');
   try {
     for (const id of JSON.parse(storageGet(SKIN_KEY)) || []) if (PLAYER_SKINS[id]) ownedSkins.add(id);
   } catch {}
@@ -1220,6 +1336,9 @@ function setSkin(s) {
   vehicles.car.mesh.userData.paint.color.set(look.car);
   vehicles.foot.setSkin(s);
   vehicles.bike.setSkin(s);
+  vehicles.horse?.setSkin(s);
+  if (viewmodel.sleeve) viewmodel.sleeve.color.set(look.shirt || PLAYER_SKINS.standaard.shirt);
+  if (viewmodel.skinMaterial) viewmodel.skinMaterial.color.set(look.skin || PLAYER_SKINS.standaard.skin);
   if (mode === 'foot') veh = vehicles.foot;
   $('skinBtn').textContent = 'Skin: ' + look.name;
   saveSettings();
@@ -1461,8 +1580,9 @@ function toggleGull() {
     return;
   }
   // park the car or the bike first, so they are still there when you come back
-  if ((mode === 'car' || mode === 'bike') && Math.abs(veh.speed) > 3) { toast('Eerst stoppen'); return; }
-  if (mode === 'car' || mode === 'bike') toggleEnter();
+  if ((mode === 'car' || mode === 'bike' || mode === 'horse') && Math.abs(veh.speed) > 3) { toast('Eerst stoppen'); return; }
+  if (mode === 'horse') dismountHorse();
+  else if (mode === 'car' || mode === 'bike') toggleEnter();
   if (mode === 'train' || mode === 'bus') { toast('Niet tijdens de OV-rit, de conducteur kijkt'); return; }
   const x = veh.pos.x, z = veh.pos.z, y = veh.pos.y;
   setMode('bird', x, z);
@@ -1479,11 +1599,14 @@ function toggleSound() {
   toast(sound.on ? 'Geluid aan' : 'Geluid uit');
 }
 function resetProgress() {
+  if (mode === 'horse') { vehicles.horse.speed = 0; dismountHorse(); }
   game.reset();
   game.money = 0; game.fries = 0; game.busts = 0; game.friesBoost = false;
   game.saveMoney(); game.resetCrosses();
   loot?.reset(); weapons.reset(); quests.reset(); syncWeapon();
-  ownedSkins = new Set(['standaard', 'nec']); saveSkins();
+  ownedSkins = new Set(['standaard', 'nec']);
+  if (storageGet(CHARACTER_KEY)) ownedSkins.add('custom');
+  saveSkins();
   ownedUpgrades = new Set(); ownedAccessories = new Set(); activeAccessories = new Set(); ownedCollectibles = new Set();
   saveShopInventory(); syncPlayerEffects(); syncAccessories();
   if (!ownedSkins.has(skin)) setSkin('standaard');
@@ -1542,10 +1665,13 @@ function showIntro(place = null) {
   storageSet(INTRO_KEY, 'pending');
   keys.clear();
   selectNewGamePlace(place);
+  fillCharacterForm();
   openPanel('intro');
   $('beginNewGame').focus();
 }
 function finishIntro() {
+  saveCharacterFromForm();
+  setSkin('custom');
   storageSet(INTRO_KEY, 'seen');
   needsIntro = false; hasExistingGame = true;
   const place = selectedNewGamePlace() || introPlace;
@@ -1634,7 +1760,11 @@ function buildMenus() {
   $('soundBtn').onclick = toggleSound;
   $('bPunch').addEventListener('pointerdown', () => { if (mode === 'foot') weapons.attack(veh); });
   $('weapon').addEventListener('pointerdown', () => { weapons.cycle(); syncWeapon(); });
-  $('bHorn').addEventListener('pointerdown', () => { if (mode === 'bike') sound.bell(); else if (mode === 'bird') sound.gull(); else sound.horn(); game.honk(veh); });
+  $('bHorn').addEventListener('pointerdown', () => {
+    if (mode === 'bike') sound.bell(); else if (mode === 'bird') sound.gull();
+    else if (mode === 'horse') sound.tone?.('sawtooth', 620, 180, 0.32, 0.16);
+    else { sound.horn(); game.honk(veh); }
+  });
   addEventListener('pointerdown', () => sound.start(), { once: true });
   $('resetBtn').onclick = respawn;
   $('rVeh').onclick = () => { closePanels(); respawn(); };
@@ -1644,6 +1774,11 @@ function buildMenus() {
   $('cancelNewGame').onclick = closePanels;
   $('confirmNewGame').onclick = confirmNewGame;
   $('beginNewGame').onclick = finishIntro;
+  for (const id of ['charShirt', 'charPants', 'charSkin', 'charHair', 'charHairStyle']) $(id).addEventListener('input', drawCharacterPreview);
+  $('charReset').onclick = () => {
+    for (const [id, key] of [['charShirt', 'shirt'], ['charPants', 'pants'], ['charSkin', 'skin'], ['charHair', 'hair'], ['charHairStyle', 'hairStyle']]) $(id).value = DEFAULT_CHARACTER[key];
+    drawCharacterPreview();
+  };
   $('minimap').onclick = toggleMap;
   $('mapIn').onclick = () => mapZoom(0.5);
   $('mapOut').onclick = () => mapZoom(2);
@@ -1754,6 +1889,7 @@ async function boot(saved) {
     vehicles.bike.onCrash = () => sound.crash(0.35);
     vehicles.heli = new Heli(world, isTouch);
     vehicles.heli.onExplode = (p, s) => effects.explode(p, s);
+    setupHorses();
     setupMoorings(); setupAirfield();
     effects = new Effects(scene);
     vehicles.plane.onExplode = (p, s) => effects.explode(p, s);
@@ -1833,7 +1969,7 @@ async function boot(saved) {
       startPlaying();
     };
     window.claude?.hot?.snapshot?.(() => ({ mode, x: veh.pos.x, z: veh.pos.z, h: veh.heading, time: timeName }));
-    window.nijmegen = { teleport, setMode, applyTime, get veh() { return veh; }, cam, get game() { return game; }, get weapons() { return weapons; }, get loot() { return loot; }, get mp() { return mp; }, get world() { return world; }, scene, camera, THREE, renderer };
+    window.nijmegen = { teleport, setMode, setSkin, applyTime, get veh() { return veh; }, get vehicles() { return vehicles; }, get horses() { return horses; }, get activeHorseSpot() { return activeHorseSpot; }, get skin() { return skin; }, get customCharacter() { return customCharacter; }, cam, get game() { return game; }, get weapons() { return weapons; }, get loot() { return loot; }, get mp() { return mp; }, get world() { return world; }, scene, camera, THREE, renderer };
     requestAnimationFrame(loop);
   } catch (e) {
     console.error(e);
@@ -1846,7 +1982,7 @@ function loop(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   readInput();
-  if (!paused) { syncPlayerEffects(); veh.update(dt, input); game.update(dt, veh, mode); weapons.update(dt, veh, mode); loot.update(dt, veh, mode); quests.tick(dt, veh, mode); effects.update(dt); }
+  if (!paused) { syncPlayerEffects(); veh.update(dt, input); game.update(dt, veh, mode); weapons.update(dt, veh, mode); loot.update(dt, veh, mode); quests.tick(dt, veh, mode); updateLandmarks(dt); effects.update(dt); }
   mp?.update(dt, veh, mode);
   if (!paused) { heliT -= dt; if (heliT < 0) { heliT = 1; updateHelipad(); } }
   if (!paused) { tickClock(dt); tickWeather(dt); }

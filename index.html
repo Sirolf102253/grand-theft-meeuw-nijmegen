@@ -110,6 +110,17 @@ label.file input{position:absolute;width:1px;height:1px;opacity:0}
 #intro .kicker{color:var(--acc);font-weight:800;text-transform:uppercase;letter-spacing:1px;margin-bottom:8px}
 #intro .sel{margin:14px 0}
 #intro .hint{font-size:14px;opacity:.8;margin-bottom:0}
+#characterCreator{border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin:16px 0;padding:14px 0}
+#characterCreator h3{font:800 22px 'Barlow Condensed',system-ui;margin:0 0 10px;color:var(--acc)}
+.character-builder{display:grid;grid-template-columns:140px 1fr;gap:14px;align-items:center}
+#characterPreview{display:block;width:140px;height:180px;border:1px solid var(--line);border-radius:12px;background:linear-gradient(#263b53,#121a24)}
+.character-fields{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.character-fields label{display:flex;justify-content:space-between;gap:8px;margin:0;font-size:13px;min-height:40px;padding:4px 8px;border:1px solid var(--line);border-radius:8px}
+.character-fields input[type=color]{width:46px;height:30px;padding:2px;border:1px solid var(--line);border-radius:6px;background:#26313f;cursor:pointer}
+.character-fields select{width:100%;min-height:34px;font-size:14px}
+.character-wide{grid-column:1/-1}
+#charReset{width:100%;min-height:36px}
+@media (max-width:480px){.character-builder{grid-template-columns:100px 1fr}#characterPreview{width:100px;height:150px}.character-fields{grid-template-columns:1fr}.character-wide{grid-column:auto}}
 #noGL{position:fixed;inset:0;z-index:30;display:none;align-items:center;justify-content:center;padding:24px;background:#0d141c;text-align:center}
 #noGL.show{display:flex}
 /* touch controls */
@@ -248,7 +259,7 @@ body.touch .kb{display:none}
     <button id="inventoryBtn">🎒 Inventory (I)</button>
     <button id="installBtn">📲 Op startscherm zetten</button>
     <button id="soundBtn">Geluid: aan</button>
-    <button id="skinBtn">Skin: standaard</button>
+    <button id="skinBtn">Skin: Nijmeegs blauw</button>
     <button id="musicBtn">Muziek: uit</button>
     <label class="sel file">Kies eigen nummer<input type="file" id="musicFile" accept="audio/*"></label>
     <label class="sel">Detail <select id="quality"><option value="0.6">Laag</option><option value="0.8">Middel</option><option value="1" selected>Hoog</option><option value="1.3">Ultra</option></select></label>
@@ -327,7 +338,10 @@ body.touch .kb{display:none}
     <tr><td>Vogel</td><td><span class="kb"><kbd>Spatie</kbd> flappen, </span>stuur als het vliegtuig. Je kunt landen op daken.</td></tr>
     <tr><td>Traumaheli</td><td><span class="kb"><kbd>Spatie</kbd>/<kbd>E</kbd> stijgen, <kbd>Ctrl</kbd>/<kbd>Q</kbd> dalen, <kbd>W</kbd><kbd>S</kbd> vooruit en achteruit, <kbd>A</kbd><kbd>D</kbd> draaien, <kbd>Shift</kbd> snel. </span>Staat op het dak van het Radboudumc: loop naar het ziekenhuis en neem de lift.</td></tr>
     <tr><td>Fiets</td><td><span class="kb"><kbd>W</kbd> trappen, <kbd>Shift</kbd> e-bike, <kbd>Spatie</kbd> remmen, <kbd>T</kbd> bel. </span>Lopend pak je met <kbd>F</kbd> (of In/Uit) een fiets uit een rek, of jat je er een van een fietser.</td></tr>
-    <tr><td>OV</td><td>Wacht bij een <b>🚆</b> station of <b>🚌</b> bushalte op de minimap en kaart. Stap met <kbd>F</kbd> (of In/Uit) in als het voertuig stilstaat. Uitstappen kan alleen bij een veilig perron of een halte, nooit tijdens het rijden. De trein kost € 4, de bus € 2.</td></tr>
+    <tr><td>Paard</td><td>Bij de <b>🐴</b> manege in Brakkenstein stap je met <kbd>F</kbd> op een van de vier paarden. <span class="kb"><kbd>W</kbd><kbd>S</kbd> stappen en remmen, <kbd>A</kbd><kbd>D</kbd> sturen, <kbd>Shift</kbd> galop, <kbd>Spatie</kbd> springen, <kbd>T</kbd> hinnek. </span>Met F stap je af; je paard blijft staan en je eigen character rijdt mee.</td></tr>
+    <tr><td>OV</td><td>Wacht bij een <b>🚆</b> station of <b>🚌</b> bushalte op de minimap en kaart. Stap met <kbd>F</kbd> (of In/Uit) in als het voertuig stilstaat. Uitstappen kan alleen bij een veilig perron of een halte, nooit tijdens het rijden. De trein kost € 4, de bus € 2. De bussen hebben een witte basis, roze dak en streep en blauwe en witte <b>breng</b>-logo's.</td></tr>
+    <tr><td>Zonnekarretje</td><td>Op de Lange Hezelstraat rijdt het <b>☀️</b> zonnekarretje met zonnepanelen en twee wagonnetjes langzaam heen en weer. Via <b>Ga naar</b> kun je erheen teleporteren.</td></tr>
+    <tr><td>Character</td><td>Bij een nieuwe game maak je in de intro je eigen character met een live voorbeeld: shirt, broek, huid, haar en kapsel. De standaardkleur is <b>Nijmeegs blauw</b>. Je character blijft bewaard, ook na herladen en een volgende nieuwe game.</td></tr>
     <tr><td>Inventory & loot</td><td>Open met <kbd>I</kbd> of de knop Rugzak je wapens en loot. Zoek naar <b>📦</b> voor items en geld en <b>🎁</b> voor wapens; neergeslagen voetgangers laten soms ook loot vallen. Rust wapens direct uit in de inventory en verkoop loot bij een winkel in de buurt. Je inventaris wordt in de browser bewaard.</td></tr>
     <tr><td>Winkels</td><td>Loop naar een zichtbare winkel met een <b>🛍️</b> op de minimap en druk op <span class="kb"><kbd>F</kbd> </span>(of In/Uit); je moet een vrije toegang tot de pui hebben. Zoek en filter in het assortiment. Eten en koffie geven tijdelijke energie, sport- en fietswinkels verkopen permanente upgrades, werkplaatsen repareren je auto en speciale zaken verkopen zichtbare accessoires en verzamelitems. Voertuigen en andere interacties in de buurt krijgen voorrang.</td></tr>
     <tr><td>Eerste persoon</td><td>Druk <span class="kb"><kbd>C</kbd> </span>(of Camera in het menu) tot "Eerste persoon". <span class="kb">Klik in het beeld voor muisbesturing, Esc laat los. W/S lopen, A/D zijwaarts. </span>Op een telefoon sleep je om rond te kijken. Met een wapen zie je een vizier; het wordt rood als je iemand raakt. Met een pistool of werpwapen kijk je in de achtervolgcamera over je schouder mee.</td></tr>
@@ -352,8 +366,22 @@ body.touch .kb{display:none}
   <h2 id="introTitle">De beet van de meeuw</h2>
   <p>Je bent een Nijmegenaar en chilt aan de Waal. Tot een groen gloeiende, radioactieve meeuw uit de lucht valt en je in je hand bijt. <strong>KRAK!</strong></p>
   <p>Even later voel je de verandering. Vanaf nu kun je met <kbd>4</kbd> of de knop <strong>Meeuw</strong> van mens naar meeuw veranderen. De stad ligt open: verdien geld, doe klussen en ontdek wat je met je nieuwe krachten doet.</p>
+  <section id="characterCreator" aria-labelledby="characterTitle">
+    <h3 id="characterTitle">Maak je character</h3>
+    <div class="character-builder">
+      <canvas id="characterPreview" width="180" height="240" role="img" aria-label="Voorbeeld van je character"></canvas>
+      <div class="character-fields">
+        <label>Shirt <input type="color" id="charShirt" value="#1e5aa8"></label>
+        <label>Broek <input type="color" id="charPants" value="#172b4d"></label>
+        <label>Huid <input type="color" id="charSkin" value="#e0b08f"></label>
+        <label>Haar <input type="color" id="charHair" value="#2a1d14"></label>
+        <label class="character-wide">Haarstijl <select id="charHairStyle"><option value="kort">Kort</option><option value="lang">Lang</option><option value="ponytail">Paardenstaart</option><option value="krullen">Krullen</option><option value="kaal">Kaal</option></select></label>
+        <button type="button" id="charReset" class="character-wide">Herstel blauwe standaard</button>
+      </div>
+    </div>
+  </section>
   <label class="sel">Startlocatie <select id="newGamePlace"></select></label>
-  <button id="beginNewGame" class="big on">Start je nieuwe leven</button>
+  <button id="beginNewGame" class="big on">Start met mijn character</button>
   <p class="hint">Je begint lopend bij het Valkhof of op je gekozen plek. Met <kbd>H</kbd> of via het menu open je de besturing.</p>
 </div></div>
 

@@ -10,7 +10,7 @@ const tmp = [];
 
 function carModel() {
   const g = new THREE.Group();
-  const paint = lam(0xd2452f);
+  const paint = lam(0x1e5aa8);
   g.userData.paint = paint;
   const dark = lam(0x1d2226);
   const glass = new THREE.MeshPhongMaterial({ color: 0x223040, shininess: 90, specular: 0x99aabb });

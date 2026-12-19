@@ -933,6 +933,11 @@ export class World {
       this.crownGeo.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
       this.crownGeo.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
     }
+    const cone = new THREE.ConeGeometry(1, 2, 7, 2).toNonIndexed();
+    const cp = cone.attributes.position, cc = new Float32Array(cp.count * 3);
+    for (let k = 0; k < cp.count; k++) { const v = 0.55 + 0.45 * Math.min(1, Math.max(0, (cp.getY(k) + 1) / 2)); cc[k * 3] = cc[k * 3 + 1] = cc[k * 3 + 2] = v; }
+    cone.setAttribute('color', new THREE.BufferAttribute(cc, 3));
+    this.treeCrownGeos = [this.crownGeo, cone, this.crownGeo.clone().scale(0.58, 1.35, 0.58), this.crownGeo.clone().scale(1.25, 0.72, 1.25)];
     this.trunkGeo = new THREE.CylinderGeometry(0.12, 0.18, 1, 5);
     this.trunkGeo.translate(0, 0.5, 0);
     this.night = 0;
@@ -1582,41 +1587,41 @@ export class World {
   buildTrees(t) {
     const tr = t.data.trees;
     const mask = this.roadMask(t), mx0 = t.i * TILE, mz0 = t.j * TILE;
-    const keep = [];
+    const keep = [], buckets = [[], [], [], []];
     for (let k = 0; k < tr.n; k++) {
       const gx = Math.floor((tr.x[k] - mx0) / 2), gz = Math.floor((tr.z[k] - mz0) / 2);
       if (gx >= 0 && gz >= 0 && gx < 500 && gz < 500 && mask[gz * 500 + gx]) continue;
       if (Math.hypot(tr.x[k] - 10026, tr.z[k] - 12923) < 82) continue;   // inside the Goffertstadion
       keep.push(k);
+      const rh = hash(tr.x[k] * 0.13 + tr.z[k] * 0.71);
+      buckets[rh > 0.86 ? 1 : rh > 0.68 ? 2 : rh > 0.46 ? 3 : 0].push(k);
     }
-    const meshes = [];
-    if (tr.n) {
-      const crowns = new THREE.InstancedMesh(this.crownGeo, this.treeCrownMat, Math.max(1, keep.length));
-      const trunks = new THREE.InstancedMesh(this.trunkGeo, this.treeTrunkMat, Math.max(1, keep.length));
-      crowns.count = trunks.count = keep.length;
-      const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
-      const col = new THREE.Color();
-      const e = new THREE.Euler();
-      for (let ki = 0; ki < keep.length; ki++) {
-        const k = keep[ki];
-        const x = tr.x[k], z = tr.z[k], h = Math.max(4, tr.h[k]);
-        const g = this.terrain.heightAt(x, z);
-        const r = Math.min(Math.max(tr.r[k], 1.6), h * 0.45);
-        const rh = hash(x * 0.13 + z * 0.71);
-        const conifer = rh > 0.86;
+    const meshes = [], m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), col = new THREE.Color(), e = new THREE.Euler();
+    const trunks = new THREE.InstancedMesh(this.trunkGeo, this.treeTrunkMat, Math.max(1, keep.length));
+    trunks.count = keep.length;
+    const trunkIndex = new Map(keep.map((k, i) => [k, i]));
+    for (let type = 0; type < buckets.length; type++) {
+      const indices = buckets[type];
+      if (!indices.length) continue;
+      const crowns = new THREE.InstancedMesh(this.treeCrownGeos[type], this.treeCrownMat, indices.length);
+      crowns.userData.treeType = type;
+      for (let ki = 0; ki < indices.length; ki++) {
+        const k = indices[ki], x = tr.x[k], z = tr.z[k], h = Math.max(4, tr.h[k]), g = this.terrain.heightAt(x, z);
+        const r = Math.min(Math.max(tr.r[k], 1.6), h * 0.45), rh = hash(x * 0.13 + z * 0.71);
+        const ch = type === 1 ? h * 0.42 : type === 2 ? Math.min(h * 0.42, r * 1.8) : type === 3 ? Math.min(h * 0.3, r * 0.95) : Math.min(h * 0.36, r * 1.25);
+        const width = type === 1 ? r * 0.7 : type === 2 ? r * 0.62 : type === 3 ? r * 1.25 : r;
+        const cy = type === 2 ? g + h - ch * 1.15 : g + h - ch;
         e.set(0, rh * 6.28, 0); q.setFromEuler(e);
-        const ch = conifer ? h * 0.42 : Math.min(h * 0.36, r * 1.25);
-        p.set(x, g + h - ch, z); s.set(r * (conifer ? 0.7 : 1), ch, r * (conifer ? 0.7 : 1));
-        m.compose(p, q, s); crowns.setMatrixAt(ki, m);
-        p.set(x, g - 0.2, z); s.set(1 + r * 0.08, h - ch * 1.3 + 0.5, 1 + r * 0.08);
-        m.compose(p, q, s); trunks.setMatrixAt(ki, m);
-        col.setHSL(conifer ? 0.36 : 0.22 + rh * 0.1, conifer ? 0.35 : 0.38 + rh * 0.2, conifer ? 0.16 : 0.2 + rh * 0.1);
+        p.set(x, cy, z); s.set(width, ch, width); m.compose(p, q, s); crowns.setMatrixAt(ki, m);
+        const trunkH = Math.max(1, h - ch * (type === 2 ? 1.5 : type === 3 ? 1.1 : 1.3) + 0.5);
+        p.set(x, g - 0.2, z); s.set(1 + r * 0.08, trunkH, 1 + r * 0.08); m.compose(p, q, s); trunks.setMatrixAt(trunkIndex.get(k), m);
+        col.setHSL(type === 1 ? 0.36 : type === 2 ? 0.24 + rh * 0.05 : 0.2 + rh * 0.12, type === 1 ? 0.35 : 0.38 + rh * 0.2, type === 1 ? 0.16 : 0.2 + rh * 0.1);
         crowns.setColorAt(ki, col);
       }
-      crowns.computeBoundingSphere(); trunks.computeBoundingSphere();
-      meshes.push(crowns, trunks);
+      crowns.computeBoundingSphere(); meshes.push(crowns);
     }
-    meshes.forEach(m => t.group.add(m));
+    if (keep.length) { trunks.computeBoundingSphere(); meshes.push(trunks); }
+    meshes.forEach(mesh => t.group.add(mesh));
     t.trees = meshes;
     t.state.trees = true;
   }

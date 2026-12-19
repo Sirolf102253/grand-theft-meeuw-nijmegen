@@ -37,7 +37,7 @@ python3 -m http.server 8000
 
 Op een telefoon zet je het spel op je startscherm met de knop **📲 Op startscherm zetten** in het menu. In Chrome en op Android vraagt de browser het dan zelf; op iPhone en iPad legt het spel uit hoe het via Delen werkt. Het spel start daarna schermvullend, met een eigen icoon. `manifest.webmanifest`, de iconen en de service worker (`sw.js`, die code altijd eerst vers ophaalt) staan naast `index.html`.
 
-Het introscherm laat je in het centrum beginnen, of op een van de plekken onder "Of begin bij". Nieuwe spelers krijgen eerst de korte intro over de beet van een radioactieve meeuw. Bestaande spelers kunnen met **Doorgaan** verder spelen. Via **Nieuwe game**, op het title screen of in het menu, wis je na bevestiging je geld, gekochte skins, wapens, upgrades, accessoires, verzamelitems, klussen, kruisjes, friet en records; je instellingen en multiplayerinstellingen blijven bewaard. In de intro kies je met **Startlocatie** waar je lopend begint: standaard bij het Valkhof, op een van de bekende plekken in Nijmegen en omstreken, of op een verrassingslocatie.
+Het introscherm laat je in het centrum beginnen, of op een van de plekken onder "Of begin bij". Nieuwe spelers krijgen eerst de korte intro over de beet van een radioactieve meeuw. Bestaande spelers kunnen met **Doorgaan** verder spelen. Via **Nieuwe game**, op het title screen of in het menu, wis je na bevestiging je geld, gekochte skins, wapens, upgrades, accessoires, verzamelitems, klussen, kruisjes, friet en records; je instellingen, multiplayerinstellingen en je zelfgemaakte character blijven bewaard. In de intro maak je met **Maak je character** je eigen shirt, broek, huidskleur, haarkleur en kapsel, met een live voorbeeld. De standaardoutfit is **Nijmeegs blauw**. Met **Startlocatie** kies je waar je lopend begint: standaard bij het Valkhof, op een van de bekende plekken in Nijmegen en omstreken, of op een verrassingslocatie.
 
 ## Besturing
 
@@ -45,6 +45,7 @@ Het introscherm laat je in het centrum beginnen, of op een van de plekken onder 
 |---|---|---|
 | Lopen | WASD of pijltjes, Shift rennen, Spatie springen | joystick, Rennen, Spring |
 | Fiets | W trappen, Shift e-bike, Spatie remmen, T bel | joystick, knoppen |
+| Paard | W/S stappen en remmen, A/D sturen, Shift galop, Spatie springen, T hinnek | joystick, Galop, Spring |
 | Auto | W/S gas en rem, A/D sturen, Shift turbo, Spatie handrem | joystick, Turbo, Rem |
 | Boot | als de auto, alleen op water | joystick, Turbo, Stop |
 | Vliegtuig | W stijgen, S dalen, A/D bochten, Shift vol gas, Ctrl langzaam | joystick, Gas, Rem |
@@ -67,11 +68,13 @@ Slepen is rondkijken, scrollen of knijpen is zoomen.
 Je begint lopend. Voertuigen vind je, steel je of koop je:
 
 - **Fietsen.** Pak er een uit een fietsenrek met F, of jat er een van een fietser. Fietsen zijn er gewoon en elektrisch, met een bel. Bij een fietsenmaker koop je een krachtigere E-bike-motor voor € 180: Shift accelereert dan sneller en gaat tot 58 km/u.
+- **Paarden.** Bij de manege aan de Victor Westhofflaan in Brakkenstein staan vier paarden in verschillende vachtkleuren. Met F stijg je op en stap je af; W/S bepaalt het tempo, Shift laat je galopperen en Spatie springt. Je paard blijft staan waar je afstapt en je zelfgemaakte character zit er als ruiter op.
 - **Auto's.** Geparkeerde auto's langs de stoep kun je stelen; dat levert een wantedster op. Bij autodealers kun je er een kopen voor € 300–700. Voor het politiebureau staan politieauto's; die stelen maakt de politie extra boos. Auto's raken beschadigd: onder 30% gaan ze roken en verliezen ze vermogen, en bij 0 zijn ze total loss.
 - **Boten.** Aanlegplaatsen zijn de Waalkade, de Spiegelwaal, het Wijchens Meer, het Maas-Waalkanaal, de Ooijpolder en De Oversteek. Huren kost € 25, of je steelt er een.
 - **Vliegtuig.** Een zweefvliegtuig staat op het zweefvliegveld bij Malden.
 - **Traumaheli.** Hij staat op het dak van het Radboudumc. Loop het ziekenhuis in en neem de lift.
-- **Trein en bus.** Wacht bij een van de 8 treinstations of een van de 706 echte bushaltes. Stations en haltes staan als 🚆 en 🚌 op de minimap en de kaart. Met F stap je in als het voertuig stilstaat; uitstappen kan alleen bij een veilig perron of een halte, nooit tijdens het rijden. De trein kost € 4 en de bus € 2; zwartrijden kan ook. Bussen volgen het wegennet en remmen af voor haltes uit de open data.
+- **Trein en bus.** Wacht bij een van de 8 treinstations of een van de 706 echte bushaltes. Stations en haltes staan als 🚆 en 🚌 op de minimap en de kaart. Met F stap je in als het voertuig stilstaat; uitstappen kan alleen bij een veilig perron of een halte, nooit tijdens het rijden. De trein kost € 4 en de bus € 2; zwartrijden kan ook. Bussen volgen het wegennet en remmen af voor haltes uit de open data. Ze hebben de Nijmegense Breng-huisstijl: een witte basis, roze dak en streep en blauwe en witte `breng`-logo's.
+- **Zonnekarretje.** Op de Lange Hezelstraat rijdt een kleine zonnetrein met een voorwagen, twee wagonnetjes en blauwe zonnepanelen langzaam heen en weer. Het is geïnspireerd op de historische zonne-pendel voor de Oude Stad en is te vinden via **Ga naar** en het ☀️-icoon op de minimap.
 - **Meeuw.** Je kunt altijd een meeuw worden, met de knop Meeuw of toets 4.
 
 ### Klussen (J)
@@ -136,7 +139,7 @@ Verdien geld met klussen en kruisjes en loop naar een echte OSM-winkel. In de bu
 
 Upgrades, accessoires en verzamelitems worden direct in `nijmegen3d.shop` bewaard. Energie en tipsy zijn tijdelijk en worden niet bewaard. Gekochte wapens en skins kun je zonder opnieuw te betalen opnieuw uitrusten of selecteren.
 
-Gekochte skins verander je ook via **Skin** in het menu. Ze gelden voor de loper, de fiets en de autokleur. **Standaard** en **NEC rood-groen** blijven gratis; een nieuwe game wist gekochte skins.
+Gekochte skins verander je ook via **Skin** in het menu. Ze gelden voor de loper, de fiets, de ruiter en de autokleur. **Nijmeegs blauw** en **NEC rood-groen** blijven gratis; een nieuwe game wist gekochte skins. Je eigen character uit de intro wordt als **Eigen character** bewaard in `nijmegen3d.character` en blijft ook na een nieuwe game beschikbaar.
 
 ### Wapens en bloed
 
@@ -214,14 +217,18 @@ Gebouwen komen uit de 3D BAG en krijgen een gevelshader met ramen, deuren, winke
   - de fontein op het Keizer Karelplein;
   - het Stedelijk Gymnasium;
   - het politiebureau aan de Stieltjesstraat;
-  - het stadhuis aan de Burchtstraat, met kruisvensters, frontons, keizerbeelden en de koperen uivormige torenspits.
+  - het stadhuis aan de Burchtstraat, met kruisvensters, frontons, keizerbeelden en de koperen uivormige torenspits;
+  - het zonnekarretje op de Lange Hezelstraat, met zonnepanelen en twee wagonnetjes.
 - Verder weg:
   - het Goffertstadion (NEC), met tribunes en lichtmasten;
   - de Pannenkoekenboot aan de Waalkade;
   - Orient Plaza;
   - de Grote Kerk in Elst;
   - het zweefvliegveld Malden;
-  - de faculteitsgebouwen op de Radboud-campus.
+  - de faculteitsgebouwen op de Radboud-campus;
+  - de manege in Brakkenstein, met een eigen bord en vier berijdbare paarden.
+
+**Bomen:** de locaties, hoogtes en stamdimensies komen uit AHN. Per locatie kiest het spel deterministisch uit een ronde loofboom, een naaldboom, een smalle populier of een brede wilg, elk met een eigen kroonvorm en groenkleur.
 
 **Bruggen:** de Waalbrug, De Oversteek, de Snelbinder (fietsbrug langs het spoor) en de spoorbrug. Je kunt erover rijden, fietsen en lopen.
 

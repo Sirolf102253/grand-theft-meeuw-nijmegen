@@ -53,12 +53,24 @@ export function trafficCarGeo(color, police = false) {
   return merge(parts);
 }
 
-export function personMesh(shirt, trousers = '#2d3440', skin = '#e0b08f', hair = '#3a2a1e') {
+export function personMesh(shirt, trousers = '#2d3440', skin = '#e0b08f', hair = '#3a2a1e', hairStyle = 'kort') {
   const g = new THREE.Group();
+  const hairParts = [];
+  if (hairStyle !== 'kaal') hairParts.push(coloredBox(0.28, 0.1, 0.28, 0, 1.83, -0.01, hair));
+  if (hairStyle === 'lang') hairParts.push(
+    coloredBox(0.3, 0.44, 0.1, 0, 1.59, -0.15, hair),
+    coloredBox(0.07, 0.34, 0.24, -0.16, 1.62, -0.02, hair),
+    coloredBox(0.07, 0.34, 0.24, 0.16, 1.62, -0.02, hair),
+  );
+  if (hairStyle === 'ponytail') hairParts.push(
+    coloredBox(0.13, 0.36, 0.13, 0, 1.56, -0.22, hair),
+    coloredBox(0.16, 0.08, 0.12, 0, 1.76, -0.17, hair),
+  );
+  if (hairStyle === 'krullen') for (const [x, y, z] of [[-0.12, 1.86, 0.08], [0, 1.9, 0.09], [0.12, 1.86, 0.08], [-0.15, 1.82, -0.08], [0.15, 1.82, -0.08], [0, 1.88, -0.13]]) hairParts.push(coloredBox(0.11, 0.11, 0.11, x, y, z, hair));
   const torso = new THREE.Mesh(merge([
     coloredBox(0.46, 0.62, 0.26, 0, 1.18, 0, shirt),
     coloredBox(0.26, 0.26, 0.26, 0, 1.66, 0, skin),
-    coloredBox(0.28, 0.1, 0.28, 0, 1.83, -0.01, hair),
+    ...hairParts,
   ]), vcMat);
   g.add(torso);
   const limb = (w, h, color, x, y) => {
@@ -68,6 +80,7 @@ export function personMesh(shirt, trousers = '#2d3440', skin = '#e0b08f', hair =
   };
   g.userData.legs = [limb(0.18, 0.86, trousers, -0.11, 0.87), limb(0.18, 0.86, trousers, 0.11, 0.87)];
   g.userData.arms = [limb(0.13, 0.6, shirt, -0.31, 1.46), limb(0.13, 0.6, shirt, 0.31, 1.46)];
+  g.userData.hairStyle = hairStyle;
   return g;
 }
 export function animatePerson(m, phase, amount) {
@@ -210,22 +223,38 @@ function busMesh() {
     coloredBox(2.5, 0.45, 11.5, 0, 0.65, 0, '#222'),
     coloredBox(2.55, 1.75, 11.5, 0, 1.65, 0, '#e8ecef'),
     coloredBox(2.57, 0.85, 10.8, 0, 2.35, -0.1, '#263b50'),
-    coloredBox(2.58, 0.28, 11.5, 0, 1.25, 0, '#2b8a66'),
-    coloredBox(2.35, 0.25, 11.2, 0, 2.95, 0, '#c8d0d4'),
+    coloredBox(2.58, 0.28, 11.5, 0, 1.25, 0, '#ef5ba1'),
+    coloredBox(2.35, 0.25, 11.2, 0, 2.95, 0, '#ef5ba1'),
     coloredBox(2.2, 0.85, 0.12, 0, 2.15, 5.79, '#263b50'),
     coloredBox(1.5, 0.35, 0.08, 0, 2.85, 5.87, '#101820'),
     coloredBox(0.35, 0.2, 0.08, -0.75, 0.95, 5.84, '#fff4c2'), coloredBox(0.35, 0.2, 0.08, 0.75, 0.95, 5.84, '#fff4c2'),
   ];
   for (const z of [-3.7, 3.55]) for (const s of [-1, 1]) parts.push(coloredBox(0.28, 0.75, 0.75, s * 1.2, 0.48, z, '#111'));
   for (const z of [-3.5, -1.2, 1.1, 3.4]) for (const s of [-1, 1]) parts.push(coloredBox(0.06, 1.15, 1.65, s * 1.29, 2.15, z, '#9fc4d2'));
-  return merge(parts);
+  const group = new THREE.Group();
+  group.add(new THREE.Mesh(merge(parts), vcMat));
+  const c = document.createElement('canvas'); c.width = 512; c.height = 128;
+  const g = c.getContext('2d');
+  g.fillStyle = '#ef5ba1'; g.fillRect(0, 0, 512, 128);
+  g.fillStyle = '#1676b8'; g.fillRect(0, 0, 24, 128); g.fillRect(24, 104, 488, 24);
+  g.fillStyle = '#ffffff'; g.font = 'italic 900 92px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('breng', 276, 60);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const logoMat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 });
+  group.userData.logoMaterial = logoMat;
+  for (const s of [-1, 1]) {
+    const logo = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 0.85), logoMat);
+    logo.position.set(s * 1.291, 1.67, -0.25); logo.rotation.y = s * Math.PI / 2; group.add(logo);
+  }
+  const front = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.45), logoMat); front.position.set(0, 1.55, 5.861); group.add(front);
+  const rear = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.45), logoMat); rear.position.set(0, 1.55, -5.761); rear.rotation.y = Math.PI; group.add(rear);
+  return group;
 }
 
 const SHIRTS = ['#c0392b', '#2e86c1', '#27ae60', '#f1c40f', '#8e44ad', '#ecf0f1', '#34495e', '#e67e22', '#16a085', '#d35400', '#7f8c8d'];
 const SKINS = ['#f1c7a6', '#e0b08f', '#c68e6a', '#8d5b3c', '#5c3a24'];
 export const PLAYER_SKINS = {
-  standaard: { name: 'Standaard', shirt: '#f2b51c', pants: '#24303d', skin: '#e0b08f', hair: '#2a1d14', car: 0xd2452f, bike: '#1c1c1c' },
-  nec: { name: 'NEC rood-groen', nec: true, car: 0xc8102e, bike: '#c8102e' },
+  standaard: { name: 'Nijmeegs blauw', shirt: '#1e5aa8', pants: '#172b4d', skin: '#e0b08f', hair: '#2a1d14', hairStyle: 'kort', car: 0x1e5aa8, bike: '#1e5aa8' },
+  nec: { name: 'NEC rood-groen', nec: true, shirt: '#c8102e', pants: '#111111', skin: '#e0b08f', hair: '#2a1d14', car: 0xc8102e, bike: '#c8102e' },
   geel: { name: 'Nijmeegs geel', shirt: '#f2b51c', pants: '#f2b51c', skin: '#e0b08f', hair: '#2a1d14', car: 0xf2b51c, bike: '#f2b51c' },
   romein: { name: 'Romeinse legionair', shirt: '#a52622', pants: '#8c2d24', skin: '#d9a77c', hair: '#3b2416', car: 0x9c2f24, bike: '#9c2f24' },
   nacht: { name: 'Nachtwacht', shirt: '#20242e', pants: '#11141b', skin: '#c68e6a', hair: '#151515', car: 0x20242e, bike: '#20242e' },
@@ -233,7 +262,7 @@ export const PLAYER_SKINS = {
 };
 export function playerPerson(id) {
   const look = PLAYER_SKINS[id] || PLAYER_SKINS.standaard;
-  return look.nec ? necPerson() : personMesh(look.shirt, look.pants, look.skin, look.hair);
+  return look.nec ? necPerson() : personMesh(look.shirt, look.pants, look.skin, look.hair, look.hairStyle);
 }
 
 export function applyPlayerAccessories(m, active) {
@@ -261,7 +290,7 @@ export function applyPlayerAccessories(m, active) {
 export class Walker {
   constructor(world) {
     this.world = world;
-    this.mesh = personMesh('#f2b51c', '#24303d', '#e0b08f', '#2a1d14');
+    this.mesh = personMesh('#1e5aa8', '#172b4d', '#e0b08f', '#2a1d14', 'kort');
     this.mesh.scale.setScalar(1.05);
     this.pos = new THREE.Vector3();
     this.heading = 0; this.speed = 0; this.vy = 0; this.pitch = 0; this.bank = 0;
@@ -438,6 +467,114 @@ export class Bicycle {
   setNight() {}
 }
 const approachA = (v, t, rate) => v + (t - v) * Math.min(1, rate);
+
+export function horseMesh(color = '#8b5a2b', rider = null) {
+  const g = new THREE.Group();
+  const coat = new THREE.MeshLambertMaterial({ color });
+  const dark = new THREE.MeshLambertMaterial({ color: '#241a14' });
+  const mane = new THREE.MeshLambertMaterial({ color: '#34231a' });
+  const leather = new THREE.MeshLambertMaterial({ color: '#5a3420' });
+  const blanket = new THREE.MeshLambertMaterial({ color: '#1e5aa8' });
+  const part = (geo, mat, x, y, z, parent = g) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); parent.add(m); return m; };
+  const body = part(new THREE.SphereGeometry(0.65, 12, 8), coat, 0, 1.25, 0); body.scale.set(0.88, 0.82, 1.5);
+  const chest = part(new THREE.SphereGeometry(0.5, 10, 7), coat, 0, 1.35, 0.65); chest.scale.set(0.9, 1, 0.85);
+  const neck = part(new THREE.CylinderGeometry(0.22, 0.34, 0.9, 8), coat, 0, 1.67, 0.67); neck.rotation.x = 0.48;
+  for (const [y, z] of [[1.55, 0.42], [1.75, 0.52], [1.95, 0.64]]) part(new THREE.BoxGeometry(0.12, 0.28, 0.18), mane, 0, y, z);
+  const head = new THREE.Group(); head.position.set(0, 2.02, 0.94); g.add(head);
+  const skull = part(new THREE.SphereGeometry(0.28, 10, 7), coat, 0, 0, 0, head); skull.scale.set(0.78, 0.86, 1.2);
+  part(new THREE.BoxGeometry(0.28, 0.22, 0.42), coat, 0, -0.1, 0.34, head);
+  for (const s of [-1, 1]) {
+    const ear = part(new THREE.ConeGeometry(0.075, 0.28, 4), coat, s * 0.13, 0.31, -0.06, head); ear.rotation.z = s * -0.15;
+    part(new THREE.SphereGeometry(0.035, 6, 4), dark, s * 0.19, 0.08, 0.19, head);
+  }
+  const legs = [];
+  for (const [x, z] of [[-0.34, 0.55], [0.34, 0.55], [-0.34, -0.55], [0.34, -0.55]]) {
+    const pivot = new THREE.Group(); pivot.position.set(x, 0.98, z);
+    part(new THREE.CylinderGeometry(0.085, 0.07, 0.78, 7), coat, 0, -0.39, 0, pivot);
+    part(new THREE.BoxGeometry(0.17, 0.16, 0.24), dark, 0, -0.82, 0.04, pivot);
+    g.add(pivot); legs.push(pivot);
+  }
+  const tail = new THREE.Group(); tail.position.set(0, 1.48, -0.88); tail.rotation.x = -0.55;
+  part(new THREE.CylinderGeometry(0.07, 0.13, 0.85, 7), mane, 0, -0.4, 0, tail); g.add(tail);
+  part(new THREE.BoxGeometry(0.82, 0.12, 0.72), blanket, 0, 1.78, -0.08);
+  part(new THREE.BoxGeometry(0.62, 0.14, 0.52), leather, 0, 1.87, -0.08);
+  for (const s of [-1, 1]) part(new THREE.BoxGeometry(0.05, 0.55, 0.05), leather, s * 0.46, 1.48, 0.05);
+  g.userData.coat = coat; g.userData.legs = legs; g.userData.tail = tail; g.userData.head = head;
+  if (rider) {
+    rider.position.set(0, 0.82, -0.12);
+    rider.userData.legs.forEach((l, i) => { l.rotation.x = -1.15; l.rotation.z = i ? -0.18 : 0.18; });
+    rider.userData.arms.forEach(a => { a.rotation.x = -0.75; });
+    g.add(rider); g.userData.rider = rider;
+  }
+  return g;
+}
+
+export class Horse {
+  constructor(world, color = '#8b5a2b') {
+    this.world = world; this.label = 'Paard'; this.cam = { dist: 8.5, height: 4.2, look: 2.0 };
+    this.pos = new THREE.Vector3(); this.safe = new THREE.Vector3();
+    this.heading = 0; this.speed = 0; this.vy = 0; this.pitch = 0; this.bank = 0; this.phase = 0;
+    this.message = null; this.safeT = 0; this.jumpT = 0; this.fallT = 0; this.skin = 'standaard'; this.coatColor = color;
+    this.mesh = horseMesh(color, playerPerson(this.skin));
+  }
+  setCoat(color) { this.coatColor = color; this.mesh.userData.coat.color.set(color); }
+  setSkin(skin) {
+    const old = this.mesh; this.skin = skin;
+    this.mesh = horseMesh(this.coatColor, playerPerson(skin));
+    this.mesh.position.copy(old.position); this.mesh.rotation.copy(old.rotation);
+    if (old.parent) { old.parent.add(this.mesh); old.parent.remove(old); }
+  }
+  place(x, z, heading = this.heading) {
+    this.pos.set(x, this.world.surfaceAt(x, z, 1e4), z);
+    this.heading = heading; this.speed = 0; this.vy = 0; this.fallT = 0; this.safe.copy(this.pos);
+    this.mesh.position.copy(this.pos); this.mesh.rotation.set(0, heading, 0);
+  }
+  update(dt, inp) {
+    const W = this.world;
+    this.jumpT = Math.max(0, this.jumpT - dt); this.fallT = Math.max(0, this.fallT - dt);
+    const maxV = inp.boost ? 13 : 6;
+    if (inp.y > 0.05) this.speed += (maxV - this.speed) * Math.min(1, dt * (inp.boost ? 1.25 : 1.8)) * inp.y;
+    else if (inp.y < -0.05) this.speed = Math.max(-2, this.speed + inp.y * 7 * dt);
+    else this.speed -= Math.sign(this.speed) * Math.min(Math.abs(this.speed), 1.1 * dt);
+    const groundNow = W.surfaceAt(this.pos.x, this.pos.z, this.pos.y + 1);
+    if (inp.action && this.pos.y <= groundNow + 0.05 && this.jumpT <= 0) { this.vy = 5.2; this.jumpT = 0.8; }
+    const steer = 1.9 / (1 + Math.abs(this.speed) / 8) * Math.min(1, 0.25 + Math.abs(this.speed) / 2);
+    this.heading -= inp.x * steer * dt * Math.sign(this.speed || 1);
+    const ox = this.pos.x, oz = this.pos.z;
+    this.pos.x += Math.sin(this.heading) * this.speed * dt; this.pos.z += Math.cos(this.heading) * this.speed * dt;
+    if (W.holdDeck(ox, oz, this.pos)) this.speed *= 1 - dt;
+    for (const b of W.buildingsNear(this.pos.x, this.pos.z, tmp)) {
+      if (b.top < this.pos.y + 0.6 || b.ground > this.pos.y + 3 || passable(b, this.pos.x, this.pos.z)) continue;
+      const po = pushOut(b, this.pos.x, this.pos.z, 0.65);
+      if (!po) continue;
+      this.pos.x += po.nx * po.push; this.pos.z += po.nz * po.push;
+      const hit = -(Math.sin(this.heading) * po.nx + Math.cos(this.heading) * po.nz);
+      if (hit > 0.45 && Math.abs(this.speed) > 5) this.crash('Voorzichtig, het paard schrikt van de muur!');
+      else this.speed *= 1 - Math.max(0, hit) * 0.5;
+    }
+    this.pos.x = clamp(this.pos.x, 20, SIZE - 20); this.pos.z = clamp(this.pos.z, 20, SIZE - 20);
+    const ground = W.surfaceAt(this.pos.x, this.pos.z, this.pos.y + 1);
+    this.vy -= 12 * dt; this.pos.y += this.vy * dt;
+    if (this.pos.y < ground) { this.pos.y = ground; this.vy = 0; }
+    const wl = W.terrain.waterAt(this.pos.x, this.pos.z);
+    if (wl > 0 && this.pos.y < wl - 0.35) { this.message = 'Het paard wil niet zwemmen. Terug naar droge grond.'; this.place(this.safe.x, this.safe.z, this.heading); return; }
+    this.safeT += dt;
+    if (this.safeT > 1.5 && Math.abs(this.speed) > 1.5 && !wl) { this.safeT = 0; this.safe.copy(this.pos); }
+    this.phase += dt * (2 + Math.abs(this.speed) * 1.8);
+    const stride = Math.sin(this.phase) * Math.min(0.75, Math.abs(this.speed) * 0.09);
+    this.mesh.userData.legs.forEach((leg, i) => { leg.rotation.x = (i === 0 || i === 3 ? stride : -stride); });
+    this.mesh.userData.tail.rotation.z = Math.sin(this.phase * 0.7) * 0.18;
+    this.mesh.userData.head.rotation.x = Math.sin(this.phase * 0.5) * 0.035;
+    const yF = W.surfaceAt(this.pos.x + Math.sin(this.heading) * 0.8, this.pos.z + Math.cos(this.heading) * 0.8, this.pos.y + 1);
+    const yB = W.surfaceAt(this.pos.x - Math.sin(this.heading) * 0.8, this.pos.z - Math.cos(this.heading) * 0.8, this.pos.y + 1);
+    this.pitch = approachA(this.pitch, clamp(Math.atan2(yF - yB, 1.6), -0.35, 0.35), dt * 8);
+    this.bank = approachA(this.bank, -inp.x * Math.min(1, Math.abs(this.speed) / 8) * 0.16, dt * 6);
+    this.mesh.position.copy(this.pos); this.mesh.rotation.set(-this.pitch, this.heading, this.bank, 'YXZ');
+  }
+  crash(msg) { this.fallT = 1; this.speed *= 0.2; this.vy = 3.5; this.message = msg; }
+  kmh() { return Math.abs(this.speed) * 3.6; }
+  setNight() {}
+}
 
 // red-and-green halved shirt, black shorts and socks
 function necPerson() {
@@ -740,7 +877,7 @@ export class Game {
     while (this.peds.filter(p => p.type !== 'bike' && !p.idle).length < this.maxPeds && this.roads.length) if (!this.spawnPed(px, pz)) break;
     if (this.peds.filter(p => p.idle).length < this.maxIdle) this.spawnIdle(px, pz);
     if (this.peds.filter(p => p.type === 'bike').length < this.maxBikes && this.roads.some(r => r.kind === 4)) this.spawnPed(px, pz, true);
-    const threats = playerMode === 'car' || playerMode === 'bike' ? [player, ...this.cars] : this.cars;
+    const threats = playerMode === 'car' || playerMode === 'bike' || playerMode === 'horse' ? [player, ...this.cars] : this.cars;
     for (const p of [...this.peds]) {
       if (Math.hypot(p.pos.x - px, p.pos.z - pz) > (p.idle ? 220 : 260)) { this.scene.remove(p.mesh); this.peds.splice(this.peds.indexOf(p), 1); continue; }
       if (p.hopT > 0) p.hopT -= dt;
@@ -861,7 +998,7 @@ export class Game {
         }
       }
       // hit by the player's car
-      if ((playerMode === 'car' || playerMode === 'bike') && p.state !== 'down') {
+      if ((playerMode === 'car' || playerMode === 'bike' || playerMode === 'horse') && p.state !== 'down') {
         const dx = p.pos.x - px, dz = p.pos.z - pz, d = Math.hypot(dx, dz);
         const onBike = playerMode === 'bike';
         if (d < (onBike ? 1.3 : 2.2) && Math.abs(player.speed) > 4 && Math.abs(p.pos.y - player.pos.y) < 2.5) {
@@ -1517,7 +1654,7 @@ export class Game {
       if (!at) return null;
       dir = Math.random() < 0.5 ? 1 : -1;
     }
-    const mesh = new THREE.Mesh(busMesh(), vcMat);
+    const mesh = busMesh();
     const bus = { r: at.r, s: at.s, dir, speed: 0, mesh, pos: new THREE.Vector3(at.q.x, at.q.y, at.q.z), heading: Math.atan2(at.q.dx * dir, at.q.dz * dir), stopT: 0, stop: null, leaving: null, hit: 0 };
     mesh.position.copy(bus.pos); mesh.rotation.y = bus.heading;
     this.scene.add(mesh); this.buses.push(bus);
@@ -1530,7 +1667,7 @@ export class Game {
     if ((this.buses.length < this.maxBuses || (waiting && !nearBus && this.buses.length < this.maxBuses + 1)) && this.roads.some(r => r.kind >= 0 && r.kind <= 3)) this.spawnBus(px, pz, playerMode);
     for (const bus of [...this.buses]) {
       if (this.ride !== bus && Math.hypot(bus.pos.x - px, bus.pos.z - pz) > 1100) {
-        this.scene.remove(bus.mesh); bus.mesh.geometry.dispose(); this.buses.splice(this.buses.indexOf(bus), 1); continue;
+        this.scene.remove(bus.mesh); bus.mesh.traverse(o => o.geometry?.dispose()); bus.mesh.userData.logoMaterial?.map?.dispose(); bus.mesh.userData.logoMaterial?.dispose(); this.buses.splice(this.buses.indexOf(bus), 1); continue;
       }
       if (bus.hit > 0) bus.hit -= dt;
       let want = Math.min(13, [27, 15, 12, 8][bus.r.kind] ?? 10);
@@ -1883,7 +2020,7 @@ export class Game {
     this.graphT -= dt;
     if (this.graphT <= 0) { this.graphT = 1.5; this.buildGraph(player.pos.x, player.pos.z); }
     if (!this.roads.length) return;
-    const ground = playerMode === 'car' || playerMode === 'foot' || playerMode === 'bike';
+    const ground = playerMode === 'car' || playerMode === 'foot' || playerMode === 'bike' || playerMode === 'horse';
     const low = player.pos.y - this.world.terrain.heightAt(player.pos.x, player.pos.z) < 90;
     if (ground || this.cars.length) this.updateTraffic(dt, player, playerMode);
     if (ground || low || this.peds.length) this.updatePeds(dt, player, playerMode);
