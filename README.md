@@ -292,7 +292,7 @@ Bronvermelding in het spel: "AHN, 3D BAG, BRT TOP10NL, CBS, PDOK luchtfoto, © O
 pip install numpy scipy shapely pillow tifffile imagecodecs pyproj
 cd grand-theft-meeuw-nijmegen
 python3 tools/fetch.py /tmp/raw              # ruwe data downloaden (honderden MB)
-python3 tools/process.py /tmp/raw data   # terrein, gebouwen, bomen, wegen, water, luchtfoto
+python3 tools/process.py /tmp/raw data   # terrein, gebouwen, bomen, wegen, water, luchtfoto en bruganschluitingen
 python3 tools/details.py /tmp/raw data   # straatmeubilair en landmark-contouren uit OSM
 python3 tools/hires.py /tmp/raw data     # scherpe luchtfoto's voor het centrum
 python3 tools/squares.py data/squares.json   # BGT-voetgangersgebieden (en voetpaden in de centra)
@@ -300,6 +300,7 @@ python3 tools/surfaces.py data           # BGT-ondergrond van de gebieden -> sur
 ```
 
 - `process.py` zet winkelpuien op de dichtstbijzijnde gevel. Waar dat de verkeerde kant is, corrigeert `SHOP_FIX` het; Camelot staat daar al in.
+- `process.py` roept daarna `node tools/connect_bridges.mjs data` aan (Node.js 18 of nieuwer). Dat script zoekt gevalideerde aansluitingen tussen brug- en weg-einden, ook over tegelgrenzen, en schrijft ze naar `meta.bridgeConnections`. Los draaien kan met `node tools/connect_bridges.mjs data`; de tests draaien met `node --test tools/connect_bridges.test.mjs`.
 - `pack_aerial.py` pakt de luchtfototegels per 2 × 2 km in, voor hosts met een limiet op het aantal bestanden.
 - `squares.py` duurt 10–20 minuten, `surfaces.py` ruim een uur. PDOK geeft soms een 500-fout; de scripts splitsen dan het vak in vieren en proberen opnieuw.
 - `squares.py` kan met een tweede argument (`voetpad`) alleen die functie ophalen en toevoegen. `surfaces.py data 5,6` haalt alleen die gebieden uit `AREAS` op en voegt ze toe aan de bestaande bundels.
@@ -314,7 +315,7 @@ Alles in `data/` en `assets/`:
 | Bestand | Inhoud |
 |---|---|
 | `terrain.txt` | 1700 × 1700 hoogtes en waterpeilen (int16, decimeters, per rij delta-gecodeerd) |
-| `meta.json` | straatnamen, buurten en wijken (`areas`), plaatsen, bruggen, POI's (stations, monumenten), hoogspanningsmasten |
+| `meta.json` | straatnamen, buurten en wijken (`areas`), plaatsen, bruggen en hun aansluitankers (`bridgeConnections`), POI's (stations, monumenten), hoogspanningsmasten |
 | `blocks/b_I_J.json` | per 2 × 2 km: per km² gebouwen, bomen, wegen, water en brugdekken |
 | `overview.jpg`, `overview_small.jpg` | luchtfoto van het hele gebied, voor verre tegels, de minimap en de kaart |
 | `tiles/a_I_J.jpg`, `tiles/h_I_J.jpg` | luchtfoto per km², en scherpe tegels voor het centrum (lijst in `hires.json`) |
@@ -325,6 +326,8 @@ Alles in `data/` en `assets/`:
 | `squares.txt` | BGT-voetgangersgebieden: `[[soort, ring, gat…]]`, ringen als platte lijst in decimeters; invoer voor `surfaces.py` |
 | `surf/b_BI_BJ.json`, `surf/rest.json` | BGT-ondergrond per km² (gzip in base64), gebundeld per 2 × 2 km waar de gebieden liggen en in `rest.json` voor de losse pleinen daarbuiten; geladen met de tegel. Binnen de gebieden alles, daarbuiten de pleinen. Soorten 0 tegels, 1 klinkers, 2 asfalt, 3 klinkerweg, 4 rood asfalt fietspad, 5 rode klinker fietspad, 6 groen, 7 erf, 8 zand/grind |
 | `surf/index.json` | de gebieden (rechthoeken) waar de BGT de wegstroken vervangt, en in welke bundel elke tegel zit |
+
+Een item in `bridgeConnections` is `[x, y, z, groep, brugX, brugZ, wegX, wegZ]`. De eerste drie waarden zijn de gedeelde aansluiting; de laatste vier zijn de oorspronkelijke eindpunten, zodat de runtime ook bij samenvallende segmenten het juiste anker kiest. Groep 0 is autoverkeer, 1 fiets/voet en 2 spoor. Bij het laden krijgen beide einden dezelfde positie en hoogte; een gewone weg loopt over maximaal 30 m (45 m voor fiets/voet) geleidelijk naar het brugdek. Spoor gebruikt dezelfde aansluiting met de eigen renderercorrectie van 0,6 m. Beide eindpunten worden na het berekenen van de ramps nog exact op het anker gezet, zodat korte segmenten niet door de ramp van de andere kant worden overschreven.
 
 ## Code
 
@@ -365,6 +368,7 @@ Een paar dingen die handig zijn om te weten:
 
 - Lokaal serveren met `python3 -m http.server` in ``.
 - Testen gaat met Playwright en Chromium (SwiftShader). `window.nijmegen` geeft toegang tot `teleport`, `setMode`, `world`, `game`, `veh`, `renderer` en meer.
+- De bruggenerator test je zonder extra packages met `node --test tools/connect_bridges.test.mjs`.
 - Genereer de speler- en automodellen opnieuw met Blender 4.2 of nieuwer: `blender -b -P tools/create_models.py`. Het script schrijft `assets/models/player.glb` en `assets/models/car.glb`; Blender is alleen voor het genereren nodig, niet om te spelen.
 - De startknop pulseert; klik hem in tests met `{ force: true }`.
 - Multiplayer test je met twee aparte browsercontexten (peer-to-peer over internet, binnen ongeveer 10 seconden verbonden), of met twee pagina's in één context (BroadcastChannel). `window.nijmegen.mp` en `window.nijmegen.weapons` zijn beschikbaar voor tests.

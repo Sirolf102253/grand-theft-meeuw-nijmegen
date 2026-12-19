@@ -157,10 +157,24 @@ function fixDeck(xs, ys, zs) {
 
 // the ends of the named bridges, with their smoothed deck height: roads meet them there
 let bridgeEnds = [];
-function bridgeEndAt(x, z, r) {
-  let best = null, bd = r * r;
-  for (const e of bridgeEnds) { const d = (e[0] - x) ** 2 + (e[2] - z) ** 2; if (d < bd) { bd = d; best = e; } }
-  return best;
+const roadGroup = kind => kind === 7 ? 2 : kind === 4 || kind === 5 ? 1 : 0;
+function bridgeEndAt(x, z, r, group = -1, bridgeSide = -1) {
+  let best = null, bd = r * r, exact = null, ed = Infinity, er = Infinity;
+  for (const e of bridgeEnds) {
+    if (group >= 0 && e.length > 3 && e[3] >= 0 && e[3] !== group) continue;
+    const d = (e[0] - x) ** 2 + (e[2] - z) ** 2;
+    if (e.length >= 8) {
+      const a = Math.abs(e[4] - x) < 0.11 && Math.abs(e[5] - z) < 0.11;
+      const b = Math.abs(e[6] - x) < 0.11 && Math.abs(e[7] - z) < 0.11;
+      if (a || b) {
+        const role = bridgeSide === 1 ? (a ? 0 : 1) : bridgeSide === 0 ? (b ? 0 : 1) : 0;
+        if (role < er || (role === er && d < ed)) { er = role; ed = d; exact = e; }
+      }
+      continue;
+    }
+    if (!exact && d < bd) { bd = d; best = e; }
+  }
+  return exact || best;
 }
 
 // ------------------------------------------------------------------ tile parsing
@@ -220,7 +234,10 @@ function parseTile(buf, i, j) {
       for (let q = 0; q < n; q++) { xs.push(pts[q * 3]); ys.push(pts[q * 3 + 1]); zs.push(pts[q * 3 + 2]); }
       fixDeck(xs, ys, zs);
       for (let q = 0; q < n; q++) pts[q * 3 + 1] = ys[q];
-      for (const q of [0, n - 1]) { const e = bridgeEndAt(pts[q * 3], pts[q * 3 + 2], 4); if (e) pts[q * 3 + 1] = e[1]; }
+      for (const q of [0, n - 1]) {
+        const e = bridgeEndAt(pts[q * 3], pts[q * 3 + 2], 4, roadGroup(kind), 1);
+        if (e) { if (e.length >= 8) { pts[q * 3] = e[0]; pts[q * 3 + 2] = e[2]; } pts[q * 3 + 1] = e[1]; }
+      }
       // a bridge deck never sags below the straight line between its ends: narrow decks over
       // water otherwise pick up the river surface from the elevation model
       if (n > 2) {
@@ -229,21 +246,27 @@ function parseTile(buf, i, j) {
         const h0 = pts[1], h1 = pts[(n - 1) * 3 + 1];
         for (let q = 1; q < n - 1; q++) pts[q * 3 + 1] = Math.max(pts[q * 3 + 1], h0 + (h1 - h0) * cum[q] / (tot || 1));
       }
-    } else if (kind !== 7) {
+    } else {
       // a road that starts or ends at a bridge climbs to the deck over its last 30 m
       // cycle and foot paths often leave a bridge in short pieces: look a bit further and ramp longer
-      const slow = kind === 4 || kind === 5, R = slow ? 14 : 4, RAMP = slow ? 45 : 30;
+      const slow = kind === 4 || kind === 5, rail = kind === 7, R = rail ? 12 : slow ? 14 : 4, RAMP = slow ? 45 : 30;
+      const connected = [];
       for (const [q0, step] of [[0, 1], [n - 1, -1]]) {
-        const e = bridgeEndAt(pts[q0 * 3], pts[q0 * 3 + 2], R);
+        const e = bridgeEndAt(pts[q0 * 3], pts[q0 * 3 + 2], R, roadGroup(kind), 0);
         if (!e) continue;
-        let acc = Math.hypot(pts[q0 * 3] - e[0], pts[q0 * 3 + 2] - e[2]);
+        const x = e.length >= 8 ? e[0] : pts[q0 * 3], z = e.length >= 8 ? e[2] : pts[q0 * 3 + 2];
+        pts[q0 * 3] = x; pts[q0 * 3 + 2] = z;
+        const target = e[1] + (rail ? 0.6 : 0);
+        connected.push([q0, x, z, target]);
+        let acc = 0;
         for (let q = q0; q >= 0 && q < n; q += step) {
           if (q !== q0) acc += Math.hypot(pts[q * 3] - pts[(q - step) * 3], pts[q * 3 + 2] - pts[(q - step) * 3 + 2]);
           if (acc > RAMP) break;
           const t = acc / RAMP, w = 1 - t * t * (3 - 2 * t);
-          pts[q * 3 + 1] = pts[q * 3 + 1] + (e[1] - pts[q * 3 + 1]) * w;
+          pts[q * 3 + 1] = pts[q * 3 + 1] + (target - pts[q * 3 + 1]) * w;
         }
       }
+      for (const [q, x, z, y] of connected) { pts[q * 3] = x; pts[q * 3 + 2] = z; pts[q * 3 + 1] = y; }
     }
     // TOP10NL puts nearly every cycle path in the 2-4 m class; real ones are 2-3 m
     roads.push({ kind, width: kind === 4 && width > 3 ? 2.6 : width, bridge: flags & 1, name, pts });
@@ -874,6 +897,11 @@ export class World {
     for (const b of meta.bridges || []) for (const p of [b.p[0], b.p[b.p.length - 1]]) {
       const e = bridgeEndAt(p[0], p[2], 3);
       if (e) { e[1] = Math.max(e[1], p[1]); p[1] = e[1]; } else bridgeEnds.push([p[0], p[1], p[2]]);
+    }
+    const connections = meta.bridgeConnections || [];
+    if (connections.length) {
+      const named = bridgeEnds;
+      bridgeEnds = [...connections.map(e => e.slice()), ...named.filter(e => !connections.some(c => Math.hypot(c[4] - e[0], c[5] - e[2]) < 1.5 || Math.hypot(c[6] - e[0], c[7] - e[2]) < 1.5))];
     }
     this.wallMat = makeWallMaterial();
     this.treeCrownMat = new THREE.MeshLambertMaterial({ vertexColors: true });
