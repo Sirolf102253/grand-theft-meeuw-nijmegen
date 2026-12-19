@@ -367,6 +367,7 @@ Een paar dingen die handig zijn om te weten:
 - **Broncode:** deze map in de repo `sirolf102253/ages`.
 - **GitHub Pages:** de inhoud van `` wordt naar de repo `sirolf102253/grand-theft-meeuw-nijmegen` (branch `main`) gekopieerd.
 - **Artifact in Claude:** dezelfde bestanden. Het artifact declareert de `room`-capability als extra verbinding voor samen spelen.
+- **Vers verversen:** de service worker haalt HTML, JavaScript en modellen met `cache: 'no-store'` op, ruimt oude `gtm-shell`-caches op en ververst een bestaand venster eenmalig wanneer een nieuwe worker actief wordt. `meta.json` en `shops.json` worden bij het opstarten ook vers opgehaald. Een al openstaand Claude-artifact wordt niet automatisch door een GitHub Pages-deployment bijgewerkt; open voor de nieuwste release de GitHub Pages-versie.
 
 ## Bekende beperkingen en ideeën
 

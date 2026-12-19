@@ -1711,7 +1711,14 @@ async function installApp() {
 }
 // the service worker that makes the game installable (not inside the Claude artifact)
 if ('serviceWorker' in navigator && !window.claude && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-  navigator.serviceWorker.register('sw.js').catch(() => {});
+  const hadController = !!navigator.serviceWorker.controller;
+  let reloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || reloading) return;
+    reloading = true;
+    location.reload();
+  });
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
 }
 
 function cycleTime() {
@@ -1856,12 +1863,12 @@ async function boot(saved) {
     terrain = new Terrain(await gunzip(tBytes));
     status.textContent = 'Kaartgegevens laden…';
     const [m, img] = await Promise.all([
-      fetch(BASE + 'meta.json').then(r => r.json()),
+      fetch(BASE + 'meta.json', { cache: 'no-store' }).then(r => r.json()),
       new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = BASE + 'overview.jpg'; }),
     ]);
     meta = m; ovImg = img;
     meta.lm = await fetch(BASE + 'landmarks.json').then(r => r.ok ? r.json() : {}).catch(() => ({}));
-    const shops = await fetch(BASE + 'shops.json').then(r => r.ok ? r.json() : []).catch(() => []);
+    const shops = await fetch(BASE + 'shops.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : []).catch(() => []);
     bar.style.width = '45%';
     world = new World(scene, terrain, meta, BASE);
     await world.init(img, renderer);
