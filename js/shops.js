@@ -43,6 +43,12 @@ const KIP = weapon('kip', 'Rubberen kip', '🐔', 15, 'Piept bij iedere goeie me
 const TAMBOERIJN = weapon('tamboerijn', 'Tamboerijn', '🪘', 30, 'Voor een eigen straatoptreden.');
 const KANON = weapon('kanon', 'Frikandelkanon', '🌭', 25, 'Speciaal met uitjes, op afstand.');
 const DISCODEL = weapon('discodel', 'Discodel', '🪩', 20, 'Een frikandel met discodip en een feestje.');
+const JOPIE_ITEMS = [
+  weapon('keukenmes', 'Keukenmes', '🔪', 35, 'Een scherp keukenmes van Nijmeegs Jopie; snel en handig in de rechterhand.'),
+  weapon('broodmes', 'Broodmes', '🔪', 30, 'Een lang kartelmes voor brood, met extra bereik bij een Nijmeegse mep.'),
+  weapon('zakmes', 'Zakmes', '🗡️', 25, 'Een compact inklapbaar mes voor onderweg; snel te wisselen en te zwaaien.'),
+  weapon('vlindermes', 'Vlindermes', '🗡️', 45, 'Twee handvatten en een flinke zwaai; het spectaculairste mes van Jopie.'),
+];
 const SPORT_SHOES = upgrade('sports_shoes', 'Sportschoenen', '👟', 75, 'sport', 'Permanent 12% sneller lopen en rennen.');
 const EBIKE = upgrade('ebike', 'E-bike-motor', '⚡', 180, 'sport', 'Een krachtigere trapondersteuning: Shift gaat naar 58 km/u en accelereert sneller.');
 const REPAIR = { kind: 'repair', id: 'repair', name: 'Auto volledig repareren', icon: '🔧', price: 60, group: 'auto', description: 'Herstelt alle schade aan je eigen auto, ook als die geparkeerd staat.' };
@@ -685,7 +691,9 @@ export function itemsForShop(shop) {
   if (cached) return cached;
   const category = shop[6], name = shop[7] || '';
   let items;
-  if (category === 'lingerie' || /hunkem|lingerie/i.test(name)) {
+  if (name.trim().toLowerCase() === 'nijmeegs jopie') {
+    items = [...JOPIE_ITEMS];
+  } else if (category === 'lingerie' || /hunkem|lingerie/i.test(name)) {
     items = [...LINGERIE_ITEMS];
   } else {
     items = [];

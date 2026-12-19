@@ -13,12 +13,16 @@ export const WEAPONS = {
   kanon: { name: 'Frikandelkanon', icon: '🌭', ranged: true, heat: 0.5, from: 'een snackbar bij de Grote Markt' },
   tamboerijn: { name: 'Tamboerijn', icon: '🪘', area: 11, heat: 0.15, from: 'de tamboerijnvrouw (sla haar en ze laat hem vallen)' },
   gladius: { name: 'Gladius', icon: '🗡️', reach: 2.4, power: 2.3, heat: 0.7, blood: 1, from: 'een Romeinse plek (of de Romein)' },
+  keukenmes: { name: 'Keukenmes', icon: '🔪', reach: 1.85, power: 1.55, heat: 0.45, blood: 1, cooldown: 0.38, from: 'Nijmeegs Jopie' },
+  broodmes: { name: 'Broodmes', icon: '🔪', reach: 2.05, power: 1.35, heat: 0.4, blood: 1, cooldown: 0.48, from: 'Nijmeegs Jopie' },
+  zakmes: { name: 'Zakmes', icon: '🗡️', reach: 1.45, power: 1.25, heat: 0.3, cooldown: 0.28, from: 'Nijmeegs Jopie' },
+  vlindermes: { name: 'Vlindermes', icon: '🗡️', reach: 1.8, power: 1.8, heat: 0.55, blood: 1, cooldown: 0.36, from: 'Nijmeegs Jopie' },
   menukaart: { name: 'Loden menukaart', icon: '📜', reach: 2.0, power: 3.8, heat: 0.5, cooldown: 1.25, swingTime: 0.85, from: 'The Black Fox aan het Kelfkensbos · hard en loodzwaar' },
   knuppel: { name: 'Honkbalknuppel', icon: '🏏', reach: 2.3, power: 2.0, heat: 0.8, blood: 1, from: 'de sportvelden bij De Goffert' },
   pistool: { name: 'Pistool', icon: '🔫', gun: true, heat: 1.1, blood: 2, from: 'het Kronenburgerpark' },
   discodel: { name: 'Discodel', icon: '🪩', ranged: true, disco: true, heat: 0.2, from: 'Cafetaria Keizer Karelplein' },
 };
-const ORDER = ['vuist', 'boksbeugel', 'ketting', 'voorhamer', 'dubbelloop', 'gladiool', 'kip', 'menukaart', 'kanon', 'tamboerijn', 'discodel', 'knuppel', 'gladius', 'pistool'];
+const ORDER = ['vuist', 'boksbeugel', 'ketting', 'voorhamer', 'dubbelloop', 'gladiool', 'kip', 'menukaart', 'kanon', 'tamboerijn', 'discodel', 'knuppel', 'gladius', 'keukenmes', 'broodmes', 'zakmes', 'vlindermes', 'pistool'];
 export const LOOT_WEAPONS = ['boksbeugel', 'ketting', 'voorhamer', 'dubbelloop', 'gladiool', 'kip', 'kanon', 'menukaart', 'knuppel', 'gladius', 'pistool'];
 // the gladius always lies where the Romans were; which one changes every visit
 export const ROMAN_SITES = [['het Valkhof', 12290, 10075], ['het Kops Plateau', 13977, 11255], ['het Romeinse amfitheater op de Hunerberg', 12881, 11151],
@@ -80,6 +84,21 @@ export function weaponMesh(id) {
     for (let k = 0; k < 5; k++) add(new THREE.BoxGeometry(0.07, 0.02, 0.18), lam(0x2a2a2a), 0, -0.7 - k * 0.06, 0.06);
     add(new THREE.BoxGeometry(0.09, 0.08, 0.34), lam(0x2d3136), 0, -1.04, 0.06);
     add(new THREE.BoxGeometry(0.07, 0.05, 0.12), lam(0xc8a040), 0, -0.6, 0.06);
+  } else if (['keukenmes', 'broodmes', 'zakmes', 'vlindermes'].includes(id)) {
+    const bladeLength = { keukenmes: 0.62, broodmes: 0.78, zakmes: 0.38, vlindermes: 0.52 }[id];
+    const bladeWidth = id === 'broodmes' ? 0.075 : id === 'zakmes' ? 0.04 : 0.055;
+    const steel = new THREE.MeshPhongMaterial({ color: 0xd7dee2, shininess: 140 });
+    add(new THREE.BoxGeometry(bladeWidth, bladeLength, 0.025), steel, 0, -0.58 - bladeLength / 2, 0);
+    add(new THREE.BoxGeometry(bladeWidth * 1.8, 0.035, 0.06), lam(0x3d434a), 0, -0.56, 0);
+    if (id === 'vlindermes') {
+      for (const side of [-1, 1]) {
+        const handle = add(new THREE.BoxGeometry(0.045, 0.3, 0.06), lam(0x20262d), side * 0.055, -0.36, 0);
+        handle.rotation.z = side * 0.18;
+      }
+    } else {
+      add(new THREE.BoxGeometry(id === 'zakmes' ? 0.055 : 0.08, 0.28, 0.07), lam(id === 'keukenmes' ? 0x20262d : 0x6b3f24), 0, -0.36, 0);
+    }
+    if (id === 'broodmes') for (let k = 0; k < 7; k++) add(new THREE.BoxGeometry(0.025, 0.035, 0.035), steel, bladeWidth / 2 + 0.012, -0.62 - k * 0.1, 0);
   } else if (id === 'gladius') {
     add(new THREE.BoxGeometry(0.05, 0.75, 0.02), new THREE.MeshPhongMaterial({ color: 0xc9d0d4, shininess: 120 }), 0, -0.95, 0);
     add(new THREE.BoxGeometry(0.2, 0.04, 0.05), lam(0xd4a73a), 0, -0.56, 0);

@@ -35,7 +35,7 @@ python3 -m http.server 8000
 # open http://localhost:8000
 ```
 
-Op een telefoon zet je het spel op je startscherm met de knop **📲 Op startscherm zetten** in het menu. In Chrome en op Android vraagt de browser het dan zelf; op iPhone en iPad legt het spel uit hoe het via Delen werkt. Het spel start daarna schermvullend, met een eigen icoon. `manifest.webmanifest`, de iconen en de service worker (`sw.js`, die code altijd eerst vers ophaalt) staan naast `index.html`.
+Op een telefoon zet je het spel op je startscherm met de knop **📲 Op startscherm zetten** op het openingsscherm of in het menu. In Chrome en op Android vraagt de browser het dan zelf; op iPhone en iPad legt het spel uit hoe het via Delen werkt. Het spel start daarna schermvullend, met een eigen icoon. `manifest.webmanifest`, de iconen en de service worker (`sw.js`, die code altijd eerst vers ophaalt) staan naast `index.html`.
 
 Het introscherm laat je in het centrum beginnen, of op een van de plekken onder "Of begin bij". Nieuwe spelers krijgen eerst de korte intro over de beet van een radioactieve meeuw. Bestaande spelers kunnen met **Doorgaan** verder spelen. Via **Nieuwe game**, op het title screen of in het menu, wis je na bevestiging je geld, gekochte skins, wapens, upgrades, accessoires, verzamelitems, klussen, kruisjes, friet en records; je instellingen, multiplayerinstellingen en je zelfgemaakte character blijven bewaard. In de intro maak je met **Maak je character** je eigen shirt, broek, huidskleur, haarkleur en kapsel, met een live voorbeeld. De standaardoutfit is **Nijmeegs blauw**. Met **Startlocatie** kies je waar je lopend begint: standaard bij het Valkhof, op een van de bekende plekken in Nijmegen en omstreken, of op een verrassingslocatie.
 
@@ -130,6 +130,7 @@ Verdien geld met klussen en kruisjes en loop naar een echte OSM-winkel. In de bu
 | Snackbar en restaurant | Frikandel speciaal, friet, hamburger, loempia, stamppot, pasta van de chef, vis van de dag en dessert |
 | Café, kroeg, bar en slijterij | Cappuccino, latte, thee, pils, speciaalbier, huiswijn, cocktails, gin tonic en bitterballen |
 | Kleding-, schoenen- en warenhuizen | Nijmeegse outfits, denim streetwear, sportieve training, caps, mutsen, sjaals, sneakers en wandelschoenen |
+| **Nijmeegs Jopie** | Een eigen messenwinkel op de bestaande OSM-locatie: keukenmes, broodmes, zakmes en vlindermes, allemaal als uitrustbaar wapen met een eigen model. Op de kaart herkenbaar aan 🔪 en te vinden via “mes” of “Jopie”. |
 | Hunkemöller en lingeriezaken | Niet-expliciete roze en blauwe bh-sets, een zwarte kanten set, sport-bh met legging, satijnen slaapset en fluwelen ochtendjas als selectieerbare outfits |
 | Dierenwinkel | Honden- en kattenbrok, vogelvoer, knaagdierenhooi, aquariumplanten, hondenspeeltjes en een zichtbare bandana |
 | Boekhandel, kiosk en schrijfwaren | Romans, kookboeken, kinderboeken, stripalbums, wandelgidsen, kranten, puzzelboeken, notitieboeken en pennen |
@@ -158,6 +159,7 @@ Je slaat met je **knuisten**. Zeldzame wapens liggen in een rode lichtstraal en 
 | Frikandelkanon | een snackbar bij de Grote Markt |
 | Loden menukaart | The Black Fox aan het Kelfkensbos; een trage zwaai met extreme knockback. |
 | Gladius | elke keer een andere Romeinse plek: het Valkhof, het Kops Plateau, het amfitheater op de Hunerberg, de wachtpost in Heumensoord of De Holdeurn bij Berg en Dal. De Romein laat hem ook vallen. |
+| Keukenmes, broodmes, zakmes en vlindermes | Te koop bij **Nijmeegs Jopie**; vier verschillende melee-wapens met eigen bereik, snelheid en model. |
 | Discodel | Cafetaria Keizer Karelplein. Na het gooien danst iedereen in de buurt, ook de politie. Een nieuwe ligt er na een minuut. |
 | Honkbalknuppel | de sportvelden bij De Goffert |
 | Pistool | het Kronenburgerpark |
