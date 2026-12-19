@@ -4,6 +4,10 @@ import * as THREE from 'three';
 
 export const WEAPONS = {
   vuist: { name: 'Knuisten', icon: '👊', reach: 1.6, power: 1, heat: 0.35 },
+  boksbeugel: { name: 'Boksbeugel', icon: '🥊', reach: 1.55, power: 1.65, heat: 0.4, cooldown: 0.28, from: 'lootkisten en de Nuilert' },
+  ketting: { name: 'Fietsketting', icon: '⛓️', reach: 3.1, power: 1.45, heat: 0.35, cooldown: 0.55, from: 'lootkisten in de stad' },
+  voorhamer: { name: 'Voorhamer', icon: '🔨', reach: 2.55, power: 3.1, heat: 0.95, blood: 1, cooldown: 0.9, from: 'zeldzame wapenkisten' },
+  dubbelloop: { name: 'Dubbelloop', icon: '💥', gun: true, pellets: 4, heat: 1.8, blood: 2, cooldown: 0.9, from: 'zeldzame wapenkisten' },
   gladiool: { name: 'Gladiool', icon: '🌺', reach: 2.6, power: 1.2, heat: 0.3, from: 'de Wedren, waar de Vierdaagse finisht' },
   kip: { name: 'Rubberen kip', icon: '🐔', reach: 2.0, power: 1.4, heat: 0.25, from: 'het Goffertpark' },
   kanon: { name: 'Frikandelkanon', icon: '🌭', ranged: true, heat: 0.5, from: 'een snackbar bij de Grote Markt' },
@@ -14,7 +18,8 @@ export const WEAPONS = {
   pistool: { name: 'Pistool', icon: '🔫', gun: true, heat: 1.1, blood: 2, from: 'het Kronenburgerpark' },
   discodel: { name: 'Discodel', icon: '🪩', ranged: true, disco: true, heat: 0.2, from: 'Cafetaria Keizer Karelplein' },
 };
-const ORDER = ['vuist', 'gladiool', 'kip', 'menukaart', 'kanon', 'tamboerijn', 'discodel', 'knuppel', 'gladius', 'pistool'];
+const ORDER = ['vuist', 'boksbeugel', 'ketting', 'voorhamer', 'dubbelloop', 'gladiool', 'kip', 'menukaart', 'kanon', 'tamboerijn', 'discodel', 'knuppel', 'gladius', 'pistool'];
+export const LOOT_WEAPONS = ['boksbeugel', 'ketting', 'voorhamer', 'dubbelloop', 'gladiool', 'kip', 'kanon', 'menukaart', 'knuppel', 'gladius', 'pistool'];
 // the gladius always lies where the Romans were; which one changes every visit
 export const ROMAN_SITES = [['het Valkhof', 12290, 10075], ['het Kops Plateau', 13977, 11255], ['het Romeinse amfitheater op de Hunerberg', 12881, 11151],
   ['de Romeinse wachtpost in Heumensoord', 12301, 16257], ['De Holdeurn, de Romeinse pannenbakkerij bij Berg en Dal', 16955, 13745]];
@@ -48,6 +53,21 @@ export function weaponMesh(id) {
   } else if (id === 'pistool') {
     add(new THREE.BoxGeometry(0.05, 0.08, 0.26), lam(0x1d1f22), 0, -0.62, 0.1);
     add(new THREE.BoxGeometry(0.045, 0.14, 0.06), lam(0x2a2c30), 0, -0.68, 0.0);
+  } else if (id === 'boksbeugel') {
+    add(new THREE.BoxGeometry(0.24, 0.12, 0.12), lam(0xb8c0c8), 0, -0.72, 0.08);
+    for (const x of [-0.08, 0, 0.08]) add(new THREE.TorusGeometry(0.045, 0.015, 5, 8), lam(0xd8dde2), x, -0.78, 0.12);
+  } else if (id === 'ketting') {
+    for (let k = 0; k < 9; k++) {
+      const link = add(new THREE.TorusGeometry(0.09, 0.025, 5, 10), lam(0x767d84), 0, -0.25 - k * 0.15, 0);
+      link.rotation.y = (k % 2) * Math.PI / 2;
+    }
+    add(new THREE.BoxGeometry(0.12, 0.18, 0.08), lam(0x4b5157), 0, -1.62, 0);
+  } else if (id === 'voorhamer') {
+    add(new THREE.CylinderGeometry(0.035, 0.045, 1.15, 7), lam(0x8a5a2b), 0, -0.58, 0);
+    add(new THREE.BoxGeometry(0.52, 0.24, 0.25), lam(0x5d6670), 0, -1.12, 0);
+  } else if (id === 'dubbelloop') {
+    for (const x of [-0.045, 0.045]) add(new THREE.CylinderGeometry(0.035, 0.035, 0.72, 8), lam(0x2a2d33), x, -0.68, 0.22, Math.PI / 2);
+    add(new THREE.BoxGeometry(0.16, 0.18, 0.42), lam(0x6b3f24), 0, -0.62, -0.2);
   } else if (id === 'discodel') {
     // a frikandel with a fat stripe of discodip, in its paper tray
     const del = add(new THREE.CylinderGeometry(0.055, 0.055, 0.42, 8), lam(0x7a3e1c), 0, -0.68, 0.08, Math.PI / 2);
@@ -126,6 +146,7 @@ export class Weapons {
     if (p.state === 'down') return;
     p.state = 'down'; p.t = 2.6; p.spin = 6 + Math.random() * 6; p.yelled = true;
     p.vel.set(dx * 4.5 * power, 2.8 + 2.2 * power, dz * 4.5 * power);
+    g.loot?.onKnock(p);
     if (p.fries) { p.fries.parent?.remove(p.fries); p.fries = null; g.fries++; }
     // the musician drops her tambourine, the legionary his sword
     if (p.type === 'tamb' && !this.owned.has('tamboerijn') && !this.pickups.some(q => q.id === 'tamboerijn')) this.pickups.push({ id: 'tamboerijn', x: p.pos.x + 1, z: p.pos.z });
@@ -149,7 +170,7 @@ export class Weapons {
   attack(player) {
     if (this.cool > 0) return;
     const w = this.info, g = this.game;
-    this.cool = w.ranged ? 0.6 : 0.45; this.swing = 0.3;
+    this.cool = w.ranged ? 0.6 : (w.cooldown || 0.45); this.swing = Math.min(0.3, this.cool);
     const fx = Math.sin(player.heading), fz = Math.cos(player.heading);
     if (w.gun) {
       // a shot: the first person in the line of fire within 45 m goes down, bleeding a little
@@ -169,6 +190,17 @@ export class Weapons {
         this.knock(best, dx / d, dz / d, 0.7, pick(['Geraakt!', 'Au! Mijn been!', 'Iemand schiet!']));
         best.t = 4.5;
         this.blood(best.pos, w.blood);
+        if (w.pellets) {
+          let extra = 0;
+          for (const p of g.peds) {
+            if (extra >= w.pellets - 1) break;
+            if (p === best || p.state === 'down' || Math.hypot(p.pos.x - best.pos.x, p.pos.z - best.pos.z) > 9) continue;
+            const px = p.pos.x - player.pos.x, pz = p.pos.z - player.pos.z, pd = Math.hypot(px, pz) || 1;
+            this.knock(p, px / pd, pz / pd, 0.55, 'Dubbelloop: meerdere doelwitten geraakt!');
+            this.blood(p.pos, w.blood);
+            extra++;
+          }
+        }
         g.addHeat(1.0);
       }
       g.addHeat(w.heat);
