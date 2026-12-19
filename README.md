@@ -115,7 +115,7 @@ De definities staan in `js/quests.js` (`QUESTS`).
 
 ### Nieuwe Markt
 
-Aan de **Nieuwe Marktstraat**, nabij de Nieuwe Markt en het Kronenburgerpark, staat een niet-expliciete tippelzone met entreborden, parkeervakmarkering en verlichting. Het gemarkeerde segment loopt volgens de officiële aanwijzing van de kruising met de Lange Hezelstraat tot de fysieke afsluiting halverwege de straat. De borden vermelden de officiële tijden **20:00–02:00**. Je vindt de plek via **Ga naar**, **Nieuwe game → Startlocatie**, de minimap (**📍**) en de grote kaart. Bron: [Aanwijzingsbesluit tippelzone, lokale regelgeving overheid.nl](https://lokaleregelgeving.overheid.nl/CVDR722622).
+Aan de **Nieuwe Marktstraat**, nabij de Nieuwe Markt en het Kronenburgerpark, staat een niet-expliciete tippelzone met entreborden, parkeervakmarkering en verlichting. Het gemarkeerde segment loopt volgens de officiële aanwijzing van de kruising met de Lange Hezelstraat tot de fysieke afsluiting halverwege de straat. De borden vermelden de officiële tijden **20:00–02:00**. De zone heeft bewust geen markering op de minimap of grote kaart en staat niet bij **Ga naar** of de startlocaties; je ontdekt haar te voet als easter egg. De fysieke borden, markering, verlichting en locatie-detectie in het spel blijven behouden. Bron: [Aanwijzingsbesluit tippelzone, lokale regelgeving overheid.nl](https://lokaleregelgeving.overheid.nl/CVDR722622).
 
 ### Winkels en geld
 
