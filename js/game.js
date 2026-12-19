@@ -199,6 +199,27 @@ export function playerPerson(id) {
   return look.nec ? necPerson() : personMesh(look.shirt, look.pants, look.skin, look.hair);
 }
 
+export function applyPlayerAccessories(m, active) {
+  const old = m.userData.accessoryMesh;
+  if (old) { m.remove(old); old.geometry.dispose(); delete m.userData.accessoryMesh; }
+  const parts = [];
+  if (active.has('sunglasses')) parts.push(
+    coloredBox(0.32, 0.07, 0.05, 0, 1.68, 0.15, '#111111'),
+    coloredBox(0.04, 0.04, 0.22, -0.15, 1.68, 0.05, '#111111'),
+    coloredBox(0.04, 0.04, 0.22, 0.15, 1.68, 0.05, '#111111'),
+  );
+  if (active.has('backpack')) parts.push(
+    coloredBox(0.38, 0.48, 0.18, 0, 1.2, -0.22, '#3b5f8a'),
+    coloredBox(0.05, 0.5, 0.03, -0.15, 1.2, 0.15, '#2b405c'),
+    coloredBox(0.05, 0.5, 0.03, 0.15, 1.2, 0.15, '#2b405c'),
+  );
+  if (active.has('chain')) parts.push(
+    coloredBox(0.28, 0.05, 0.04, 0, 1.43, 0.15, '#f2c14e'),
+    coloredBox(0.08, 0.1, 0.04, 0, 1.36, 0.16, '#f2c14e'),
+  );
+  if (parts.length) m.userData.accessoryMesh = addTo(m, parts);
+}
+
 // ------------------------------------------------------------------ walking player
 export class Walker {
   constructor(world) {
@@ -211,6 +232,7 @@ export class Walker {
     this.label = 'Lopen';
     this.cam = { dist: 5, height: 2.2, look: 1.5 };
     this.message = null;
+    this.speedMultiplier = 1;
   }
   place(x, z, heading = this.heading) {
     // on your feet at street level, not on top of a bridge or gallery overhead
@@ -219,10 +241,11 @@ export class Walker {
   }
   update(dt, inp) {
     const W = this.world;
-    const target = inp.y > 0.05 ? inp.y * (inp.boost ? 7 : 2.4) : (inp.y < -0.05 ? inp.y * 1.6 : 0);
+    const multiplier = this.speedMultiplier || 1;
+    const target = (inp.y > 0.05 ? inp.y * (inp.boost ? 7 : 2.4) : (inp.y < -0.05 ? inp.y * 1.6 : 0)) * multiplier;
     this.speed += (target - this.speed) * Math.min(1, dt * 8);
     // first person: the mouse turns you, left and right step sideways
-    const side = this.fp ? inp.x * (inp.boost ? 4.5 : 2.2) : 0;
+    const side = this.fp ? inp.x * (inp.boost ? 4.5 : 2.2) * multiplier : 0;
     this.strafe = (this.strafe || 0) + (side - (this.strafe || 0)) * Math.min(1, dt * 10);
     if (!this.fp) this.heading -= inp.x * 2.8 * dt;
     const ox = this.pos.x, oz = this.pos.z;
@@ -284,6 +307,7 @@ export class Bicycle {
     this.heading = 0; this.speed = 0; this.vy = 0; this.pitch = 0; this.bank = 0;
     this.phase = 0; this.fallT = 0; this.safe = new THREE.Vector3(); this.safeT = 0;
     this.message = null;
+    this.electricUpgrade = false;
     this.mesh = new THREE.Group();
     this.lean = new THREE.Group(); this.mesh.add(this.lean);
     this.setSkin('standaard');
@@ -311,8 +335,8 @@ export class Bicycle {
       this.speed *= Math.exp(-dt * 4);
       this.lean.rotation.z = approachA(this.lean.rotation.z, 1.45, dt * 8);
     } else {
-      const maxV = inp.boost ? 12.5 : 7.5;          // 27 km/h on legs, 45 km/h on the e-bike
-      if (inp.y > 0.05) this.speed += (maxV - this.speed) * Math.min(1, dt * 0.9) * inp.y;
+      const maxV = inp.boost ? (this.electricUpgrade ? 16 : 12.5) : 7.5;          // 27 km/h on legs, 45 km/h on the e-bike
+      if (inp.y > 0.05) this.speed += (maxV - this.speed) * Math.min(1, dt * (inp.boost && this.electricUpgrade ? 1.25 : 0.9)) * inp.y;
       else if (inp.y < -0.05) this.speed = Math.max(-1.5, this.speed + inp.y * 6 * dt);
       else this.speed -= Math.sign(this.speed) * Math.min(Math.abs(this.speed), 0.6 * dt);
       if (inp.action) this.speed -= Math.sign(this.speed) * Math.min(Math.abs(this.speed), 9 * dt);
@@ -409,6 +433,8 @@ export class Game {
     this.maxBikes = api.touch ? 5 : 10;
     this.maxIdle = api.touch ? 8 : 16;
     this.fries = 0;
+    this.energyT = 0;
+    this.tipsy = 0;
     // a giant rubber duck on the Waal by the Waalkade
     this.duck = rubberDuck();
     const dw = world.findWater(12150, 9930);
@@ -1397,6 +1423,7 @@ export class Game {
     for (const c of [...this.parked]) this.removeParked(c);
     this.dealerCars.clear();
     this.heat = 0; this.stars = 0; this.mission = null;
+    this.energyT = 0; this.tipsy = 0;
   }
 
   // ---------------------------------------------------------- cars to find, steal or buy
@@ -1431,7 +1458,7 @@ export class Game {
     }
     // three cars on show in front of each dealer close by
     for (const list of W.shopsByTile.values()) for (const s of list) {
-      if (s[6] !== 'car' || Math.hypot(s[0] - px, s[1] - pz) > 500) continue;
+      if (s[6] !== 'car' || Math.hypot(s[0] - px, s[1] - pz) > 500 || !W.shopGeometry(s)) continue;
       const key = s[0] + ',' + s[1];
       if (this.dealerCars.get(key)?.some(c => this.parked.includes(c))) continue;
       const cars = [];
@@ -1459,7 +1486,11 @@ export class Game {
     const out = [];
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
       for (const s of this.world.shopsByTile.get((Math.floor(z / 1000) + b) * 17 + Math.floor(x / 1000) + a) || []) {
-        if ((s[6] === 'car_repair' || s[6] === 'car_wash') && Math.hypot(s[0] - x, s[1] - z) < r) out.push(s);
+        if (s[6] !== 'car_repair' && s[6] !== 'car_wash') continue;
+        const geometry = this.world.shopGeometry(s);
+        if (!geometry) continue;
+        if (r > 20) { if (Math.hypot(geometry.entryX - x, geometry.entryZ - z) < r) out.push(s); }
+        else if (this.world.shopAccess(geometry, x, z, r)) out.push(s);
       }
     }
     return out;
@@ -1560,6 +1591,7 @@ export class Game {
   crossDots(px, pz, r) { return this.crosses.filter(c => !this.got.has(c.id) && Math.hypot(c.x - px, c.z - pz) < r); }
 
   update(dt, player, playerMode) {
+    this.energyT = Math.max(0, this.energyT - dt);
     this.graphT -= dt;
     if (this.graphT <= 0) { this.graphT = 1.5; this.buildGraph(player.pos.x, player.pos.z); }
     if (!this.roads.length) return;
