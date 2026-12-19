@@ -967,6 +967,7 @@ function syncModeUI() {
   $('bBoost').textContent = { car: 'Turbo', plane: 'Gas', boat: 'Turbo', bird: 'Snel', foot: 'Rennen', bike: 'E-bike', horse: 'Galop', train: '–', bus: '–', heli: isTouch ? 'Daal' : 'Snel' }[mode];
   if (mode === 'bike' && ownedUpgrades.has('ebike')) $('bBoost').textContent = 'E-bike +';
   $('bHorn').textContent = mode === 'bike' ? 'Bel' : mode === 'bird' ? 'Krijs' : mode === 'horse' ? 'Hinik' : mode === 'foot' ? 'Hé!' : 'Toeter';
+  $('bHorn').title = mode === 'foot' ? 'Nijmeegse mannenstem: “Hé, jong!”' : 'Toeter';
   $('bEnter').textContent = mode === 'foot' ? 'In' : 'Uit';
   $('bEnter').style.display = '';
   $('gullBtn').textContent = mode === 'bird' ? 'Lopen' : 'Meeuw';

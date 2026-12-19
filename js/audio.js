@@ -1,10 +1,23 @@
-// Over-the-top sound effects, all synthesised with Web Audio (no sound files).
+// Over-the-top sound effects, synthesised with Web Audio plus one local Nijmeegse horn recording.
+const MALE_VOICE_NAME = /(?:male|maarten|ruben|xander|david|daniel|fred|alex|adam|anthony|arthur|bram|brian|carlos|christopher|diego|edward|eric|george|guy|henk|henrique|jack|jacob|james|jan|jasper|john|jorge|jos|juan|lucas|mark|matthew|michael|oliver|oscar|piet|rishi|sem|thomas|tom|willem)/i;
+const FEMALE_VOICE_NAME = /(?:female|woman|samantha|victoria|karen|moira|tessa|fiona|serena|susan|allison|ava|emma|lotte|sophie|anna|maria|elena|monica|paulina|zira|helena|alicia|andrea|annie|auntie|belinda)/i;
+
+function maleVoiceScore(voice) {
+  const name = String(voice.name || ''), gender = String(voice.gender || '').toLowerCase();
+  if (gender === 'female' || FEMALE_VOICE_NAME.test(name)) return -Infinity;
+  const namedMale = MALE_VOICE_NAME.test(name), genderedMale = gender === 'male';
+  if (!namedMale && !genderedMale) return -Infinity;
+  return (String(voice.lang || '').toLowerCase().startsWith('nl') ? 50 : 0) + (genderedMale ? 20 : 0) + (namedMale ? 10 : 0);
+}
+
 export class Sound {
   constructor() {
     this.ctx = null;
     this.on = true;
     this.mode = 'car';
     this.gullT = 3;
+    this.heAudio = null;
+    this.hePlayToken = 0;
   }
 
   start() {
@@ -48,11 +61,16 @@ export class Sound {
     this.wind = loop('bandpass', 500, 0.6);
     this.squeal = loop('bandpass', 2600, 18);
     this.water = loop('lowpass', 400, 1);
+    this.hePlayer()?.load?.();
   }
 
   setOn(v) {
     this.on = v;
     if (this.master) this.master.gain.setTargetAtTime(v ? 0.55 : 0, this.ctx.currentTime, 0.05);
+    if (!v) {
+      this.heAudio?.pause();
+      try { window.speechSynthesis?.cancel(); } catch {}
+    }
   }
 
   // called every frame
@@ -144,20 +162,43 @@ export class Sound {
     // a silly three-tone honk
     [[466, 0], [370, 0.18], [311, 0.36]].forEach(([f, at]) => { this.tone('square', f, f * 0.98, 0.22, 0.18, at); this.tone('sawtooth', f * 1.26, f * 1.24, 0.22, 0.1, at); });
   }
-  he() {
+  hePlayer() {
+    if (this.heAudio || !window.Audio) return this.heAudio;
+    const audio = this.heAudio = new window.Audio(new URL('../assets/audio/nijmeegse-he.wav', import.meta.url).href);
+    audio.preload = 'auto'; audio.volume = 0.85;
+    return audio;
+  }
+  speakHe() {
     if (!this.on) return;
     try {
       if (window.speechSynthesis && window.SpeechSynthesisUtterance) {
-        const utterance = new window.SpeechSynthesisUtterance('Hé!');
-        utterance.lang = 'nl-NL'; utterance.rate = 0.85; utterance.pitch = 0.8; utterance.volume = 0.9;
-        const voices = window.speechSynthesis.getVoices?.() || [];
-        const voice = voices.find(v => v.lang?.toLowerCase().startsWith('nl'));
-        if (voice) utterance.voice = voice;
-        window.speechSynthesis.cancel(); window.speechSynthesis.speak(utterance);
-        return;
+        const voice = (window.speechSynthesis.getVoices?.() || [])
+          .map(v => ({ voice: v, score: maleVoiceScore(v) }))
+          .filter(v => v.score > 0)
+          .sort((a, b) => b.score - a.score)[0]?.voice;
+        if (voice) {
+          const utterance = new window.SpeechSynthesisUtterance('Hé, jong!');
+          utterance.voice = voice; utterance.lang = voice.lang || 'nl-NL';
+          utterance.rate = 0.82; utterance.pitch = 0.55; utterance.volume = 0.9;
+          window.speechSynthesis.cancel(); window.speechSynthesis.speak(utterance);
+          return;
+        }
       }
     } catch {}
     if (this.ok()) { this.tone('sawtooth', 240, 180, 0.16, 0.16); this.tone('sine', 520, 390, 0.22, 0.12, 0.08); }
+  }
+  he() {
+    if (!this.on) return;
+    const audio = this.hePlayer(), token = ++this.hePlayToken;
+    if (audio) {
+      try {
+        audio.pause(); audio.currentTime = 0;
+        const playing = audio.play();
+        if (playing?.catch) playing.catch(() => { if (token === this.hePlayToken) this.speakHe(); });
+        return;
+      } catch {}
+    }
+    this.speakHe();
   }
   crash(strength = 1) {
     if (!this.ok()) return;

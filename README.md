@@ -53,9 +53,11 @@ Het introscherm laat je in het centrum beginnen, of op een van de plekken onder 
 | Meeuw | Spatie flappen, sturen als het vliegtuig, landen op daken kan; vliegen verbruikt energie en rust herstelt die | joystick, Snel, Flap |
 | Slaan en wapens | G slaan of het wapen gebruiken, X wisselen | Slaan, tik op het wapen |
 | Eerste persoon | C tot "Eerste persoon", klik voor muisbesturing (Esc laat los), W/S lopen, A/D zijwaarts | sleep om rond te kijken |
-| Overal | F instappen, stelen, kopen of uitstappen; I of Rugzak: inventory; 4 of de knop Meeuw: meeuw worden en terug; J klussen; M kaart; N naar het volgende dagdeel; B weer; C camera; R terugzetten; T toeter (te voet: “Hé!”); V geluid; H hulp; Esc menu | knoppen bovenin en rechts |
+| Overal | F instappen, stelen, kopen of uitstappen; I of Rugzak: inventory; 4 of de knop Meeuw: meeuw worden en terug; J klussen; M kaart; N naar het volgende dagdeel; B weer; C camera; R terugzetten; T toeter (te voet: mannenstem “Hé, jong!”); V geluid; H hulp; Esc menu | knoppen bovenin en rechts |
 
 Slepen is rondkijken, scrollen of knijpen is zoomen.
+
+**Nijmeegse toeter.** Te voet speelt T of de toeterknop de lokale mannenstem “Hé, jong!” af. Het geluid staat in `assets/audio/nijmeegse-he.wav`, zodat het niet afhangt van de standaard stem van de browser. Als het bestand niet kan afspelen, wordt alleen een expliciet als mannelijk herkende browserstem gebruikt.
 
 **Camera.** C wisselt tussen achtervolgen, dichtbij, hoog overzicht en eerste persoon. In eerste persoon zie je je knuist of wapen rechtsonder. In voertuigen zit je achter het stuur of in de cockpit. Met een wapen verschijnt een **vizier**, dat rood kleurt als je iemand raakt. Met een pistool, het frikandelkanon of de discodel schuift de achtervolgcamera over je rechterschouder, met het vizier voor je uit.
 
