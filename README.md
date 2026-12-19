@@ -71,7 +71,7 @@ Je begint lopend. Voertuigen vind je, steel je of koop je:
 - **Boten.** Aanlegplaatsen zijn de Waalkade, de Spiegelwaal, het Wijchens Meer, het Maas-Waalkanaal, de Ooijpolder en De Oversteek. Huren kost € 25, of je steelt er een.
 - **Vliegtuig.** Een zweefvliegtuig staat op het zweefvliegveld bij Malden.
 - **Traumaheli.** Hij staat op het dak van het Radboudumc. Loop het ziekenhuis in en neem de lift.
-- **Trein.** Wacht op een station. De trein stopt, en met F stap je in of uit. Inchecken kost € 4; zwartrijden kan ook.
+- **Trein en bus.** Wacht bij een van de 8 treinstations of een van de 706 echte bushaltes. Stations en haltes staan als 🚆 en 🚌 op de minimap en de kaart. Met F stap je in als het voertuig stilstaat; uitstappen kan alleen bij een veilig perron of een halte, nooit tijdens het rijden. De trein kost € 4 en de bus € 2; zwartrijden kan ook. Bussen volgen het wegennet en remmen af voor haltes uit de open data.
 - **Meeuw.** Je kunt altijd een meeuw worden, met de knop Meeuw of toets 4.
 
 ### Klussen (J)
@@ -151,7 +151,7 @@ Je slaat met je **knuisten**. Zeldzame wapens liggen in een rode lichtstraal en 
 | Pistool | het Kronenburgerpark |
 | Tamboerijn | de tamboerijnvrouw; sla haar en ze laat hem vallen |
 
-Wie je mept, valt om, staat weer op en belt de politie. Bij de gladius, de knuppel en het pistool spat een beetje bloed, dat vanzelf verdwijnt.
+Wie je mept, valt om, staat weer op en belt de politie. Bij de gladius, de knuppel en het pistool spat een beetje bloed, dat vanzelf verdwijnt. De zeldzame **Nuilert** is een uitzondering: die herken je aan zijn naamkaartje, achtervolgt je te voet of op de fiets en kondigt zijn klap aan. Je mag hem met G straffeloos terugmeppen, zonder heat of wantedsterren; het slaan van andere voetgangers blijft gewoon strafbaar.
 
 ### Politie
 
@@ -167,6 +167,7 @@ De sterren kwijtraken kan in een spuiterij: rij langzaam naar binnen (🔧 op de
 - 50 Vierdaagsekruisjes, verspreid over de stad, sommige hoog. Wie alles vindt, krijgt € 1000.
 - Gejatte friet: als meeuw duik je op mensen met een zak friet.
 - De tamboerijnvrouw en de Romeinse legionair lopen soms rond; je krijgt pas een melding als je echt dichtbij bent.
+- De Nuilert verschijnt zelden en willekeurig, achtervolgt je en slaat terug. Terugmeppen levert geen politieopvolging op.
 - Een reuzenbadeend op de Waal en zwermen meeuwen.
 - **Weer.** Het weer wisselt vanzelf en geleidelijk, in ongeveer een halve minuut. Meestal is het zonnig of grijs; een bui is zeldzaam en duurt maar een of twee minuten. B kiest zelf het weer, en in het menu zet je de weerwissel uit.
 - **Dag en nacht.** De klok loopt: een speldag duurt 24 minuten, de nacht gaat twee keer zo snel. De zon komt op in het oosten en gaat onder in het westen, met een roze ochtend en een oranje avond. 's Avonds gaan lantaarns, etalages en ramen aan, 's nachts zie je sterren. De klok staat linksboven onder de straatnaam, met het weer erbij (☀️ ⛅ 🌧️ 🌙). De klokken op de stationstoren lopen mee. N springt naar het volgende dagdeel, en in het menu zet je de klok stil.
@@ -302,7 +303,7 @@ Alles in `js/`, zonder bundler:
 | `main.js` | opstarten en laden, renderer, lucht en dag/nacht, weer, besturing (toetsenbord en touch), camera (ook eerste persoon, met wapen in beeld en vizier), HUD, minimap en kaart, menu's, plekken (`PLACES`), aanlegplaatsen, vliegveld, helipad, arrestatie |
 | `world.js` | terreinraster, tegels streamen, gebouwen met de gevelshader en contactschaduw, bomen, wegen, bruggen en decks, water, gedeelde winkelgeometrie en vrije-toegangsqueries, winkelpuien en terrassen, BGT-ondergrond met stoepranden, natuurkunde-queries (`surfaceAt`, `holdDeck`, `passable`, `roadNear`) |
 | `landmarks.js` | de handgemaakte gebouwen en hun zones |
-| `game.js` | de spellaag: lopen (`Walker`), fiets, voetgangers, verkeer, geparkeerde en dealerauto's, politie, treinen, klussen, spuiterijen, kruisjes, badeend en meeuwen |
+| `game.js` | de spellaag: lopen (`Walker`), fiets, voetgangers en de Nuilert, verkeer, geparkeerde en dealerauto's, politie, treinen en bussen met echte stations en haltes, klussen, spuiterijen, kruisjes, badeend en meeuwen |
 | `vehicles.js` | auto (met schade), vliegtuig, boot, meeuw, traumaheli en politieheli |
 | `weapons.js` | knuisten, zeldzame wapens, bloed, de discodel-party |
 | `shops.js` | winkelcatalogus, prijzen, itemgroepen en het vinden van een vrij toegankelijke winkel in de buurt |

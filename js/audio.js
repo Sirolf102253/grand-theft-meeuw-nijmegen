@@ -83,8 +83,8 @@ export class Sound {
     } else if (mode === 'heli') {
       const sp = v.spool || 0;
       f = 40 + sp * 30; vol = 0.05 + sp * 0.16; cut = 300 + sp * 500; lfoF = 4 + sp * 14; lfoA = 0.6 * sp; wind = spd / 150;
-    } else if (mode === 'train') {
-      f = 28 + spd * 1.4; vol = 0.05 + spd / 300; cut = 260 + spd * 12; lfoF = spd * 0.35; lfoA = 0.12; wind = spd / 200;
+    } else if (mode === 'train' || mode === 'bus') {
+      f = (mode === 'train' ? 28 : 45) + spd * 1.4; vol = 0.05 + spd / 300; cut = 260 + spd * 12; lfoF = spd * 0.35; lfoA = 0.12; wind = spd / 200;
     } else if (mode === 'bike') {
       vol = 0; wind = spd / 90;
     } else if (mode === 'foot') {

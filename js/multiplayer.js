@@ -69,7 +69,7 @@ function vehicleMesh(mode, color) {
 const APP = 'grand-theft-meeuw-nijmegen';
 const TRYSTERO = 'https://cdn.jsdelivr.net/npm/trystero@0.27.0/+esm';
 const MAX_PLAYERS = 12;
-const MODES = ['foot', 'bike', 'car', 'boat', 'plane', 'bird', 'heli', 'train'];
+const MODES = ['foot', 'bike', 'car', 'boat', 'plane', 'bird', 'heli', 'train', 'bus'];
 
 export class Multiplayer {
   constructor(scene, api) {
@@ -226,7 +226,7 @@ export class Multiplayer {
       G.rotation.y += dh * a;
       o.phase += dt * Math.min(12, 2 + o.s * 1.2);
       const b = o.body;
-      if (b.userData.legs && (o.mode === 'foot' || o.mode === 'train')) {
+      if (b.userData.legs && (o.mode === 'foot' || o.mode === 'train' || o.mode === 'bus')) {
         const sw = Math.sin(o.phase) * Math.min(0.8, o.s * 0.15);
         b.userData.legs[0].rotation.x = sw; b.userData.legs[1].rotation.x = -sw; b.userData.arms[0].rotation.x = -sw * 0.8; b.userData.arms[1].rotation.x = sw * 0.8;
       }
