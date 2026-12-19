@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Terrain, World, fetchBytes, gunzip, SIZE, pointInBuilding, passable, FAV_CAFES } from './world.js';
 import { TIPPELZONE, inTippelzone, setTowerClocks, updateLandmarks } from './landmarks.js';
+import { createWindmills } from './windmills.js';
 import { Car, Plane, Boat, Bird, Heli } from './vehicles.js';
 import { Sound } from './audio.js';
 import { Game, Walker, Bicycle, Horse, horseMesh, PLAYER_SKINS, applyPlayerAccessories, setPlayerModelFactory } from './game.js';
@@ -13,6 +14,7 @@ import { Multiplayer } from './multiplayer.js';
 let weapons = null, quests = null, mp = null, loot = null;
 import { Effects } from './effects.js';
 let effects;
+let windmills = null;
 let game, parked = false, bikeParked = false;
 const transitRide = {
   label: 'OV', cam: { dist: 34, height: 9, look: 3 }, pos: new THREE.Vector3(), heading: 0, speed: 0, vy: 0, pitch: 0, bank: 0, message: null,
@@ -1867,6 +1869,7 @@ async function boot(saved) {
     bar.style.width = '45%';
     world = new World(scene, terrain, meta, BASE);
     await world.init(img, renderer);
+    windmills = createWindmills(scene, terrain, meta.pois || []);
     world.setShops(shops);
     allShops = shops.filter(sh => sh[7]).map(sh => ({ shop: sh, x: sh[0] + sh[2] * 2, z: sh[1] + sh[3] * 2, cat: sh[6], n: sh[7] }));
     // ground surfaces from the BGT, loaded per tile with the buildings
@@ -1973,7 +1976,7 @@ async function boot(saved) {
       startPlaying();
     };
     window.claude?.hot?.snapshot?.(() => ({ mode, x: veh.pos.x, z: veh.pos.z, h: veh.heading, time: timeName }));
-    window.nijmegen = { teleport, setMode, setSkin, applyTime, get veh() { return veh; }, get vehicles() { return vehicles; }, get horses() { return horses; }, get activeHorseSpot() { return activeHorseSpot; }, get skin() { return skin; }, get customCharacter() { return customCharacter; }, cam, get game() { return game; }, get weapons() { return weapons; }, get loot() { return loot; }, get mp() { return mp; }, get world() { return world; }, scene, camera, THREE, renderer };
+    window.nijmegen = { teleport, setMode, setSkin, applyTime, get veh() { return veh; }, get vehicles() { return vehicles; }, get horses() { return horses; }, get activeHorseSpot() { return activeHorseSpot; }, get skin() { return skin; }, get customCharacter() { return customCharacter; }, cam, get game() { return game; }, get weapons() { return weapons; }, get loot() { return loot; }, get mp() { return mp; }, get windmills() { return windmills; }, get world() { return world; }, scene, camera, THREE, renderer };
     requestAnimationFrame(loop);
   } catch (e) {
     console.error(e);
@@ -1986,7 +1989,7 @@ function loop(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   readInput();
-  if (!paused) { syncPlayerEffects(); veh.update(dt, input); game.update(dt, veh, mode); weapons.update(dt, veh, mode); loot.update(dt, veh, mode); quests.tick(dt, veh, mode); updateLandmarks(dt); effects.update(dt); }
+  if (!paused) { syncPlayerEffects(); veh.update(dt, input); game.update(dt, veh, mode); weapons.update(dt, veh, mode); loot.update(dt, veh, mode); quests.tick(dt, veh, mode); updateLandmarks(dt); windmills?.update(dt); effects.update(dt); }
   mp?.update(dt, veh, mode);
   if (!paused) { heliT -= dt; if (heliT < 0) { heliT = 1; updateHelipad(); } }
   if (!paused) { tickClock(dt); tickWeather(dt); }
