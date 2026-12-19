@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 
 export const WEAPONS = {
-  vuist: { name: 'Vuisten', icon: '👊', reach: 1.6, power: 1, heat: 0.35 },
+  vuist: { name: 'Knuisten', icon: '👊', reach: 1.6, power: 1, heat: 0.35 },
   gladiool: { name: 'Gladiool', icon: '🌺', reach: 2.6, power: 1.2, heat: 0.3, from: 'de Wedren, waar de Vierdaagse finisht' },
   kip: { name: 'Rubberen kip', icon: '🐔', reach: 2.0, power: 1.4, heat: 0.25, from: 'het Goffertpark' },
   kanon: { name: 'Frikandelkanon', icon: '🌭', ranged: true, heat: 0.5, from: 'een snackbar bij de Grote Markt' },

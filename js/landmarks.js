@@ -18,6 +18,22 @@ export function inLandmark(x, z) {
   return LANDMARK_ZONES.some(r => x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1);
 }
 
+export const TIPPELZONE = {
+  label: 'Nieuwe Markt · tippelzone', hours: '20:00–02:00',
+  x: 11241.6, z: 10024.7,
+  path: [[11253.5, 10007.7], [11253.1, 10009.1], [11252.4, 10012.6], [11248.3, 10026.8], [11245.3, 10035.1], [11242.3, 10043.4], [11239.3, 10051.6], [11236.3, 10059.9], [11233.3, 10068.2], [11229.9, 10078.7], [11226.4, 10089.3], [11224.2, 10098.5], [11221.9, 10107.7], [11220.1, 10116.0], [11218.4, 10124.2], [11216.6, 10132.4], [11214.9, 10140.7], [11213.1, 10148.9], [11211.4, 10157.2], [11209.6, 10165.4], [11207.9, 10173.7], [11206.1, 10181.9], [11204.4, 10190.2], [11202.6, 10198.4]],
+};
+export function inTippelzone(x, z) {
+  const p = TIPPELZONE.path;
+  for (let i = 0; i < p.length - 1; i++) {
+    const ax = p[i][0], az = p[i][1], ex = p[i + 1][0] - ax, ez = p[i + 1][1] - az;
+    const l2 = ex * ex + ez * ez || 1;
+    const s = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / l2));
+    if ((x - ax - ex * s) ** 2 + (z - az - ez * s) ** 2 <= 100) return true;
+  }
+  return false;
+}
+
 function canvasTex(w, h, draw, repeat = true) {
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
@@ -1418,6 +1434,78 @@ function blackFox(scene, T) {
   });
 }
 
+function tippelzone(scene, T) {
+  const root = new THREE.Group();
+  root.name = 'tippelzone-nieuwe-markt';
+  const frame = (index) => {
+    const p = TIPPELZONE.path, a = p[Math.max(0, index - 1)], b = p[Math.min(p.length - 1, index + 1)], c = p[index];
+    const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1;
+    return { x: c[0], z: c[1], dx: dx / l, dz: dz / l, nx: -dz / l, nz: dx / l };
+  };
+  const at = (f, offset) => [f.x + f.nx * offset, f.z + f.nz * offset];
+  const frameMat = new THREE.MeshLambertMaterial({ color: 0x17243a });
+  const postMat = new THREE.MeshLambertMaterial({ color: 0x727b84 });
+  const lampMat = new THREE.MeshBasicMaterial({ color: 0xff5b7f });
+  const signTex = canvasTex(1024, 256, (g, w, h) => {
+    g.fillStyle = '#17243a'; g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#d84f7d'; g.lineWidth = 12; g.strokeRect(10, 10, w - 20, h - 20);
+    g.fillStyle = '#ffffff'; g.font = '800 88px "Barlow Condensed", "Arial Narrow", Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText('TIPPELZONE', w / 2, 78);
+    g.font = '600 36px Barlow, Arial, sans-serif'; g.fillText('NIEUWE MARKTSTRAAT', w / 2, 151);
+    g.fillStyle = '#ffd400'; g.font = '700 42px Barlow, Arial, sans-serif'; g.fillText(TIPPELZONE.hours, w / 2, 207);
+  }, false);
+  const faceMat = new THREE.MeshBasicMaterial({ map: signTex });
+  for (const [index, pathIndex] of [1, 23].entries()) {
+    const f = frame(pathIndex), [x, z] = at(f, 7), y = T.heightAt(x, z);
+    const sign = new THREE.Group();
+    sign.name = `tippelzone-sign-${index + 1}`;
+    sign.position.set(x, y, z); sign.rotation.y = Math.atan2(f.dx, f.dz);
+    for (const px of [-1.65, 1.65]) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.1, 0.1), postMat);
+      post.position.set(px, 1.05, 0); sign.add(post);
+    }
+    const board = new THREE.Mesh(new THREE.BoxGeometry(4.2, 1.25, 0.14), frameMat);
+    board.position.y = 2.35; sign.add(board);
+    for (const side of [1, -1]) {
+      const face = new THREE.Mesh(new THREE.PlaneGeometry(4.05, 1.12), faceMat);
+      face.position.set(0, 2.35, side * 0.076);
+      if (side < 0) face.rotation.y = Math.PI;
+      sign.add(face);
+    }
+    for (const px of [-1.75, 1.75]) {
+      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), lampMat);
+      lamp.position.set(px, 3.15, 0); sign.add(lamp);
+    }
+    root.add(sign);
+  }
+  const markings = new THREE.Group();
+  markings.name = 'tippelzone-markering';
+  const markMat = new THREE.MeshBasicMaterial({ color: 0xf4f4f4, transparent: true, opacity: 0.88, depthWrite: false });
+  for (let i = 0; i < 6; i++) {
+    const f = frame(i), [x, z] = at(f, 1.1);
+    const line = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.025, 1.7), markMat);
+    line.position.set(x, T.heightAt(x, z) + 0.24, z); line.rotation.y = Math.atan2(f.nx, f.nz); markings.add(line);
+  }
+  for (let i = 0; i < 5; i++) {
+    const a = TIPPELZONE.path[i], b = TIPPELZONE.path[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1;
+    const nx = -dz / l, nz = dx / l, x = (a[0] + b[0]) / 2 + nx * 2, z = (a[1] + b[1]) / 2 + nz * 2;
+    const edge = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.025, l), markMat);
+    edge.position.set(x, T.heightAt(x, z) + 0.24, z); edge.rotation.y = Math.atan2(dx, dz); markings.add(edge);
+  }
+  root.add(markings);
+  const lights = new THREE.Group();
+  lights.name = 'tippelzone-verlichting';
+  for (const pathIndex of [2, 4, 6]) {
+    const [x, z] = at(frame(pathIndex), 4.5), y = T.heightAt(x, z);
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.72, 8), postMat);
+    post.position.set(x, y + 0.36, z); lights.add(post);
+    const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.12, 0.16), lampMat);
+    lamp.position.set(x, y + 0.76, z); lights.add(lamp);
+  }
+  root.add(lights);
+  scene.add(root);
+}
+
 // Café de Fiets on the Grotestraat: a bordeaux board, and a bicycle on the wall above it
 function cafeDeFiets(scene, T) {
   cafeFront(scene, T, {
@@ -1540,6 +1628,7 @@ export function buildLandmarks(scene, terrain, lm = {}, world = null) {
   keizerKarelplein(scene, terrain);
   goffertstadion(scene, terrain);
   politiebureau(scene, terrain);
+  tippelzone(scene, terrain);
   kerkboog(scene, terrain);
   stadhuis(scene, terrain);
   camelot(scene, terrain);

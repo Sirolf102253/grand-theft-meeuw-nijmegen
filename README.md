@@ -37,7 +37,7 @@ python3 -m http.server 8000
 
 Op een telefoon zet je het spel op je startscherm met de knop **📲 Op startscherm zetten** in het menu. In Chrome en op Android vraagt de browser het dan zelf; op iPhone en iPad legt het spel uit hoe het via Delen werkt. Het spel start daarna schermvullend, met een eigen icoon. `manifest.webmanifest`, de iconen en de service worker (`sw.js`, die code altijd eerst vers ophaalt) staan naast `index.html`.
 
-Het introscherm laat je in het centrum beginnen, of op een van de plekken onder "Of begin bij". Nieuwe spelers krijgen eerst de korte intro over de beet van een radioactieve meeuw. Bestaande spelers kunnen met **Doorgaan** verder spelen. Via **Nieuwe game**, op het title screen of in het menu, wis je na bevestiging je geld, wapens, klussen, kruisjes, friet en records; je instellingen en multiplayerinstellingen blijven bewaard. Je begint een nieuwe game lopend bij het Valkhof of op je gekozen plek.
+Het introscherm laat je in het centrum beginnen, of op een van de plekken onder "Of begin bij". Nieuwe spelers krijgen eerst de korte intro over de beet van een radioactieve meeuw. Bestaande spelers kunnen met **Doorgaan** verder spelen. Via **Nieuwe game**, op het title screen of in het menu, wis je na bevestiging je geld, gekochte skins, wapens, klussen, kruisjes, friet en records; je instellingen en multiplayerinstellingen blijven bewaard. In de intro kies je met **Startlocatie** waar je lopend begint: standaard bij het Valkhof, op een van de bekende plekken in Nijmegen en omstreken, of op een verrassingslocatie.
 
 ## Besturing
 
@@ -56,7 +56,7 @@ Het introscherm laat je in het centrum beginnen, of op een van de plekken onder 
 
 Slepen is rondkijken, scrollen of knijpen is zoomen.
 
-**Camera.** C wisselt tussen achtervolgen, dichtbij, hoog overzicht en eerste persoon. In eerste persoon zie je je vuist of wapen rechtsonder. In voertuigen zit je achter het stuur of in de cockpit. Met een wapen verschijnt een **vizier**, dat rood kleurt als je iemand raakt. Met een pistool, het frikandelkanon of de discodel schuift de achtervolgcamera over je rechterschouder, met het vizier voor je uit.
+**Camera.** C wisselt tussen achtervolgen, dichtbij, hoog overzicht en eerste persoon. In eerste persoon zie je je knuist of wapen rechtsonder. In voertuigen zit je achter het stuur of in de cockpit. Met een wapen verschijnt een **vizier**, dat rood kleurt als je iemand raakt. Met een pistool, het frikandelkanon of de discodel schuift de achtervolgcamera over je rechterschouder, met het vizier voor je uit.
 
 **Kaart.** M, of tik op de minimap. Zoom in met scrollen, knijpen of de knoppen + en −; ⌖ Hier zoomt in op waar je bent, Alles toont het hele gebied. Sleep om te schuiven, tik ergens om erheen te springen. Ingezoomd staan alle ruim 2000 winkels, cafés en restaurants uit OpenStreetMap met een icoon op de kaart, en met hun naam waar die past; de klassieke cafés in geel. Met het zoekveld vind je een winkel op naam of soort ("Kruidvat", "bakker", "fietsenmaker"): de dichtstbijzijnde eerst, met de afstand.
 
@@ -107,9 +107,29 @@ De andere questgevers zijn een student op de campus, Opa Harrie, een barman, een
 
 De definities staan in `js/quests.js` (`QUESTS`).
 
+### Nieuwe Markt
+
+Aan de **Nieuwe Marktstraat**, nabij de Nieuwe Markt en het Kronenburgerpark, staat een niet-expliciete tippelzone met entreborden, parkeervakmarkering en verlichting. Het gemarkeerde segment loopt volgens de officiële aanwijzing van de kruising met de Lange Hezelstraat tot de fysieke afsluiting halverwege de straat. De borden vermelden de officiële tijden **20:00–02:00**. Je vindt de plek via **Ga naar**, **Nieuwe game → Startlocatie**, de minimap (**📍**) en de grote kaart. Bron: [Aanwijzingsbesluit tippelzone, lokale regelgeving overheid.nl](https://lokaleregelgeving.overheid.nl/CVDR722622).
+
+### Winkels en geld
+
+Verdien geld met klussen en kruisjes en loop naar een echte OSM-winkel. In de buurt verschijnt een hint; met **F** of **In/Uit** open je de winkel, mits er geen voertuiginteractie voorrang heeft. Winkels die je kunt gebruiken staan binnen 350 meter als **🛍️** op de minimap (maximaal 8 tegelijk). De winkel pauzeert het spel en je aankoop wordt direct bewaard.
+
+| Winkel | Aanbod |
+|---|---|
+| Kleding- en warenhuizen | Nijmeegs geel (€ 60), Romeinse legionair (€ 100), Nachtwacht (€ 125) en Meeuwenpak (€ 150) |
+| Bloemist en tuincentrum | Gladiool (€ 20) |
+| Sport, outdoor en skate | Honkbalknuppel (€ 35) |
+| Speelgoed, games en hobby | Rubberen kip (€ 15) |
+| Muziekzaak | Tamboerijn (€ 30) |
+| Snackbar | Frikandelkanon (€ 25) en discodel (€ 20) |
+| Horeca en feestzaken | Drankje (€ 5, één tipsy-niveau) en een rondje voor de zaak (€ 20) |
+
+Gekochte skins verander je ook via **Skin** in het menu. Ze gelden voor de loper, de fiets en de autokleur. **Standaard** en **NEC rood-groen** blijven gratis; een nieuwe game wist gekochte skins.
+
 ### Wapens en bloed
 
-Je slaat met je vuisten. Zeldzame wapens liggen in een rode lichtstraal en staan als ⭐ op de minimap:
+Je slaat met je **knuisten**. Zeldzame wapens liggen in een rode lichtstraal en staan als ⭐ op de minimap; een deel kun je ook bij de passende winkel kopen:
 
 | Wapen | Waar |
 |---|---|
@@ -276,7 +296,8 @@ Alles in `js/`, zonder bundler:
 | `landmarks.js` | de handgemaakte gebouwen en hun zones |
 | `game.js` | de spellaag: lopen (`Walker`), fiets, voetgangers, verkeer, geparkeerde en dealerauto's, politie, treinen, klussen, spuiterijen, kruisjes, badeend en meeuwen |
 | `vehicles.js` | auto (met schade), vliegtuig, boot, meeuw, traumaheli en politieheli |
-| `weapons.js` | vuisten, zeldzame wapens, bloed, de discodel-party |
+| `weapons.js` | knuisten, zeldzame wapens, bloed, de discodel-party |
+| `shops.js` | winkelcatalogus, prijzen en het vinden van een winkel in de buurt |
 | `quests.js` | de 23 questgevers |
 | `multiplayer.js` | samen spelen: peer-to-peer (Trystero), artifact-room en tabbladen |
 | `props.js` | straatmeubilair als instanced modellen |
