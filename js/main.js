@@ -78,7 +78,6 @@ const PLACES = [
   ['Zweefvliegveld Malden', 12665, 16728, 'foot'], ['Radboudumc (traumaheli)', 11800, 12838, 'foot'],
   ['Goffertstadion (NEC)', 9925, 12985, 'foot'],   ['Marikenstraat', 12030, 10290, 'foot'], ['De Lindenberg', 12150, 10140, 'foot'],
   ['Politiebureau', 11222, 10430, 'foot'],
-  ['Nieuwe Markt (tippelzone)', TIPPELZONE.x, TIPPELZONE.z, 'foot'],
   ['Café Jos', 12843, 11380, 'foot'], ['Café de Fiets', 11928, 10109.5, 'foot'], ['Camelot', 11887, 10134, 'foot'], ['Blonde Pater', 11685, 10139, 'foot'], ['Samson', 11717, 10223, 'foot'],
 ];
 let favCafes = [], allShops = [], shopMarkers = [];
@@ -676,7 +675,6 @@ function drawMinimap() {
   for (const q of quests?.dots(veh.pos.x, veh.pos.z, viewM * 0.7) || []) icons.push({ x: q.x, z: q.z, i: '❗' });
   for (const q of game?.transitDots(veh.pos.x, veh.pos.z, viewM * 0.7) || []) icons.push({ x: q.x, z: q.z, n: q.n, i: q.kind === 'train' ? '🚆' : '🚌' });
   for (const q of loot?.dots(veh.pos.x, veh.pos.z, viewM * 0.7) || []) icons.push(q);
-  icons.push({ x: TIPPELZONE.x, z: TIPPELZONE.z, i: '📍' });
   icons.push({ x: MANEGE.x, z: MANEGE.z, i: '🐴' });
   icons.push({ x: 11555, z: 10067.4, i: '☀️' });
   let shopIconCount = 0;
@@ -818,7 +816,6 @@ function drawMap() {
     mapCtx.strokeStyle = '#ffd400'; mapCtx.lineWidth = 3 * dpr;
     mapCtx.beginPath(); mapCtx.arc(X(mapView.mark.x), Z(mapView.mark.z), 14 * dpr, 0, 7); mapCtx.stroke();
   }
-  label('📍 ' + TIPPELZONE.label, X(TIPPELZONE.x), Z(TIPPELZONE.z), `700 ${12 * dpr}px Barlow, system-ui`, '#ff9ab5');
   mapCtx.save();
   mapCtx.translate(X(veh.pos.x), Z(veh.pos.z));
   mapCtx.rotate(-veh.heading + Math.PI);
