@@ -8,7 +8,7 @@ World coordinates used by the game (metres):
   y = height above NAP
 Tiles are 1 km squares, i = column (x), j = row (z).
 """
-import glob, gzip, io, json, math, os, struct, sys
+import glob, gzip, io, json, math, os, struct, subprocess, sys
 from collections import defaultdict
 
 import numpy as np
@@ -659,4 +659,5 @@ json.dump(shops, open(f'{OUT}/shops.json', 'w'), separators=(',', ':'), ensure_a
 meta = {'origin': [X0, Y1], 'size': W, 'tiles': NT, 'tileSize': 1000, 'names': names,
         'areas': areas, 'bridges': named_bridges, 'places': places, 'pois': pois, 'powerlines': lines}
 json.dump(meta, open(f'{OUT}/meta.json', 'w'), separators=(',', ':'), ensure_ascii=False)
+subprocess.run(['node', os.path.join(os.path.dirname(__file__), 'connect_bridges.mjs'), OUT], check=True)
 log('done')
