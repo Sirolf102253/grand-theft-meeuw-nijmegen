@@ -144,7 +144,7 @@ Gekochte skins verander je ook via **Skin** in het menu. Ze gelden voor de loper
 
 ### Wapens en bloed
 
-Je slaat met je **knuisten**. Zeldzame wapens liggen in een rode lichtstraal en staan als ⭐ op de minimap; een deel kun je ook bij de passende winkel kopen:
+Je slaat met je **knuisten**. Zeldzame wapens liggen in een rode lichtstraal en staan als ⭐ op de minimap; een deel kun je ook bij de passende winkel kopen. Wapens worden aan een expliciet **rechterhand-punt** bevestigd, met een greep die bij het wapen past; ook bij een skinwissel blijft het voorwerp in die hand. De slag heeft een aanloop, een krachtige klap en een herstelbeweging. De first-person hand gebruikt dezelfde greep en de echte duur van elk wapen.
 
 | Wapen | Waar |
 |---|---|
@@ -331,8 +331,8 @@ Alles in `js/`, zonder bundler:
 | `landmarks.js` | de handgemaakte gebouwen en hun zones |
 | `game.js` | de spellaag: lopen (`Walker`), fiets, voetgangers en de Nuilert, verkeer, geparkeerde en dealerauto's, politie, treinen en bussen met echte stations en haltes, klussen, spuiterijen, kruisjes, badeend en meeuwen |
 | `vehicles.js` | auto (met schade), vliegtuig, boot, meeuw, traumaheli en politieheli |
-| `models.js` | GLB laden, materiaalkopieën, zichtbaarheid van kapsels en de koppeling van speler- en autonodes; valt terug op procedurele modellen als laden mislukt |
-| `weapons.js` | knuisten, zeldzame wapens en lootwapens, bloed, de discodel-party |
+| `models.js` | GLB laden, materiaalkopieën, kapsels, speler- en autonodes en het rechterhand-punt; valt terug op procedurele modellen als laden mislukt |
+| `weapons.js` | knuisten, zeldzame wapens en lootwapens, grepen in de rechterhand, driefasige sla-animatie, bloed en de discodel-party |
 | `loot.js` | lootkisten en drops, persistente inventorydata, wapenselectie en de missies Lootrun, Wapenjacht en Nuilertjacht |
 | `shops.js` | winkelcatalogus, prijzen, itemgroepen en het vinden van een vrij toegankelijke winkel in de buurt |
 | `quests.js` | de 23 questgevers |

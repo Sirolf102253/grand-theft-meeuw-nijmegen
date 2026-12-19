@@ -5,7 +5,7 @@ import { Car, Plane, Boat, Bird, Heli } from './vehicles.js';
 import { Sound } from './audio.js';
 import { Game, Walker, Bicycle, Horse, horseMesh, PLAYER_SKINS, applyPlayerAccessories, setPlayerModelFactory } from './game.js';
 import { loadModels, createPlayerModel, createCarModel } from './models.js';
-import { Weapons, weaponMesh, WEAPONS } from './weapons.js';
+import { Weapons, weaponForHand, swingPose, WEAPONS } from './weapons.js';
 import { Loot, LOOT_ITEMS } from './loot.js';
 import { itemsForShop, nearestShop, SHOP_GROUPS } from './shops.js';
 import { Quests } from './quests.js';
@@ -410,24 +410,19 @@ function updateViewmodel(dt, fp) {
     viewmodel.id = weapons.cur;
     viewmodel.hand.clear();
     if (weapons.cur !== 'vuist') {
-      // the models hang from the hand of the walker; turn them to point forward and fit them in the hand
-      const m = weaponMesh(weapons.cur), wrap = new THREE.Group(); wrap.add(m);
-      if (['pistool', 'kanon', 'discodel'].includes(weapons.cur)) m.rotation.y = Math.PI; else m.rotation.x = Math.PI / 2;
+      const wrap = weaponForHand(weapons.cur, -1);
       wrap.updateMatrixWorld(true);
-      const box = new THREE.Box3().setFromObject(wrap), size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
+      const box = new THREE.Box3().setFromObject(wrap), size = box.getSize(new THREE.Vector3());
       const sc = Math.min(1, 0.42 / Math.max(size.x, size.y, size.z));
-      m.position.sub(c);
-      wrap.scale.setScalar(sc);
-      // the grip in the fist: long things reach forward from it
-      wrap.position.set(0, 0.03, -size.z * sc * 0.45);
+      wrap.scale.setScalar(sc); wrap.position.y = 0.03;
       viewmodel.hand.add(wrap);
     }
   }
   viewmodel.t += dt * (Math.abs(veh.speed) > 0.5 ? 9 : 2);
   const bob = Math.sin(viewmodel.t) * (Math.abs(veh.speed) > 0.5 ? 0.018 : 0.006);
-  const sw = weapons.swing > 0 ? Math.sin((0.3 - weapons.swing) / 0.3 * Math.PI) : 0;
+  const pose = weapons.swing > 0 ? swingPose(weapons.swing, weapons.swingDuration) : null, sw = pose ? pose.lunge : 0;
   viewmodel.group.position.set(0.2 - sw * 0.08, -0.19 + bob + sw * 0.04, -0.42 - sw * 0.2);
-  viewmodel.group.rotation.set(sw * 0.4, 0.08, 0);
+  viewmodel.group.rotation.set(pose ? pose.arm * 0.18 : 0, 0.08, pose ? pose.side : 0);
 }
 // the reticle: in the middle in first person; ahead of you with a gun or a throwing weapon
 const _r = new THREE.Vector3();
