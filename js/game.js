@@ -923,11 +923,12 @@ export class Game {
   }
   updatePeds(dt, player, playerMode) {
     const px = player.pos.x, pz = player.pos.z;
-    while (this.peds.filter(p => p.type !== 'bike' && !p.idle).length < this.maxPeds && this.roads.length) if (!this.spawnPed(px, pz)) break;
-    if (this.peds.filter(p => p.idle).length < this.maxIdle) this.spawnIdle(px, pz);
+    while (this.peds.filter(p => p.type !== 'bike' && !p.idle && !p.gangMember).length < this.maxPeds && this.roads.length) if (!this.spawnPed(px, pz)) break;
+    if (this.peds.filter(p => p.idle && !p.gangMember).length < this.maxIdle) this.spawnIdle(px, pz);
     if (this.peds.filter(p => p.type === 'bike').length < this.maxBikes && this.roads.some(r => r.kind === 4)) this.spawnPed(px, pz, true);
     const threats = playerMode === 'car' || playerMode === 'bike' || playerMode === 'horse' ? [player, ...this.cars] : this.cars;
     for (const p of [...this.peds]) {
+      if (p.gangMember) continue;
       if (Math.hypot(p.pos.x - px, p.pos.z - pz) > (p.idle ? 220 : 260)) { this.scene.remove(p.mesh); this.peds.splice(this.peds.indexOf(p), 1); continue; }
       if (p.hopT > 0) p.hopT -= dt;
       const pd = Math.hypot(p.pos.x - px, p.pos.z - pz);

@@ -5,6 +5,7 @@ Een open-world browsergame van Nijmegen en omstreken, in de geest van GTA maar d
 - Gebied: 17 × 17 km, RD x 176000–193000 en y 422000–439000.
 - Techniek: Three.js r170 via een importmap, ES-modules zonder build-stap. De speler en auto gebruiken GLB-modellen uit Blender met een procedurele fallback. Alle geluid wordt met Web Audio gemaakt, er zijn geen geluidsbestanden.
 - Taal van het spel: Nederlands, met een vleugje Nimweegs.
+- Actuele release: **1.1.0**; zie [CHANGELOG.md](CHANGELOG.md) voor de wijzigingen.
 
 ## Inhoud
 
@@ -38,7 +39,7 @@ python3 -m http.server 8000
 
 Op een telefoon zet je het spel op je startscherm met de knop **📲 Op startscherm zetten** op het openingsscherm of in het menu. In Chrome en op Android vraagt de browser het dan zelf; op iPhone en iPad legt het spel uit hoe het via Delen werkt. Het spel start daarna schermvullend, met een eigen icoon. `manifest.webmanifest`, de iconen en de service worker (`sw.js`, die code altijd eerst vers ophaalt) staan naast `index.html`.
 
-Het introscherm laat je in het centrum beginnen, of op een van de plekken onder "Of begin bij". Nieuwe spelers krijgen eerst de korte intro over de beet van een radioactieve meeuw. Bestaande spelers kunnen met **Doorgaan** verder spelen. Via **Nieuwe game**, op het title screen of in het menu, wis je na bevestiging je geld, gekochte skins, wapens, upgrades, accessoires, verzamelitems, klussen, kruisjes, friet en records; je instellingen, multiplayerinstellingen en je zelfgemaakte character blijven bewaard. In de intro maak je met **Maak je character** je eigen shirt, broek, huidskleur, haarkleur en kapsel, met een live voorbeeld. De standaardoutfit is **Nijmeegs blauw**. Met **Startlocatie** kies je waar je lopend begint: standaard bij het Valkhof, op een van de bekende plekken in Nijmegen en omstreken, of op een verrassingslocatie.
+Het introscherm laat je in het centrum beginnen, of op een van de plekken onder "Of begin bij". Nieuwe spelers krijgen eerst de korte intro over de beet van een radioactieve meeuw. Bestaande spelers kunnen met **Doorgaan** verder spelen. Via **Nieuwe game**, op het title screen of in het menu, wis je na bevestiging je geld, gekochte skins, wapens, upgrades (inclusief RU-skills), accessoires, verzamelitems, klussen, kruisjes, friet, records, bendereputatie, safe houses en gevonden gym-geheimen; je instellingen, multiplayerinstellingen en je zelfgemaakte character blijven bewaard. In de intro maak je met **Maak je character** je eigen shirt, broek, huidskleur, haarkleur en kapsel, met een live voorbeeld. De standaardoutfit is **Nijmeegs blauw**. Met **Startlocatie** kies je waar je lopend begint: standaard bij het Valkhof, op een van de bekende plekken in Nijmegen en omstreken, of op een verrassingslocatie.
 
 ## Besturing
 
@@ -54,7 +55,7 @@ Het introscherm laat je in het centrum beginnen, of op een van de plekken onder 
 | Meeuw | Spatie flappen, sturen als het vliegtuig, landen op daken kan; vliegen verbruikt energie en rust herstelt die | joystick, Snel, Flap |
 | Slaan en wapens | G slaan of het wapen gebruiken, X wisselen | Slaan, tik op het wapen |
 | Eerste persoon | C tot "Eerste persoon", klik voor muisbesturing (Esc laat los), W/S lopen, A/D zijwaarts | sleep om rond te kijken |
-| Overal | F instappen, stelen, kopen, studeren, gym-geheimen onderzoeken of uitstappen; I of Rugzak: inventory; 4 of de knop Meeuw: meeuw worden en terug; J klussen; M kaart; N naar het volgende dagdeel; B weer; C camera; R terugzetten; T toeter (te voet: mannenstem “Hé, jong!”); V geluid; H hulp; Esc menu | knoppen bovenin en rechts |
+| Overal | F instappen, stelen, kopen, praten met bendeleden, safe houses gebruiken, studeren, gym-geheimen onderzoeken of uitstappen; I of Rugzak: inventory; 4 of de knop Meeuw: meeuw worden en terug; J klussen; M kaart; N naar het volgende dagdeel; B weer; C camera; R terugzetten; T toeter (te voet: mannenstem “Hé, jong!”); V geluid; H hulp; Esc menu | knoppen bovenin en rechts |
 
 Slepen is rondkijken, scrollen of knijpen is zoomen.
 
@@ -80,6 +81,16 @@ Je begint lopend. Voertuigen vind je, steel je of koop je:
 - **Zonnekarretje.** Op de Lange Hezelstraat rijdt een kleine zonnetrein met een voorwagen, twee wagonnetjes en blauwe zonnepanelen langzaam heen en weer. Het is geïnspireerd op de historische zonne-pendel voor de Oude Stad en is te vinden via **Ga naar** en het ☀️-icoon op de minimap.
 - **Windmolens.** Op de drie windmolen-POI's uit de kaartdata staan nu herkenbare windturbines met een betonnen voet, een 34 meter hoge mast, gondel en drie draaiende wieken van 12 meter. Je vindt ze bij Beuningen, Persingen/Scherpenhuizen en Valburg/Homoet; de wieken draaien automatisch mee met de game-loop.
 - **Meeuw.** Je kunt een meeuw worden met de knop Meeuw of toets 4. Vliegen verbruikt de meeuwenergiemeter; flappen en versnellen kosten extra. Op de grond en tijdens het lopen laadt de meter weer op. Bij 0% forceert de meeuw een landing en moet je tot minimaal 25% rusten voordat je weer kunt vertrekken.
+
+### Bendes en safe houses
+
+De bendes **Rooie Dorp**, **Wolfskuil Bende** en **Kakkersbende Heilig Landstichting** hebben elk een gekleurd territorium, een eigen motto en drie benoemde NPC's. Jeffrey, Jerry en Rickey zijn onder meer in het Rooie Dorp te vinden. Loop dichtbij een lid en druk op **F** (of **In/Uit**) voor een dialoog. Praten geeft +2 reputatiepunten per gesprek (tot 100); een lid raken kost 12 punten. De schaal loopt van -100 tot 100 en wordt in `nijmegen3d.gangs` bewaard. Leden spawnen alleen in de buurt en verdwijnen weer als je ver weg bent, zodat ze de gewone voetgangerspopulatie niet opblazen.
+
+**Jelmers huis** en **Lijsterbesstraat 111** zijn safe houses. Jelmers huis is bewust een **fictieve locatie in de Wolfskuil**, omdat er geen adres voor die Jelmer is opgegeven; Lijsterbesstraat 111 gebruikt het opgegeven adres in Hengstdal. Met **F** bij de marker rust je, herstel je energie, wis je wantedsterren, sla je je voortgang op en stel je het safe house in als respawnpunt. Een multiplayer-respawn en een volgende browsersessie gebruiken die gegevens. Beide locaties staan als **Safe house** in **Ga naar**, bij de startlocaties en op de minimap en grote kaart; bendes staan er eveneens.
+
+### Release-informatie
+
+Het openingsscherm toont **Versie 1.1.0**. De knop **Bekijk changelog** opent het releasepaneel, ook terwijl de wereld nog laadt; in het menu staat **Versie & changelog**. Dezelfde release-informatie staat in `js/release.js` en `CHANGELOG.md`.
 
 ### RU-studie en gymnasium-geheimen
 
@@ -360,6 +371,9 @@ Alles in `js/`, zonder bundler:
 | `campus.js` | studie- en gymmarkers, nabijheidsdetectie, eenmalige vondsten en campusopslag |
 | `windmills.js` | de drie windturbines op de windmolen-POI's, met mast, gondel en automatisch draaiende wieken |
 | `game.js` | de spellaag: lopen (`Walker`), fiets, voetgangers en de Nuilert, verkeer, geparkeerde en dealerauto's, politie, treinen en bussen met echte stations en haltes, klussen, spuiterijen, kruisjes, badeend en meeuwen |
+| `gangData.js` | bendes, leden, territoria, safe houses, reputatie-helpers en opslagkeys |
+| `gangs.js` | bende- en safe-house-markers, NPC-spawning, dialogen, reputatie, rusten, opslaan en respawnpunten |
+| `release.js` | het actuele versienummer en de changelog voor de openingspagina |
 | `vehicles.js` | auto (met schade), vliegtuig, boot, meeuw, traumaheli en politieheli |
 | `models.js` | GLB laden, materiaalkopieën, kapsels, speler- en autonodes en het rechterhand-punt; valt terug op procedurele modellen als laden mislukt |
 | `weapons.js` | knuisten, zeldzame wapens en lootwapens, grepen in de rechterhand, driefasige sla-animatie, bloed en de discodel-party |
@@ -382,13 +396,13 @@ Een paar dingen die handig zijn om te weten:
 - **Hoogte en natuurkunde.** `World.surfaceAt(x, z, yMax)` geeft het hoogste rijdbare oppervlak onder `yMax`. Dat is het terrein of een brugdek; waar decks overlappen wint het dek dat het dichtst bij je hoogte ligt. Extra vloeren, zoals de galerij van de Marikenstraat, voeg je toe met `World.addDeck`.
 - **BGT-ondergrond.** Binnen de gebieden uit `surf/index.json` tekent `buildRoads` geen wegstroken, stoepen en bermen voor wegen op maaiveldniveau. De BGT-vlakken (`buildSquares`) nemen het over, met stoepranden. De hartlijnen blijven voor verkeer, voetgangers en de markeringen op grote wegen.
 - **Doorgangen.** `WALKWAYS` in `world.js` maakt gebouwen begaanbaar langs een lijn (zoals de stationshal); de camera blijft daar binnen in de gang.
-- **Opslag.** Geld, records, wapens, klussen, instellingen en je naam staan in `localStorage` onder `nijmegen3d.*`. Upgrades (inclusief RU-skills), gekochte en actieve accessoires en verzamelitems staan samen in `nijmegen3d.shop`; gevonden gym-geheimen staan in `nijmegen3d.campus`.
+- **Opslag.** Geld, records, wapens, klussen, instellingen en je naam staan in `localStorage` onder `nijmegen3d.*`. Upgrades (inclusief RU-skills), gekochte en actieve accessoires en verzamelitems staan samen in `nijmegen3d.shop`; gevonden gym-geheimen staan in `nijmegen3d.campus`. Bendereputatie staat in `nijmegen3d.gangs`, het actieve safe house in `nijmegen3d.safehouse` en de safe-house-resume in `nijmegen3d.resume`.
 
 ## Ontwikkelen en testen
 
 - Lokaal serveren met `python3 -m http.server` in ``.
-- Testen gaat met Playwright en Chromium (SwiftShader). `window.nijmegen` geeft toegang tot `teleport`, `setMode`, `world`, `game`, `campus`, `veh`, `renderer` en meer.
-- De bruggenerator, Rode Dorp-winkels en campus-data test je zonder extra packages met `node --test tools/*.test.mjs`.
+- Testen gaat met Playwright en Chromium (SwiftShader). `window.nijmegen` geeft toegang tot `teleport`, `setMode`, `world`, `game`, `gangs`, `campus`, `veh`, `renderer` en meer.
+- De bruggenerator, Rode Dorp-winkels, bende-data, safe houses, reputatie, release-data en campus-data test je zonder extra packages met `node --test tools/*.test.mjs`.
 - Genereer de speler- en automodellen opnieuw met Blender 4.2 of nieuwer: `blender -b -P tools/create_models.py`. Het script schrijft `assets/models/player.glb` en `assets/models/car.glb`; Blender is alleen voor het genereren nodig, niet om te spelen.
 - De startknop pulseert; klik hem in tests met `{ force: true }`.
 - Multiplayer test je met twee aparte browsercontexten (peer-to-peer over internet, binnen ongeveer 10 seconden verbonden), of met twee pagina's in één context (BroadcastChannel). `window.nijmegen.mp` en `window.nijmegen.weapons` zijn beschikbaar voor tests.
