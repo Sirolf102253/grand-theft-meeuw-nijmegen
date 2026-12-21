@@ -89,6 +89,7 @@ export function multiplayerDamage(id) {
   if (!w) return 0;
   if (w.gun) return w.pellets ? 55 : 38;
   if (w.ranged) return 24;
+  if (w.campfire) return 4;
   if (w.area) return 8;
   return Math.max(6, Math.min(50, Math.round(8 + (w.power || 1) * 10)));
 }
