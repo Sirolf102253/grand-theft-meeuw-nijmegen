@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Terrain, World, fetchBytes, gunzip, SIZE, pointInBuilding, passable, FAV_CAFES } from './world.js';
 import { TIPPELZONE, inTippelzone, setTowerClocks, updateLandmarks } from './landmarks.js';
+import { buildRodeDorp, updateRodeDorp, RODE_DORP } from './rodeDorp.js';
 import { createWindmills } from './windmills.js';
 import { Car, Plane, Boat, Bird, Heli } from './vehicles.js';
 import { Sound } from './audio.js';
@@ -73,6 +74,7 @@ const HORSE_SPOTS = [
 const PLACES = [
   ['Waalbrug', 12470, 10035], ['Valkhof', 12290, 10075], ['Stevenskerk', 11765, 10112], ['Grote Markt', 11813, 10135], ['Station Nijmegen', 11058, 10596],
   ['De Oversteek', 10333, 9354], ['Spiegelwaal', 11296, 9181, 'boat'], ['Goffertpark', 9870, 12417], ['Radboud Campus', 11943, 13182],
+  ['Rode Dorp (Esdoornplein)', RODE_DORP.x, RODE_DORP.z, 'foot'],
   ['Manege Brakkenstein', MANEGE.x, MANEGE.z, 'foot'],
   ['Zonnekarretje (Hezelstraat)', 11555, 10067.4, 'foot'],
   ['Dukenburg', 7118, 13434], ['Heilig Landstichting', 14013, 13391], ['Ooijpolder', 16466, 9479], ['Lent', 12324, 8284],
@@ -760,7 +762,7 @@ const SHOP_WORDS = { supermarket: 'supermarkt boodschappen', convenience: 'buurt
   greengrocer: 'groenteboer groente fruit', cheese: 'kaas', fast_food: 'snackbar friet cafetaria', restaurant: 'restaurant eten', cafe: 'café koffie', pub: 'kroeg café bier',
   bar: 'bar kroeg', clothes: 'kleding kleren lingerie bh', shoes: 'schoenen', hairdresser: 'kapper', florist: 'bloemist bloemen', bicycle: 'fietsenmaker fiets', chemist: 'drogist',
   pharmacy: 'apotheek', optician: 'opticien bril', jewelry: 'juwelier', books: 'boekwinkel boeken', electronics: 'elektronica', mobile_phone: 'telefoon', computer: 'computer',
-  toys: 'speelgoed', pet: 'dierenwinkel', alcohol: 'slijterij drank', wine: 'wijn slijterij', sports: 'sport', doityourself: 'bouwmarkt', hardware: 'ijzerwaren bouwmarkt',
+  toys: 'speelgoed', pet: 'dierenwinkel', alcohol: 'slijterij drank', wine: 'wijn slijterij', sports: 'sport', outdoor: 'outdoor camping bosbrandje rugzak', doityourself: 'bouwmarkt', hardware: 'ijzerwaren bouwmarkt',
   paint: 'verf', furniture: 'meubels', music: 'muziek', ice_cream: 'ijs', department_store: 'warenhuis', variety_store: 'winkel', knives: 'mes messen messenwinkel keukenmes broodmes zakmes vlindermes' };
 const mapView = { cx: SIZE / 2, cz: SIZE / 2, span: SIZE, mark: null };
 let mapFilter = 'all';
@@ -958,7 +960,7 @@ function syncWeapon() {
   $('weapon').textContent = `${w.icon} ${w.name}`;
   $('weapon').style.display = mode === 'foot' ? '' : 'none';
   $('bPunch').style.display = mode === 'foot' ? '' : 'none';
-  $('bPunch').textContent = { vuist: 'Slaan', kanon: 'Vuur', tamboerijn: 'Tsjing', pistool: 'Schiet', discodel: 'Gooi' }[weapons.cur] || 'Mep';
+  $('bPunch').textContent = { vuist: 'Slaan', kanon: 'Vuur', tamboerijn: 'Tsjing', pistool: 'Schiet', discodel: 'Gooi', bosbrandje: 'Gebruik' }[weapons.cur] || 'Mep';
 }
 function syncModeUI() {
   syncWeapon();
@@ -1936,6 +1938,7 @@ async function boot(saved) {
     bar.style.width = '45%';
     world = new World(scene, terrain, meta, BASE);
     await world.init(img, renderer);
+    buildRodeDorp(scene, terrain);
     windmills = createWindmills(scene, terrain, meta.pois || []);
     world.setShops(shops);
     allShops = shops.filter(sh => sh[7]).map(sh => ({ shop: sh, x: sh[0] + sh[2] * 2, z: sh[1] + sh[3] * 2, cat: sh[7] === 'Nijmeegs Jopie' ? 'knives' : sh[6], n: sh[7] }));
@@ -2082,7 +2085,7 @@ function loop(now) {
   last = now;
   readInput();
   const locallyDead = !!mp?.dead;
-  if (!paused && !locallyDead) { syncPlayerEffects(); veh.update(dt, input); vehicles.bird.updateEnergy(dt, mode === 'bird', input); game.update(dt, veh, mode); weapons.update(dt, veh, mode); loot.update(dt, veh, mode); quests.tick(dt, veh, mode); updateLandmarks(dt); windmills?.update(dt); effects.update(dt); }
+  if (!paused && !locallyDead) { syncPlayerEffects(); veh.update(dt, input); vehicles.bird.updateEnergy(dt, mode === 'bird', input); game.update(dt, veh, mode); weapons.update(dt, veh, mode); loot.update(dt, veh, mode); quests.tick(dt, veh, mode); updateLandmarks(dt); updateRodeDorp(dt, veh.pos); windmills?.update(dt); effects.update(dt); }
   mp?.update(dt, veh, mode);
   if (!paused) { heliT -= dt; if (heliT < 0) { heliT = 1; updateHelipad(); } }
   if (!paused) { tickClock(dt); tickWeather(dt); }

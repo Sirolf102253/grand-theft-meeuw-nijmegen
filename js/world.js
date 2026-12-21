@@ -785,6 +785,8 @@ const flatRoofTexture = () => canvasTexture(256, (g, n) => {
 });
 const FLAT_COLORS = ['#8f8c86', '#5a5c60', '#3f4044', '#a7a196', '#d8d7d1', '#6f8a4a', '#7c7a74', '#4d4f53'];
 const ROOF_COLORS = ['#a5543a', '#8e432f', '#7a3b2c', '#3a3d42', '#4a4d52', '#2e2f33', '#9b5b3f', '#5b4a44'];
+const RODE_DORP_ROOFS = ['#b34a32', '#c25a3c', '#9e3f2d', '#d06a45', '#8f372a'];
+const inRodeDorp = (x, z) => x > 13320 && x < 13500 && z > 11160 && z < 11340;
 
 const ROAD_COLORS = ['#4b4e53', '#55585c', '#606266', '#6c6b68', '#8c4a41', '#b8ad92', '#47494c', '#6b5f55'];
 const WALL_BRICK = ['#8a4a36', '#9b5a40', '#7a4232', '#a2654a', '#6e3b2c', '#b07a5a', '#8c5a48', '#c9b79c'];
@@ -1448,7 +1450,8 @@ export class World {
         const e = b.eave, r = ridgeY;
         const A0 = [Q[0][0], e, Q[0][1]], A1 = [Q[1][0], e, Q[1][1]], A2 = [Q[2][0], e, Q[2][1]], A3 = [Q[3][0], e, Q[3][1]];
         const M1 = [m01[0], r, m01[1]], M2 = [m23[0], r, m23[1]];
-        roofCol.set(ROOF_COLORS[Math.floor(hash(seed + 5) * ROOF_COLORS.length)]);
+        const roofPalette = inRodeDorp(bcx, bcz) ? RODE_DORP_ROOFS : ROOF_COLORS;
+        roofCol.set(roofPalette[Math.floor(hash(seed + 5) * roofPalette.length)]);
         const rdx = m23[0] - m01[0], rdz = m23[1] - m01[1], rl = Math.hypot(rdx, rdz) || 1;
         const half = Math.hypot(Q[1][0] - Q[0][0], Q[1][1] - Q[0][1]) / 2;
         const slope = Math.hypot(half, r - e);

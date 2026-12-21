@@ -163,6 +163,7 @@ Je slaat met je **knuisten**. Zeldzame wapens liggen in een rode lichtstraal en 
 | Gladius | elke keer een andere Romeinse plek: het Valkhof, het Kops Plateau, het amfitheater op de Hunerberg, de wachtpost in Heumensoord of De Holdeurn bij Berg en Dal. De Romein laat hem ook vallen. |
 | Keukenmes, broodmes, zakmes en vlindermes | Te koop bij **Nijmeegs Jopie**; vier verschillende melee-wapens met eigen bereik, snelheid en model. |
 | Discodel | Cafetaria Keizer Karelplein. Na het gooien danst iedereen in de buurt, ook de politie. Een nieuwe ligt er na een minuut. |
+| Draagbaar bosbrandje | Te koop bij **Bosbrandje & Co** op het Esdoornplein. G zet het vuurkorfje neer of ruimt het weer op; voetgangers in de buurt springen vrolijk weg en de vlammen en rook blijven animeren. |
 | Honkbalknuppel | de sportvelden bij De Goffert |
 | Pistool | het Kronenburgerpark |
 | Tamboerijn | de tamboerijnvrouw; sla haar en ze laat hem vallen |
@@ -239,6 +240,8 @@ Gebouwen komen uit de 3D BAG en krijgen een gevelshader met ramen, deuren, winke
 **Bruggen:** de Waalbrug, De Oversteek, de Snelbinder (fietsbrug langs het spoor) en de spoorbrug. Je kunt erover rijden, fietsen en lopen.
 
 **Cafés:** alle horeca uit OpenStreetMap heeft een terras. Café Camelot aan de Grote Markt heeft een eigen gevel: een groen naambord met gouden letters, een gestreepte luifel, lantaarns en een zwaard in de steen op het terras. The Black Fox aan het Kelfkensbos, waar de loden menukaart ligt, heeft een zwart bord met een koperen vossenkop (en staat niet in OpenStreetMap, dus `SHOP_ADD` in `process.py` voegt hem toe). Café de Fiets aan de Grotestraat (in OpenStreetMap nu Café de Burgemeester; `SHOP_RENAME` houdt de oude naam) heeft een bordeauxrood bord en een fiets aan de muur. De klassiekers hebben uithangborden, lichtslingers en grotere terrassen: Café Jos, Camelot, De Blonde Pater, Samson, Grand Café Moenen, The Black Fox en Café de Fiets.
+
+**Rode Dorp:** rond het Esdoornplein krijgt ‘t Rooie Dorp eigen rode dakpannen, een buurtbord, een paviljoen met picknicktafel, een speelplek met schommels en glijbaan, banken, lantaarns en herfstbomen. De nieuwe buurtwinkels **De Rooie Pannen**, **Esdoorn & Zo** en **Bosbrandje & Co** hebben eigen assortimenten en staan als snel reisdoel op de kaart.
 
 **Ondergrond:**
 
@@ -368,7 +371,7 @@ Een paar dingen die handig zijn om te weten:
 
 - Lokaal serveren met `python3 -m http.server` in ``.
 - Testen gaat met Playwright en Chromium (SwiftShader). `window.nijmegen` geeft toegang tot `teleport`, `setMode`, `world`, `game`, `veh`, `renderer` en meer.
-- De bruggenerator test je zonder extra packages met `node --test tools/connect_bridges.test.mjs`.
+- De bruggenerator en de Rode Dorp-winkels test je zonder extra packages met `node --test tools/*.test.mjs`.
 - Genereer de speler- en automodellen opnieuw met Blender 4.2 of nieuwer: `blender -b -P tools/create_models.py`. Het script schrijft `assets/models/player.glb` en `assets/models/car.glb`; Blender is alleen voor het genereren nodig, niet om te spelen.
 - De startknop pulseert; klik hem in tests met `{ force: true }`.
 - Multiplayer test je met twee aparte browsercontexten (peer-to-peer over internet, binnen ongeveer 10 seconden verbonden), of met twee pagina's in één context (BroadcastChannel). `window.nijmegen.mp` en `window.nijmegen.weapons` zijn beschikbaar voor tests.
