@@ -12,7 +12,10 @@ import { Loot, LOOT_ITEMS } from './loot.js';
 import { itemsForShop, nearestShop, SHOP_GROUPS } from './shops.js';
 import { Quests } from './quests.js';
 import { Multiplayer } from './multiplayer.js';
-let weapons = null, quests = null, mp = null, loot = null;
+import { GangSystem } from './gangs.js';
+import { GANGS, SAFE_HOUSES, RESUME_STORAGE_KEY, GANG_STORAGE_KEY, SAFE_HOUSE_STORAGE_KEY } from './gangData.js';
+import { GAME_VERSION, CHANGELOG } from './release.js';
+let weapons = null, quests = null, mp = null, loot = null, gangs = null;
 import { Effects } from './effects.js';
 let effects;
 let windmills = null;
@@ -84,6 +87,8 @@ const PLACES = [
   ['Goffertstadion (NEC)', 9925, 12985, 'foot'],   ['Marikenstraat', 12030, 10290, 'foot'], ['De Lindenberg', 12150, 10140, 'foot'],
   ['Politiebureau', 11222, 10430, 'foot'],
   ['Café Jos', 12843, 11380, 'foot'], ['Café de Fiets', 11928, 10109.5, 'foot'], ['Camelot', 11887, 10134, 'foot'], ['Blonde Pater', 11685, 10139, 'foot'], ['Samson', 11717, 10223, 'foot'],
+  ...GANGS.map(g => [`Bende: ${g.name}`, g.entryX, g.entryZ, 'foot']),
+  ...SAFE_HOUSES.map(h => [`Safe house: ${h.name}`, h.x, h.z, 'foot']),
 ];
 let favCafes = [], allShops = [], shopMarkers = [];
 
@@ -292,6 +297,7 @@ addEventListener('keydown', (e) => {
   }
   if ($('shop').classList.contains('show') && e.code !== 'Escape') return;
   if ($('inventory').classList.contains('show') && e.code !== 'Escape' && e.code !== 'KeyI') return;
+  if ($('changelog').classList.contains('show') && e.code !== 'Escape') return;
   keys.add(e.code);
   if (e.code === 'KeyC') cycleCam();
   if (e.code === 'KeyM') toggleMap();
@@ -590,6 +596,8 @@ function updateHud(dt) {
     const water = mode === 'boat' ? waterName() : '';
     $('street').textContent = street || water || (a ? a.n : 'Buitengebied');
     $('area').textContent = zone ? `${zone.hours}${a ? ` · ${a.n}` : ''}` : a ? (street || water ? `${a.n} · ${a.g}` : a.g) : '';
+    $('gangStatus').textContent = gangs?.statusText() || '';
+    $('gangStatus').style.color = gangs?.currentGang?.color || '#8df07a';
   }
   drawMinimap();
   // money, wanted level, job, hints
@@ -633,13 +641,17 @@ function updateHud(dt) {
   else if (mode === 'bike' && Math.abs(veh.speed) < 2) hint = isTouch ? 'In/Uit: afstappen' : 'F: afstappen';
   else if (mode === 'foot') {
     const fx = veh.pos.x, fz = veh.pos.z;
+    const safeHouse = gangs?.nearestSafeHouse(fx, fz, 5.5, veh.pos.y);
+    const member = gangs?.nearestMember(fx, fz, 3.4, veh.pos.y);
     const horse = nearestHorse(fx, fz, 4);
     const near = (parked && Math.hypot(vehicles.car.pos.x - fx, vehicles.car.pos.z - fz) < 5) || game.nearestTraffic(fx, fz, 6);
     const bike = (bikeParked && Math.hypot(vehicles.bike.pos.x - fx, vehicles.bike.pos.z - fz) < 3) || game.nearestCyclist(fx, fz, 4) || game.bikeRackNear(fx, fz, 6);
-    if (horse) hint = isTouch ? 'In/Uit: paard berijden' : 'F: paard berijden';
+    if (safeHouse) hint = isTouch ? `In/Uit: rusten bij ${safeHouse.name}` : `F: rusten en opslaan bij ${safeHouse.name}`;
+    else if (member) hint = isTouch ? `In/Uit: praten met ${member.memberName}` : `F: praten met ${member.memberName} (${member.gang.name})`;
+    else if (horse) hint = isTouch ? 'In/Uit: paard berijden' : 'F: paard berijden';
     else if (near) hint = isTouch ? 'In/Uit: instappen' : 'F: instappen';
     else if (bike) hint = isTouch ? 'In/Uit: fiets pakken' : 'F: fiets pakken';
-    if (!near && !bike && !horse) {
+    if (!hint && !near && !bike && !horse) {
       const key = isTouch ? 'In/Uit' : 'F';
       const pc = game.nearestParked(fx, fz, 3.5);
       if (pc) hint = pc.dealer ? (game.money >= pc.price ? `${key}: kopen voor € ${pc.price}` : `€ ${pc.price} (te duur) · ${key}: stelen`) : `${key}: auto openbreken`;
@@ -648,7 +660,7 @@ function updateHud(dt) {
       else if (heliNear(fx, fz)) hint = heliShow.position.y - terrain.heightAt(fx, fz) > 6 ? `${key}: met de lift naar de traumaheli` : `${key}: in de heli`;
     }
     const ov = game.transitNear(fx, fz, 6);
-    if (ov) hint = isTouch ? `In/Uit: instappen in de ${ov.kind === 'train' ? 'trein' : 'bus'}` : `F: instappen in de ${ov.kind === 'train' ? 'trein' : 'bus'}`;
+    if (ov && !hint) hint = isTouch ? `In/Uit: instappen in de ${ov.kind === 'train' ? 'trein' : 'bus'}` : `F: instappen in de ${ov.kind === 'train' ? 'trein' : 'bus'}`;
   } else if (mode === 'boat') {
     hint = Math.abs(veh.speed) < 3 ? (isTouch ? 'In/Uit: aan wal' : 'F: aan wal') : '';
   } else if (mode === 'bird') {
@@ -700,6 +712,7 @@ function drawMinimap() {
   for (const q of quests?.dots(veh.pos.x, veh.pos.z, viewM * 0.7) || []) icons.push({ x: q.x, z: q.z, i: '❗' });
   for (const q of game?.transitDots(veh.pos.x, veh.pos.z, viewM * 0.7) || []) icons.push({ x: q.x, z: q.z, n: q.n, i: q.kind === 'train' ? '🚆' : '🚌' });
   for (const q of loot?.dots(veh.pos.x, veh.pos.z, viewM * 0.7) || []) icons.push(q);
+  for (const q of gangs?.dots(veh.pos.x, veh.pos.z, viewM * 0.7) || []) icons.push(q);
   for (const q of mp?.dropDots() || []) icons.push(q);
   icons.push({ x: MANEGE.x, z: MANEGE.z, i: '🐴' });
   icons.push({ x: 11555, z: 10067.4, i: '☀️' });
@@ -837,6 +850,12 @@ function drawMap() {
     if (x >= 0 && y >= 0 && x <= W && y <= W) mapCtx.fillText('🚌', x, y);
   }
   for (const c of favCafes) if (span > 900 && shopMatchesMapFilter(c)) label('🍺 ' + c.n, X(c.x), Z(c.z), `700 ${12 * dpr}px Barlow, system-ui`, '#ffd400');
+  for (const q of gangs?.mapDots() || []) {
+    const x = X(q.x), y = Z(q.z);
+    if (x < 0 || y < 0 || x > W || y > W) continue;
+    mapCtx.fillStyle = q.color; mapCtx.beginPath(); mapCtx.arc(x, y, 6 * dpr, 0, 7); mapCtx.fill();
+    if (span <= 5000) label(`${q.i} ${q.n}`, x, y - 12 * dpr, `700 ${11 * dpr}px Barlow, system-ui`, q.color);
+  }
   // a shop picked in the search: a yellow ring
   if (mapView.mark) {
     mapCtx.strokeStyle = '#ffd400'; mapCtx.lineWidth = 3 * dpr;
@@ -1060,6 +1079,10 @@ function toggleEnter() {
   }
   if (mode === 'foot') {
     const fx = foot.pos.x, fz = foot.pos.z;
+    const safeHouse = gangs?.nearestSafeHouse(fx, fz, 5.5, foot.pos.y);
+    if (safeHouse) { gangs.useSafeHouse(safeHouse); return; }
+    const member = gangs?.nearestMember(fx, fz, 3.4, foot.pos.y);
+    if (member && gangs.talkTo(member)) return;
     const horse = nearestHorse(fx, fz, 4);
     if (horse) { mountHorse(horse); return; }
     const ov = game.transitNear(fx, fz, 6);
@@ -1247,6 +1270,7 @@ const START = { x: 12080, z: 10180, h: Math.PI };
 function resetToStart() {
   if (mp?.dead) return;
   game?.reset();
+  gangs?.reset();
   setMode('car', START.x, START.z);
   cam.mode = 0; cam.zoom = 1; cam.yaw = 0;
   toast('Terug bij de start: Valkhof');
@@ -1259,7 +1283,7 @@ const SKIN_KEY = 'nijmegen3d.skins';
 const CHARACTER_KEY = 'nijmegen3d.character';
 const DEFAULT_CHARACTER = Object.freeze({ shirt: '#1e5aa8', pants: '#172b4d', skin: '#e0b08f', hair: '#2a1d14', hairStyle: 'kort' });
 const SHOP_KEY = 'nijmegen3d.shop';
-const PROGRESS_KEYS = ['nijmegen3d.money', 'nijmegen3d.best', 'nijmegen3d.quests', 'nijmegen3d.kruisjes', 'nijmegen3d.wapens', 'nijmegen3d.loot', SKIN_KEY, SHOP_KEY];
+const PROGRESS_KEYS = ['nijmegen3d.money', 'nijmegen3d.best', 'nijmegen3d.quests', 'nijmegen3d.kruisjes', 'nijmegen3d.wapens', 'nijmegen3d.loot', SKIN_KEY, SHOP_KEY, RESUME_STORAGE_KEY, GANG_STORAGE_KEY, SAFE_HOUSE_STORAGE_KEY];
 let hasExistingGame = false, needsIntro = false, introPlace = null, newGamePlaces = [];
 function storageGet(key) { try { return localStorage.getItem(key); } catch { return null; } }
 function storageSet(key, value) { try { localStorage.setItem(key, value); } catch {} }
@@ -1650,7 +1674,7 @@ function resetProgress() {
   game.reset();
   game.money = 0; game.fries = 0; game.busts = 0; game.friesBoost = false;
   game.saveMoney(); game.resetCrosses();
-  loot?.reset(); weapons.reset(); quests.reset(); syncWeapon();
+  loot?.reset(); weapons.reset(); quests.reset(); gangs?.resetProgress(); syncWeapon();
   ownedSkins = new Set(['standaard', 'nec']);
   if (storageGet(CHARACTER_KEY)) ownedSkins.add('custom');
   saveSkins();
@@ -1739,7 +1763,7 @@ function confirmNewGame() {
 
 let paused = false;
 function closePanels() { document.querySelectorAll('.panel.show').forEach(p => p.classList.remove('show')); paused = false; }
-function openPanel(id) { closePanels(); $(id).classList.add('show'); paused = ['menu', 'newGameConfirm', 'intro', 'shop', 'inventory'].includes(id); }
+function openPanel(id) { closePanels(); $(id).classList.add('show'); paused = ['menu', 'newGameConfirm', 'intro', 'shop', 'inventory', 'changelog'].includes(id); }
 function toggleMenu() { if ($('menu').classList.contains('show')) closePanels(); else openPanel('menu'); }
 
 // ------------------------------------------------------------------ on the home screen
@@ -1779,6 +1803,28 @@ function cycleTime() {
   toast({ ochtend: 'Ochtend', dag: 'Middag', avond: 'Avond', nacht: 'Nacht' }[next[0]] + ' · ' + clockText());
 }
 function toggleCycle() { cycleOn = !cycleOn; applyClock(true); toast(cycleOn ? 'De klok loopt: een dag duurt 24 minuten' : 'De tijd staat stil'); }
+
+function setupReleaseInfo() {
+  const version = `Versie ${GAME_VERSION}`;
+  $('gameVersion').textContent = version;
+  $('changelogVersion').textContent = version;
+  const sections = CHANGELOG.map(entry => {
+    const section = document.createElement('section');
+    const heading = document.createElement('h3');
+    heading.textContent = `${entry.version} · ${entry.title}`;
+    const date = document.createElement('p');
+    date.textContent = entry.date;
+    const list = document.createElement('ul');
+    for (const change of entry.changes) {
+      const item = document.createElement('li'); item.textContent = change; list.appendChild(item);
+    }
+    section.append(heading, date, list);
+    return section;
+  });
+  $('changelogContent').replaceChildren(...sections);
+  for (const id of ['changelogBtn', 'changelogMenu']) $(id).onclick = () => openPanel('changelog');
+  $('changelog').querySelector('.close').onclick = closePanels;
+}
 
 function buildMenus() {
   buildNewGamePlaces();
@@ -1917,6 +1963,14 @@ function setupMultiplayer() {
 
 // ------------------------------------------------------------------ boot
 async function boot(saved) {
+  saved = saved || {};
+  try {
+    const resume = JSON.parse(storageGet(RESUME_STORAGE_KEY) || 'null');
+    const validHouse = SAFE_HOUSES.some(h => h.id === storageGet(SAFE_HOUSE_STORAGE_KEY));
+    const validResume = resume && Number.isFinite(resume.x) && Number.isFinite(resume.z) && resume.x >= 0 && resume.x <= SIZE && resume.z >= 0 && resume.z <= SIZE;
+    const hasSavedPosition = Number.isFinite(saved.x) && Number.isFinite(saved.z);
+    if (validHouse && validResume && !hasSavedPosition) saved = { ...resume, ...saved, x: resume.x, z: resume.z };
+  } catch {}
   const status = $('status'), bar = $('bar');
   hasExistingGame = hasStoredGame(saved);
   const introState = storageGet(INTRO_KEY);
@@ -1974,6 +2028,15 @@ async function boot(saved) {
     weapons = new Weapons(game, scene, { ...sound, tone: (...a) => sound.tone(...a), burst: (...a) => sound.burst(...a), ding: () => sound.ding(), crash: (v) => sound.crash(v), tambourine: (v) => sound.tambourine?.(v) }, { toast, touch: isTouch });
     loot = new Loot(game, scene, sound, weapons, { toast, touch: isTouch, syncWeapon }); game.loot = loot;
     quests = new Quests(game, scene, sound, { toast, touch: isTouch }); game.quests = quests;
+    gangs = new GangSystem(game, scene, sound, {
+      toast,
+      onSafeHouse: () => {
+        game.saveMoney(); weapons.save(); loot.save(); quests.save(); saveSkins(); saveShopInventory(); saveSettings();
+        vehicles.bird.resetEnergy();
+        gangs.saveResume(veh, mode, timeName);
+        $('gangStatus').textContent = gangs.statusText();
+      },
+    });
     loadShopInventory();
     mp = new Multiplayer(scene, {
       toast,
@@ -1984,10 +2047,11 @@ async function boot(saved) {
       getMode: () => mode,
       hasSmartphone: () => ownedCollectibles.has('smartphone'),
       respawnPlayer: () => {
-        setMode('foot', START.x, START.z);
-        veh.place(START.x, START.z, START.h);
+        const point = gangs?.respawnPoint() || { ...START, name: 'het Valkhof' };
+        setMode('foot', point.x, point.z);
+        veh.place(point.x, point.z, point.h ?? START.h);
         cam.init = false; cam.yaw = 0; cam.zoom = 1;
-        toast('Je respawnt bij het Valkhof. Je geld ligt nog waar je viel.');
+        toast(`Je respawnt bij ${point.name}. Je geld ligt nog waar je viel.`);
       },
       onDamage: (amount, attacker) => { sound.crash?.(0.18); toast(`💥 ${attacker} raakt je voor ${amount} schade`); },
       onDeath: () => {
@@ -2071,7 +2135,7 @@ async function boot(saved) {
       startPlaying();
     };
     window.claude?.hot?.snapshot?.(() => ({ mode, x: veh.pos.x, z: veh.pos.z, h: veh.heading, time: timeName }));
-    window.nijmegen = { teleport, setMode, setSkin, applyTime, get veh() { return veh; }, get vehicles() { return vehicles; }, get horses() { return horses; }, get activeHorseSpot() { return activeHorseSpot; }, get skin() { return skin; }, get customCharacter() { return customCharacter; }, cam, get game() { return game; }, get weapons() { return weapons; }, get loot() { return loot; }, get mp() { return mp; }, get windmills() { return windmills; }, get world() { return world; }, scene, camera, THREE, renderer };
+    window.nijmegen = { teleport, setMode, setSkin, applyTime, get veh() { return veh; }, get vehicles() { return vehicles; }, get horses() { return horses; }, get activeHorseSpot() { return activeHorseSpot; }, get skin() { return skin; }, get customCharacter() { return customCharacter; }, cam, get game() { return game; }, get weapons() { return weapons; }, get loot() { return loot; }, get quests() { return quests; }, get gangs() { return gangs; }, get mp() { return mp; }, get windmills() { return windmills; }, get world() { return world; }, scene, camera, THREE, renderer };
     requestAnimationFrame(loop);
   } catch (e) {
     console.error(e);
@@ -2085,7 +2149,7 @@ function loop(now) {
   last = now;
   readInput();
   const locallyDead = !!mp?.dead;
-  if (!paused && !locallyDead) { syncPlayerEffects(); veh.update(dt, input); vehicles.bird.updateEnergy(dt, mode === 'bird', input); game.update(dt, veh, mode); weapons.update(dt, veh, mode); loot.update(dt, veh, mode); quests.tick(dt, veh, mode); updateLandmarks(dt); updateRodeDorp(dt, veh.pos); windmills?.update(dt); effects.update(dt); }
+  if (!paused && !locallyDead) { syncPlayerEffects(); veh.update(dt, input); vehicles.bird.updateEnergy(dt, mode === 'bird', input); game.update(dt, veh, mode); weapons.update(dt, veh, mode); gangs?.update(dt, veh, mode); loot.update(dt, veh, mode); quests.tick(dt, veh, mode); updateLandmarks(dt); updateRodeDorp(dt, veh.pos); windmills?.update(dt); effects.update(dt); }
   mp?.update(dt, veh, mode);
   if (!paused) { heliT -= dt; if (heliT < 0) { heliT = 1; updateHelipad(); } }
   if (!paused) { tickClock(dt); tickWeather(dt); }
@@ -2126,5 +2190,6 @@ addEventListener('resize', () => {
   if ($('map').classList.contains('show')) drawMap();
 });
 
+setupReleaseInfo();
 const hot = window.claude?.hot;
 if (hot?.ready) hot.ready((d) => boot(d || {})); else boot(hot?.data || {});

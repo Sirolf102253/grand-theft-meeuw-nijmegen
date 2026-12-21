@@ -1,0 +1,21 @@
+export const GAME_VERSION = '1.1.0';
+
+export const CHANGELOG = [
+  {
+    version: '1.1.0', date: '2026-12-21', title: 'Bendes, safe houses en release-informatie',
+    changes: [
+      'Drie nieuwe bendes met eigen territorium, kleuren, dialogen en reputatie: Rooie Dorp, Wolfskuil Bende en Kakkersbende Heilig Landstichting.',
+      'Negen benoemde bendeleden, waaronder Jeffrey, Jerry en Rickey, met naamkaartjes en straatveilige spawnpunten.',
+      'Safe houses bij Jelmers huis en Lijsterbesstraat 111: met F rusten, voortgang opslaan, wantedsterren wissen en een respawnpunt instellen.',
+      'Bendes en safe houses zijn zichtbaar op de minimap, grote kaart en in het snel reismenu.',
+      'Een versienummer en dit changelogpaneel op het openingsscherm.',
+    ],
+  },
+  {
+    version: '1.0.0', date: '2026-12-21', title: 'Rode Dorp en draagbaar bosbrandje',
+    changes: [
+      'Meer detailing rond het Esdoornplein en drie buurtwinkels met eigen assortimenten.',
+      'Het unieke wapen Draagbaar bosbrandje met plaatsen, opruimen, animatie en multiplayer-schade.',
+    ],
+  },
+];

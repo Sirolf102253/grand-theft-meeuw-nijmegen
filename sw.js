@@ -1,7 +1,7 @@
 // A small service worker, so the game can be put on the home screen as an app.
 // Pages and code always come from the network first (so you get the newest version);
 // the last copy is kept for when you are offline. The map data is not cached here.
-const CACHE = 'gtm-shell-v2';
+const CACHE = 'gtm-shell-v3';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil((async () => {
   const keys = await caches.keys();
