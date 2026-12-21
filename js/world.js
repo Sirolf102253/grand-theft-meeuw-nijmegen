@@ -326,20 +326,20 @@ const hashStr = (s) => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 
 const hash = (n) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
 
 const wallVert = /* glsl */`
-attribute vec4 aWall;
-varying vec3 vColor; varying vec4 vWall; varying vec3 vN; varying vec3 vPos;
+attribute vec4 aWall; attribute vec2 aGable;
+varying vec3 vColor; varying vec4 vWall; varying vec3 vN; varying vec3 vPos; varying vec2 vGable;
 #include <fog_pars_vertex>
 void main(){
   vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
   gl_Position = projectionMatrix * mvPosition;
   // building parts of the 3D BAG often share a facade plane: give each a fixed, tiny depth priority so they do not flicker
   gl_Position.z -= fract(aWall.w * 0.137) * 3.0e-5 * gl_Position.w;
-  vColor = color; vWall = aWall; vN = normal; vPos = position;
+  vColor = color; vWall = aWall; vN = normal; vPos = position; vGable = aGable;
   #include <fog_vertex>
 }`;
 const wallFrag = /* glsl */`
 uniform vec3 sunDir; uniform vec3 sunCol; uniform vec3 skyCol; uniform vec3 gndCol; uniform float night;
-varying vec3 vColor; varying vec4 vWall; varying vec3 vN; varying vec3 vPos;
+varying vec3 vColor; varying vec4 vWall; varying vec3 vN; varying vec3 vPos; varying vec2 vGable;
 #include <fog_pars_fragment>
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 // an anti-aliased rectangle inside a cell: r = x0, x1, y0, y1
@@ -354,16 +354,22 @@ void main(){
   // the seed is constant per building, but interpolation adds noise that a hash would amplify: round it
   float sd = floor(vWall.w * 4.0 + 0.5);
   float kind = floor(vWall.z + 0.0005), topV = (vWall.z - kind) * 100.0, u = vWall.x, v = vWall.y;
+  vec2 px = fwidth(vec2(u, v));
+  float detailLod = 1.0 - smoothstep(0.06, 0.28, max(px.x, px.y));
+  vec2 gableAA = max(fwidth(vGable), vec2(0.001));
+  vec2 gableEdge = smoothstep(vec2(0.45) - gableAA, vec2(0.45) + gableAA, vGable);
+  float gableMask = gableEdge.x * gableEdge.y;
   vec3 base = vColor;
   vec2 cell = vec2(0.0); vec2 f; float win = 0.0;
   float frame = 0.0, door = 0.0, shop = 0.0, mull = 0.0, stoneM = 0.0, fascia = 0.0;
   if (kind < 0.5) {            // brick house: framed windows, a front door on the ground floor
-    vec2 c0 = vec2(u / 3.0, v / 2.9), aw = fwidth(c0) * 1.2;
+    float bay = 2.75 + 0.55 * hash(vec2(sd, 41.0)), fh = 2.75 + 0.4 * hash(vec2(sd, 42.0));
+    vec2 c0 = vec2(u / bay + hash(vec2(sd, 43.0)), v / fh), aw = fwidth(c0) * 1.2;
     cell = floor(c0); f = fract(c0);
     win = aaBox(f, vec4(0.24, 0.76, 0.34, 0.84), aw);
     frame = aaBox(f, vec4(0.2, 0.8, 0.3, 0.88), aw) - win;
     mull = win * clamp(step(abs(f.x - 0.5), 0.018) + step(abs(f.y - 0.64), 0.022), 0.0, 1.0) * clamp(1.0 - aw.x * 25.0, 0.0, 1.0);
-    float fx = fract(u / 3.0);
+    float fx = f.x;
     if (cell.y < 0.5 && hash(vec2(cell.x, sd)) < 0.34) {
       door = step(0.3, fx) * step(fx, 0.7) * step(v, 2.25);
       frame = max(frame * (1.0 - door), (step(0.26, fx) * step(fx, 0.74) * step(v, 2.4)) - door);
@@ -371,10 +377,12 @@ void main(){
     }
     // a stone sill under each window and a row of upright bricks over it
     stoneM = aaBox(f, vec4(0.17, 0.83, 0.25, 0.3), aw) * (1.0 - door);
-    base = mix(base, base * 0.78, aaBox(f, vec4(0.2, 0.8, 0.88, 0.95), aw) * (1.0 - door));
-    base *= 0.93 + 0.07 * step(0.5, fract(v * 4.0));
+    base = mix(base, base * 0.78, aaBox(f, vec4(0.2, 0.8, 0.88, 0.95), aw) * (1.0 - door) * gableMask);
+    float course = step(0.5, fract(v * 4.0));
+    base *= mix(0.965, 0.93 + 0.07 * course, detailLod);
   } else if (kind < 1.5) {     // apartments / offices: floor bands, shop fronts on the ground floor
-    vec2 c1 = vec2(u / 2.6, v / 3.1), aw = fwidth(c1) * 1.2;
+    float bay = 2.45 + 0.3 * hash(vec2(sd, 44.0)), fh = 2.95 + 0.35 * hash(vec2(sd, 45.0));
+    vec2 c1 = vec2(u / bay + hash(vec2(sd, 46.0)), v / fh), aw = fwidth(c1) * 1.2;
     cell = floor(c1); f = fract(c1);
     win = aaBox(f, vec4(0.1, 0.9, 0.28, 0.9), aw);
     mull = win * step(abs(f.y - 0.72), 0.02) * clamp(1.0 - aw.x * 25.0, 0.0, 1.0);
@@ -450,8 +458,9 @@ void main(){
     if (cell.y < 0.5) { win *= step(1.2, v); }
   } else if (kind > 9.5 && kind < 10.5) {   // police HQ: glazed blue tiles and ribbons of windows of uneven length
     vec2 tt = vec2(u / 1.2, v / 0.6), awt = fwidth(tt) * 1.2;
-    base *= 0.88 + 0.24 * hash(floor(tt) + sd);
-    base = mix(base, base * 0.68, (1.0 - aaBox(fract(tt), vec4(0.03, 0.97, 0.05, 0.95), awt)) * clamp(1.0 - max(awt.x, awt.y) * 2.0, 0.0, 1.0));
+    float tileFade = clamp(1.0 - max(awt.x, awt.y) * 2.0, 0.0, 1.0);
+    base *= 1.0 + (hash(floor(tt) + sd) - 0.5) * 0.24 * tileFade;
+    base = mix(base, base * 0.68, (1.0 - aaBox(fract(tt), vec4(0.03, 0.97, 0.05, 0.95), awt)) * tileFade);
     float fl = floor(v / 3.6), fy = fract(v / 3.6);
     cell = vec2(floor(u / 6.0), fl); f = vec2(fract(u / 6.0), fy);
     float a0 = 0.05 + 0.25 * hash(vec2(cell.x, fl + sd * 3.0)), a1 = 0.95 - 0.3 * hash(vec2(cell.x + 3.0, fl + sd));
@@ -495,7 +504,8 @@ void main(){
       }
     }
   } else if (kind < 2.5) {     // industrial: panels and a band of windows
-    base *= 0.88 + 0.12 * step(0.5, fract(u / 1.1));
+    float panel = step(0.5, fract(u / 1.1));
+    base *= mix(0.94, 0.88 + 0.12 * panel, detailLod);
     cell = floor(vec2(u / 4.0, 1.0)); f = fract(vec2(u / 4.0, v));
     win = step(3.2, v) * step(v, 4.2) * step(0.1, f.x) * step(f.x, 0.9);
   } else if (kind < 3.5) {     // greenhouse glass
@@ -506,6 +516,8 @@ void main(){
     #include <fog_fragment>
     return;
   }
+  win *= gableMask; frame *= gableMask; door *= gableMask; shop *= gableMask;
+  mull *= gableMask; stoneM *= gableMask; fascia *= gableMask;
   // brick bond, visible up close and fading out with distance
   if (kind < 0.5 || (kind > 3.5 && kind < 4.5 && dot(vColor, vec3(0.3, 0.59, 0.11)) < 0.6) || (kind > 5.5 && kind < 9.5) || (kind > 10.5 && kind < 11.5) || (kind < 1.5 && hash(vec2(sd, 3.0)) < 0.35)) {
     vec2 bb = vec2(u / 0.22 + 0.5 * mod(floor(v / 0.075), 2.0), v / 0.075);
@@ -519,32 +531,37 @@ void main(){
   // dark plinth at the foot of the wall, a light cornice or eave board at the top
   if (kind < 1.5 || (kind > 3.5 && kind < 4.5)) {
     base = mix(base, base * 0.55, step(v, 0.45));
-    if (topV > 1.5) { float cor = step(topV - (kind < 0.5 ? 0.22 : 0.5), v); base = mix(base, vec3(0.88, 0.86, 0.81), cor); win *= 1.0 - cor; frame *= 1.0 - cor; }
+    if (topV > 1.5) { float cor = step(topV - (kind < 0.5 ? 0.22 : 0.5), v) * gableMask; base = mix(base, vec3(0.88, 0.86, 0.81), cor); win *= 1.0 - cor; frame *= 1.0 - cor; }
   }
   // balconies on some blocks of flats
   float rail = 0.0;
   if (kind > 0.5 && kind < 1.5 && hash(vec2(sd, 7.0)) < 0.45 && v > 3.4 && topV - v > 1.0) rail = step(f.y, 0.3) * step(0.06, f.x) * step(f.x, 0.94);
+  rail *= gableMask * detailLod;
   if (shop < 0.5) win *= step(0.7, v);
   vec3 lit = base * (amb + sunCol * diff);
   vec3 glass = vec3(0.07, 0.09, 0.12) + skyCol * (0.15 + 0.3 * smoothstep(0.3, 0.95, f.y)) + sunCol * diff * 0.12;
   // some windows show curtains or a lit-up room behind them
-  float cur = step(0.68, hash(cell + sd + 1.7)) * step(shop, 0.5);
+  float cur = mix(0.32, step(0.68, hash(cell + sd + 1.7)), detailLod) * step(shop, 0.5);
   glass = mix(glass, vec3(0.6, 0.54, 0.44) * (amb + sunCol * 0.25), cur * 0.55);
   float on = step(shop > 0.5 ? 0.15 : 0.5, hash(cell + sd)) * night;
   vec3 warm = vec3(1.0, 0.78, 0.45) * (0.8 + 0.8 * hash(cell + sd + 7.3));
   if (shop > 0.5) {
     // a shop interior behind the glass: shelves of goods against a light back wall, dark mullions
-    float row = floor((v - 0.5) / 0.46), fy = fract((v - 0.5) / 0.46), cx = floor(u / 0.24);
-    float hh = hash(vec2(cx, row + sd));
-    vec3 goods = vec3(hash(vec2(cx, row + sd + 1.0)), hash(vec2(cx + 7.0, row + sd)), hash(vec2(cx, row + sd + 3.0))) * 0.55 + 0.25;
-    float item = step(0.14, fy) * step(fy, 0.3 + 0.55 * hh) * step(0.1, fract(u / 0.24)) * step(0.0, row) * step(row, 3.0) * step(0.25, hash(vec2(floor(u / 1.2), sd + row)));
-    vec3 interior = mix(vec3(0.62, 0.59, 0.55) * (0.75 + 0.25 * smoothstep(0.5, 2.6, v)), goods * 0.85, item);
-    interior = mix(interior, vec3(0.45, 0.42, 0.38), step(fy, 0.08) * step(0.0, row) * step(row, 3.5));
-    vec3 refl = skyCol * (0.5 + 0.3 * smoothstep(0.4, 3.0, v)) + 0.2 * smoothstep(0.4, 0.5, fract(u * 0.4 + v * 0.3 + sd)) * smoothstep(0.6, 0.5, fract(u * 0.4 + v * 0.3 + sd));
+    vec3 interior = vec3(0.62, 0.59, 0.55) * (0.75 + 0.25 * smoothstep(0.5, 2.6, v));
+    if (detailLod > 0.01) {
+      float row = floor((v - 0.5) / 0.46), fy = fract((v - 0.5) / 0.46), cx = floor(u / 0.24);
+      float hh = hash(vec2(cx, row + sd));
+      vec3 goods = vec3(hash(vec2(cx, row + sd + 1.0)), hash(vec2(cx + 7.0, row + sd)), hash(vec2(cx, row + sd + 3.0))) * 0.55 + 0.25;
+      float item = step(0.14, fy) * step(fy, 0.3 + 0.55 * hh) * step(0.1, fract(u / 0.24)) * step(0.0, row) * step(row, 3.0) * step(0.25, hash(vec2(floor(u / 1.2), sd + row))) * detailLod;
+      interior = mix(interior, goods * 0.85, item);
+      interior = mix(interior, vec3(0.45, 0.42, 0.38), step(fy, 0.08) * step(0.0, row) * step(row, 3.5) * detailLod);
+    }
+    vec3 refl = skyCol * (0.5 + 0.3 * smoothstep(0.4, 3.0, v)) + 0.2 * smoothstep(0.4, 0.5, fract(u * 0.4 + v * 0.3 + sd)) * smoothstep(0.6, 0.5, fract(u * 0.4 + v * 0.3 + sd)) * detailLod;
     glass = mix(interior * interior * (0.5 + 0.4 * (amb.r + amb.g + amb.b) / 3.0), refl * refl, 0.26);
     warm = interior * interior * 1.6;
     mull = shop * (1.0 - step(0.025, min(fract(u / 1.9), 1.0 - fract(u / 1.9)))) ;
   }
+  mull *= detailLod;
   vec3 col = mix(lit, mix(glass, warm, on), win);
   vec3 frameCol = shop > 0.5 ? vec3(0.14, 0.14, 0.15) : (kind > 7.5 && kind < 8.5 ? vec3(0.85, 0.42, 0.12) : vec3(0.9, 0.88, 0.84));
   col = mix(col, frameCol * (amb + sunCol * diff), clamp(frame + mull, 0.0, 1.0));
@@ -1330,7 +1347,7 @@ export class World {
   buildBuildings(t) {
     const T = this.terrain;
     const extraMeshes = [];
-    const W = { pos: [], nor: [], col: [], wall: [] };
+    const W = { pos: [], nor: [], col: [], wall: [], gable: [] };
     const R = { pos: [], nor: [], uv: [], col: [] };
     const G = { pos: [], nor: [], uv: [], col: [] };
     const roofCol = new THREE.Color();
@@ -1361,6 +1378,7 @@ export class World {
         W.nor.push(nx, 0, nz);
         W.col.push(col.r, col.g, col.b);
         W.wall.push(U[k * 2], U[k * 2 + 1], kind, seed);
+        W.gable.push(1000, 1000);
       }
       return u0 + len;
     };
@@ -1455,13 +1473,18 @@ export class World {
           u = pushWall(a[0], a[1], bb[0], bb[1], bottom, b.eave, b.eave, u, b.ground, kind + Math.min(99, b.eave - b.ground) / 100, seed, c);
         }
         // gable triangles (as wall)
+        const gableStarts = [0, Math.hypot(Q[1][0] - Q[0][0], Q[1][1] - Q[0][1]) + Math.hypot(Q[2][0] - Q[1][0], Q[2][1] - Q[1][1])];
+        let gableIndex = 0;
         for (const [a, bb, m] of [[Q[0], Q[1], m01], [Q[2], Q[3], m23]]) {
           const dx = bb[0] - a[0], dz = bb[1] - a[1], len = Math.hypot(dx, dz);
-          const nx = -dz / len, nz = dx / len;
+          const nx = -dz / len, nz = dx / len, u0 = gableStarts[gableIndex++];
           const P = [[a[0], b.eave, a[1]], [bb[0], b.eave, bb[1]], [m[0], ridgeY, m[1]]];
-          const U = [[0, b.eave - b.ground], [len, b.eave - b.ground], [len / 2, ridgeY - b.ground]];
+          const U = [[u0, b.eave - b.ground], [u0 + len, b.eave - b.ground], [u0 + len / 2, ridgeY - b.ground]];
+          const rise = Math.max(0, ridgeY - b.eave), edge = len * rise / (Math.hypot(len / 2, rise) || 1);
+          const D = [[0, edge], [edge, 0], [0, 0]];
+          const wallKind = kind + Math.min(99, ridgeY - b.ground) / 100;
           for (let k = 0; k < 3; k++) {
-            W.pos.push(...P[k]); W.nor.push(nx, 0, nz); W.col.push(c.r, c.g, c.b); W.wall.push(U[k][0], U[k][1], kind, seed);
+            W.pos.push(...P[k]); W.nor.push(nx, 0, nz); W.col.push(c.r, c.g, c.b); W.wall.push(U[k][0], U[k][1], wallKind, seed); W.gable.push(...D[k]);
           }
         }
         const e = b.eave, r = ridgeY;
@@ -1574,6 +1597,7 @@ export class World {
       g.setAttribute('normal', new THREE.Float32BufferAttribute(W.nor, 3));
       g.setAttribute('color', new THREE.Float32BufferAttribute(W.col, 3));
       g.setAttribute('aWall', new THREE.Float32BufferAttribute(W.wall, 4));
+      g.setAttribute('aGable', new THREE.Float32BufferAttribute(W.gable, 2));
       g.computeBoundingSphere();
       meshes.push(new THREE.Mesh(g, this.wallMat));
     }
