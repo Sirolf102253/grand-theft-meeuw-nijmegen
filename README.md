@@ -404,7 +404,7 @@ Een paar dingen die handig zijn om te weten:
 ## Roadmap
 
 - **Meeuwpoep verder uitbreiden.** De eerste speelbare versie heeft een gericht projectiel, zichtbare spatten en gevalideerde multiplayer-hits. Een latere release kan meer projectielvariatie en extra slapstick-effecten toevoegen.
-- **Roadmap #22 — joinbaar persistent world (voorstel).** Een gedeelde wereld die spelers kunnen joinen en waarvan de world-state ook na het verlaten van een sessie behouden blijft. De huidige code ondersteunt al kamers met maximaal 12 spelers via peer-to-peer, de Claude-room en BroadcastChannel, maar heeft geen eigen server of persistente world-state. Hiervoor is nog een gezaghebbende backend en synchronisatie van wereld- en spelerstatus nodig; dit is dus nog niet werkend.
+- **Roadmap persistent world (voorstel, eerder roadmap #22).** Een gedeelde wereld die spelers kunnen joinen en waarvan de world-state ook na het verlaten van een sessie behouden blijft. De huidige code ondersteunt al kamers met maximaal 12 spelers via peer-to-peer, de Claude-room en BroadcastChannel, maar heeft geen eigen server of persistente world-state. Hiervoor is nog een gezaghebbende backend en synchronisatie van wereld- en spelerstatus nodig; dit is dus nog niet werkend.
 
 ## Bekende beperkingen en ideeën
 
