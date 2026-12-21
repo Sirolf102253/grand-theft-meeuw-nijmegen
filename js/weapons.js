@@ -21,8 +21,10 @@ export const WEAPONS = {
   knuppel: { name: 'Honkbalknuppel', icon: '🏏', reach: 2.3, power: 2.0, heat: 0.8, blood: 1, from: 'de sportvelden bij De Goffert' },
   pistool: { name: 'Pistool', icon: '🔫', gun: true, heat: 1.1, blood: 2, from: 'het Kronenburgerpark' },
   discodel: { name: 'Discodel', icon: '🪩', ranged: true, disco: true, heat: 0.2, from: 'Cafetaria Keizer Karelplein' },
+  bosbrandje: { name: 'Draagbaar bosbrandje', icon: '🔥', area: 6, campfire: true, heat: 0.2, cooldown: 1.1, from: 'Bosbrandje & Co op het Esdoornplein' },
+  schaamhaarjoint: { name: 'Schaamhaarjoint', icon: '💨', reach: 2.15, power: 0.8, heat: 0.2, cooldown: 0.7, from: 'het Kronenburgerpark bij de Kruittoren' },
 };
-const ORDER = ['vuist', 'boksbeugel', 'ketting', 'voorhamer', 'dubbelloop', 'gladiool', 'kip', 'menukaart', 'kanon', 'tamboerijn', 'discodel', 'knuppel', 'gladius', 'keukenmes', 'broodmes', 'zakmes', 'vlindermes', 'pistool'];
+const ORDER = ['vuist', 'boksbeugel', 'ketting', 'voorhamer', 'dubbelloop', 'gladiool', 'kip', 'menukaart', 'kanon', 'tamboerijn', 'discodel', 'bosbrandje', 'knuppel', 'gladius', 'keukenmes', 'broodmes', 'zakmes', 'vlindermes', 'pistool', 'schaamhaarjoint'];
 export const LOOT_WEAPONS = ['boksbeugel', 'ketting', 'voorhamer', 'dubbelloop', 'gladiool', 'kip', 'kanon', 'menukaart', 'knuppel', 'gladius', 'pistool'];
 // the gladius always lies where the Romans were; which one changes every visit
 export const ROMAN_SITES = [['het Valkhof', 12290, 10075], ['het Kops Plateau', 13977, 11255], ['het Romeinse amfitheater op de Hunerberg', 12881, 11151],
@@ -31,9 +33,39 @@ const ROMAN = ROMAN_SITES[Math.floor(Math.random() * ROMAN_SITES.length)];
 WEAPONS.gladius.from = ROMAN[0] + ' (een Romeinse plek, elke keer een andere)';
 // where the rare ones lie, waiting to be found
 const SPOTS = [['gladiool', 12016, 10836], ['kip', 9870, 12417], ['kanon', 11801, 10119], ['gladius', ROMAN[1], ROMAN[2]], ['menukaart', 12283, 10255],
-  ['discodel', 11507, 10642], ['knuppel', 10125, 13045], ['pistool', 11432, 10152]];
+  ['discodel', 11507, 10642], ['knuppel', 10125, 13045], ['pistool', 11432, 10152], ['schaamhaarjoint', 11380, 10170]];
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
+const JOINT_GREEN = '#39ff6a';
+const JOINT_EFFECT_TIME = 4;
+const greenMaterial = (material) => {
+  const clone = material.clone();
+  clone.vertexColors = false;
+  if (clone.color) clone.color.set(JOINT_GREEN);
+  return clone;
+};
+const setPersonGreen = (mesh, active) => {
+  mesh.traverse(o => {
+    if (!o.isMesh) return;
+    if (active) {
+      if (o.userData.jointOriginalMaterial) return;
+      o.userData.jointOriginalMaterial = o.material;
+      o.material = Array.isArray(o.material) ? o.material.map(greenMaterial) : greenMaterial(o.material);
+    } else if (o.userData.jointOriginalMaterial) {
+      for (const material of Array.isArray(o.material) ? o.material : [o.material]) material.dispose();
+      o.material = o.userData.jointOriginalMaterial;
+      delete o.userData.jointOriginalMaterial;
+    }
+  });
+};
 const lam = (c) => new THREE.MeshLambertMaterial({ color: c });
+const removeGroup = (scene, group) => {
+  scene.remove(group);
+  group.traverse(o => {
+    o.geometry?.dispose();
+    if (Array.isArray(o.material)) for (const material of o.material) material.dispose();
+    else o.material?.dispose();
+  });
+};
 
 export function weaponMesh(id) {
   const g = new THREE.Group();
@@ -57,6 +89,16 @@ export function weaponMesh(id) {
   } else if (id === 'pistool') {
     add(new THREE.BoxGeometry(0.05, 0.08, 0.26), lam(0x1d1f22), 0, -0.62, 0.1);
     add(new THREE.BoxGeometry(0.045, 0.14, 0.06), lam(0x2a2c30), 0, -0.68, 0.0);
+  } else if (id === 'schaamhaarjoint') {
+    add(new THREE.CylinderGeometry(0.055, 0.055, 0.52, 10), lam(0xf1e6c8), 0, -0.62, 0, Math.PI / 2);
+    add(new THREE.CylinderGeometry(0.057, 0.057, 0.14, 10), lam(0xc89b5a), 0, -0.62, -0.28, Math.PI / 2);
+    add(new THREE.CylinderGeometry(0.058, 0.058, 0.08, 10), lam(0x557a46), 0, -0.62, 0.25, Math.PI / 2);
+    const smoke = [];
+    for (let k = 0; k < 3; k++) {
+      const puff = add(new THREE.IcosahedronGeometry(0.07 + k * 0.025, 1), new THREE.MeshBasicMaterial({ color: 0xdde4df, transparent: true, opacity: 0.42 - k * 0.08, depthWrite: false }), (k - 1) * 0.06, -0.42 - k * 0.12, 0.25);
+      smoke.push(puff);
+    }
+    g.userData.smoke = smoke;
   } else if (id === 'boksbeugel') {
     add(new THREE.BoxGeometry(0.24, 0.12, 0.12), lam(0xb8c0c8), 0, -0.72, 0.08);
     for (const x of [-0.08, 0, 0.08]) add(new THREE.TorusGeometry(0.045, 0.015, 5, 8), lam(0xd8dde2), x, -0.78, 0.12);
@@ -78,6 +120,23 @@ export function weaponMesh(id) {
     for (let k = 0; k < 4; k++) add(new THREE.BoxGeometry(0.09, 0.03, 0.06), lam(k % 2 ? 0xf28a3a : 0xf2b8c8), 0, -0.63, -0.08 + k * 0.08);
     add(new THREE.BoxGeometry(0.14, 0.04, 0.48), lam(0xf4f1ea), 0, -0.74, 0.08);
     del.userData.del = true;
+  } else if (id === 'bosbrandje') {
+    const metal = lam(0x3d4245), log = lam(0x6b3f24);
+    add(new THREE.CylinderGeometry(0.24, 0.18, 0.28, 10, 1, true), metal, 0, -0.72, 0);
+    const rim = add(new THREE.TorusGeometry(0.24, 0.025, 6, 14), metal, 0, -0.58, 0);
+    rim.rotation.x = Math.PI / 2;
+    for (let k = 0; k < 3; k++) {
+      const piece = add(new THREE.CylinderGeometry(0.045, 0.045, 0.42, 7), log, 0, -0.61 + k * 0.035, 0, Math.PI / 2);
+      piece.rotation.y = k * Math.PI / 3;
+    }
+    const handle = add(new THREE.TorusGeometry(0.28, 0.025, 6, 16, Math.PI), metal, 0, -0.5, 0);
+    handle.rotation.z = 0;
+    const flames = [];
+    for (let k = 0; k < 3; k++) {
+      const flame = add(new THREE.ConeGeometry(0.09, 0.34 + k * 0.06, 7), new THREE.MeshBasicMaterial({ color: k === 1 ? 0xffd45a : 0xff6a1a, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }), (k - 1) * 0.1, -0.35 - k * 0.025, 0);
+      flames.push(flame);
+    }
+    g.userData.flames = flames;
   } else if (id === 'menukaart') {
     add(new THREE.BoxGeometry(0.06, 0.48, 0.34), lam(0x454a50), 0, -0.82, 0.06);
     add(new THREE.BoxGeometry(0.065, 0.4, 0.26), lam(0xd8cfb4), 0, -0.82, 0.06);
@@ -107,11 +166,11 @@ export function weaponMesh(id) {
   return g;
 }
 
-const FORWARD_GRIP = new Set(['pistool', 'dubbelloop', 'kanon', 'discodel']);
+const FORWARD_GRIP = new Set(['pistool', 'dubbelloop', 'kanon', 'discodel', 'schaamhaarjoint']);
 export function weaponForHand(id, direction = 1) {
   if (id === 'vuist') return null;
   const mesh = weaponMesh(id), wrap = new THREE.Group();
-  wrap.add(mesh); wrap.userData.id = id;
+  wrap.add(mesh); wrap.userData.id = id; wrap.userData.flames = mesh.userData.flames || []; wrap.userData.smoke = mesh.userData.smoke || [];
   mesh.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(mesh);
   if (FORWARD_GRIP.has(id)) {
@@ -156,6 +215,8 @@ export class Weapons {
     this.cur = 'vuist'; this.cool = 0; this.swing = 0; this.held = null; this.heldOn = null; this.heldId = null; this.heldHand = null;
     this.pickups = SPOTS.map(([id, x, z]) => ({ id, x, z }));
     this.shots = [];
+    this.campfires = [];
+    this.greened = new Map();
     this.t = 0;
   }
   save() { try { localStorage.setItem('nijmegen3d.wapens', JSON.stringify([...this.owned])); } catch {} }
@@ -163,10 +224,13 @@ export class Weapons {
     if (this.held) this.held.parent?.remove(this.held);
     for (const q of this.pickups) if (q.mesh) this.scene.remove(q.mesh);
     for (const o of [...this.shots, ...(this.drops || []), ...(this.splats || [])]) this.scene.remove(o.m);
+    for (const campfire of [...this.campfires]) this.removeCampfire(campfire);
+    for (const p of this.greened.keys()) setPersonGreen(p.mesh, false);
+    this.greened.clear();
     this.owned = new Set(['vuist']); this.cur = 'vuist';
     this.cool = 0; this.swing = 0; this.held = null; this.heldOn = null; this.heldId = null; this.heldHand = null;
     this.pickups = SPOTS.map(([id, x, z]) => ({ id, x, z }));
-    this.shots = []; this.drops = []; this.splats = [];
+    this.shots = []; this.drops = []; this.splats = []; this.campfires = [];
     this.save();
   }
   get info() { return WEAPONS[this.cur]; }
@@ -234,6 +298,10 @@ export class Weapons {
     this.cool = w.ranged ? 0.6 : (w.cooldown || 0.45);
     this.swingDuration = w.swingTime || 0.3; this.swing = this.swingDuration;
     const fx = Math.sin(player.heading), fz = Math.cos(player.heading);
+    if (w.campfire) {
+      if (this.useCampfire(player, fx, fz, w)) this.multiplayer?.attack(player, this.cur, w);
+      return;
+    }
     this.multiplayer?.attack(player, this.cur, w);
     if (w.gun) {
       // a shot: the first person in the line of fire within 45 m goes down, bleeding a little
@@ -303,15 +371,20 @@ export class Weapons {
       if (d > w.reach || d < 0.01 || Math.abs(p.pos.y - player.pos.y) > 2) continue;
       if ((dx * fx + dz * fz) / d < 0.35) continue;
       hit++;
-      if (p.type !== 'nuilert') punishable = true;
+      if (p.type !== 'nuilert' && !p.foe && !p.side) punishable = true;       // a gang fight is their own business
       const msg = p.type === 'nuilert' ? pick(['Teruggemeppt! Nuilert gaat even liggen', 'BONK! De Nuilert had dit verdiend', 'Nuilert uitgeschakeld. De politie doet niets']) :
         this.cur === 'kip' ? pick(['PIEP!', 'Geslagen met een rubberen kip. Dit gebeurt echt.', 'Pok pok PIEP']) :
         this.cur === 'gladiool' ? pick(['Bloemetje!', 'Gladiolen in je gezicht', 'Vierdaagse-groeten!']) :
         this.cur === 'gladius' ? pick(['Voor Noviomagus!', 'Veni, vidi, ploink', 'Romeinse les']) :
         this.cur === 'knuppel' ? pick(['Homerun!', 'BONK', 'Die komt hard aan']) :
         this.cur === 'menukaart' ? pick(['KLETS! Deze menukaart weegt lood', 'Vandaag op de kaart: een loodzware dreun', 'Gelamineerd, keihard en loodzwaar', 'Wilt u ook het dessert? De kaart is zwaarder dan de kok']) :
+        this.cur === 'schaamhaarjoint' ? pick(['Hatsjie! Groene rook, wegwezen!', 'Schaamhaarjoint! Je wordt groen van de rook.', 'Pffft! Groene rook jaagt iedereen weg.']) :
         pick(['Au!', 'Hé! Waar was dat voor nodig?', 'Ik bel de politie!', 'Mijn bril!', 'Hé gek! Wa doede nou?', 'Au! Bende nie goed wijs, jong?', 'Ik bel de pliesie, heur!', 'Mien bril, jong!']);
-      this.knock(p, dx / d, dz / d, w.power, msg);
+      if (this.cur === 'schaamhaarjoint' && p.state !== 'down') {
+        p.state = 'flee'; p.t = JOINT_EFFECT_TIME; p.chase = false; p.mesh.rotation.x = 0;
+        setPersonGreen(p.mesh, true); this.greened.set(p, JOINT_EFFECT_TIME);
+        if (msg && Math.random() < 0.7) this.api.toast(msg);
+      } else this.knock(p, dx / d, dz / d, w.power, msg);
       if (w.blood) this.blood(p.pos, w.blood);
     }
     if (this.cur === 'kip') this.sound.tone?.('square', 1400, 2200, 0.18, 0.25);
@@ -319,6 +392,71 @@ export class Weapons {
       this.sound.crash?.(0.12 * (this.cur === 'menukaart' ? 3 : this.cur === 'gladius' ? 2 : 1));
       if (punishable) g.addHeat(w.heat);
     } else this.sound.tone?.('sine', 300, 120, 0.08, 0.08);
+  }
+  removeCampfire(campfire) {
+    removeGroup(this.scene, campfire.grp);
+    const index = this.campfires.indexOf(campfire);
+    if (index >= 0) this.campfires.splice(index, 1);
+  }
+  useCampfire(player, fx, fz, w) {
+    const g = this.game;
+    if (this.campfires.length) {
+      const campfire = this.campfires[0];
+      const distance = Math.hypot(player.pos.x - campfire.x, player.pos.z - campfire.z);
+      if (distance < 3.2) {
+        this.removeCampfire(campfire);
+        this.api.toast('🔥 Bosbrandje opgeruimd en weer draagbaar.');
+        this.sound.tone?.('sine', 420, 180, 0.12, 0.12);
+      } else this.api.toast('Loop naar je bosbrandje om het op te ruimen.');
+      return false;
+    }
+    const x = player.pos.x + fx * 1.8, z = player.pos.z + fz * 1.8;
+    const y = g.world.surfaceAt(x, z, player.pos.y + 3);
+    const group = new THREE.Group(), mesh = weaponMesh('bosbrandje');
+    mesh.updateMatrixWorld(true);
+    const bounds = new THREE.Box3().setFromObject(mesh);
+    mesh.position.y -= bounds.min.y;
+    group.add(mesh);
+    group.position.set(x, y + 0.03, z);
+    const light = new THREE.PointLight(0xff8a3a, 80, 11, 2);
+    light.position.y = 1.1;
+    group.add(light);
+    const smoke = [];
+    for (let k = 0; k < 4; k++) {
+      const puff = new THREE.Mesh(new THREE.IcosahedronGeometry(0.18, 1), new THREE.MeshLambertMaterial({ color: 0x65605c, transparent: true, opacity: 0.3, depthWrite: false }));
+      group.add(puff); smoke.push(puff);
+    }
+    this.scene.add(group);
+    const campfire = { grp: group, mesh, light, smoke, t: 12, x, z, radius: w.area };
+    this.campfires.push(campfire);
+    let nearby = 0;
+    for (const p of g.peds) if (p.state !== 'down' && Math.hypot(p.pos.x - x, p.pos.z - z) < w.area) { p.state = 'flee'; p.t = Math.max(p.t, 2); nearby++; }
+    if (nearby) g.addHeat(w.heat);
+    this.sound.tone?.('sawtooth', 110, 55, 0.22, 0.12);
+    this.api.toast('🔥 Draagbaar bosbrandje uitgezet · G ruimt het weer op.');
+    return true;
+  }
+  updateCampfires(dt, player) {
+    for (const campfire of [...this.campfires]) {
+      campfire.t -= dt;
+      const flames = campfire.mesh.userData.flames || [];
+      flames.forEach((flame, k) => { flame.scale.y = 0.8 + Math.sin(this.t * 13 + k * 2.1) * 0.25; flame.rotation.y += dt * (1.5 + k * 0.4); });
+      campfire.light.intensity = 75 + Math.sin(this.t * 17) * 12;
+      campfire.smoke.forEach((puff, k) => {
+        const phase = (this.t * 0.28 + k / campfire.smoke.length) % 1;
+        puff.position.set(Math.sin(this.t + k) * 0.14, 0.85 + phase * 2.1, Math.cos(this.t * 0.7 + k) * 0.14);
+        puff.scale.setScalar(0.65 + phase * 1.5);
+        puff.material.opacity = (1 - phase) * 0.32;
+      });
+      for (const p of this.game.peds) if (p.state !== 'down' && Math.hypot(p.pos.x - campfire.x, p.pos.z - campfire.z) < campfire.radius) { p.state = 'flee'; p.t = Math.max(p.t, 1.5); }
+      if (campfire.t <= 0) {
+        const near = Math.hypot(player.pos.x - campfire.x, player.pos.z - campfire.z) < 20;
+        this.removeCampfire(campfire);
+        if (near) this.api.toast('Het vuur is uitgebrand · G zet het draagbare korfje opnieuw neer.');
+      }
+    }
+    const heldFlames = this.held?.userData.flames || [];
+    heldFlames.forEach((flame, k) => { flame.scale.y = 0.8 + Math.sin(this.t * 13 + k * 2.1) * 0.25; flame.rotation.y += dt * (1.5 + k * 0.4); });
   }
   flash(player, fx, fz) {
     const f = new THREE.Mesh(new THREE.SphereGeometry(0.18, 6, 4), new THREE.MeshBasicMaterial({ color: 0xffd060 }));
@@ -345,6 +483,11 @@ export class Weapons {
   }
   update(dt, player, mode) {
     const g = this.game;
+    for (const [p, remaining] of this.greened) {
+      const t = remaining - dt;
+      if (t > 0) this.greened.set(p, t);
+      else { setPersonGreen(p.mesh, false); this.greened.delete(p); }
+    }
     if (this.disco) {
       const d = this.disco;
       d.t -= dt; d.grp.rotation.y += dt * 1.6;
@@ -363,6 +506,7 @@ export class Weapons {
       if (sp.t > 30) { this.scene.remove(sp.m); sp.m.geometry.dispose(); sp.m.material.dispose(); this.splats.splice(this.splats.indexOf(sp), 1); }
     }
     this.t += dt; this.cool -= dt;
+    this.updateCampfires(dt, player);
     if (mode === 'foot') {
       this.equip(player);
       if (this.swing > 0) {

@@ -1,3 +1,5 @@
+import { RU_STUDY, STUDY_ITEMS } from './campusData.js';
+
 export const SHOP_GROUPS = {
   food: 'Eten & drinken',
   sport: 'Sport & fiets',
@@ -5,6 +7,7 @@ export const SHOP_GROUPS = {
   style: 'Kleding & accessoires',
   collect: 'Verzamelen',
   weapons: 'Wapens & feest',
+  study: 'Studie & skills',
 };
 
 const energy = (id, name, icon, price, duration, description) => ({
@@ -65,6 +68,25 @@ const WATCH = accessory('watch', 'Polshorloge', '⌚', 65, 'Een klassiek horloge
 const BOOK = collect('book', 'Nijmeegs stripboek', '📚', 30, 'Een strip over de stad en zijn meeuwen.');
 const OLD_GULL = collect('old_gull', 'Antieke meeuw', '🕊️', 50, 'Een zeldzaam verzamelobject met een lokale historie.');
 const MINI_BRIDGE = collect('mini_bridge', 'Miniatuur Waalbrug', '🌉', 40, 'De Waalbrug in het klein.');
+const BOSBRANDJE = weapon('bosbrandje', 'Draagbaar bosbrandje', '🔥', 60, 'Een vuurkorfje met houtblokken en slapstickvlammen. G zet het neer of ruimt het weer op; iedereen springt er vrolijk van weg.');
+const RODE_DORP_SHOPS = {
+  'de rooie pannen': [
+    energy('rooie_pannenbol', 'Rooie-pannenbol', '🍞', 3, 45, 'Een bol met een krokant korstje, vers uit de buurtbakkerij.'),
+    energy('esdoorn_appeltaart', 'Esdoornappeltaart', '🍎', 4, 55, 'Appeltaart met kaneel van het Esdoornplein.'),
+    collect('rode_dakpan', 'Miniatuur rode dakpan', '🟥', 12, 'Een miniatuur van de hergebruikte pannen van ‘t Rooie Dorp.'),
+  ],
+  'esdoorn & zo': [
+    energy('buurtlimonade', 'Buurtlimonade', '🥤', 3, 35, 'Frisse limonade van de buurtwinkel.'),
+    collect('esdoornblaadje', 'Gouden esdoornblaadje', '🍁', 8, 'Een goudkleurig blad van de pleinbomen.'),
+    collect('rode_dorp_puzzel', 'Rode Dorp-puzzel', '🧩', 18, 'Een puzzel van de rode daken rond het Esdoornplein.'),
+  ],
+  'bosbrandje & co': [
+    BOSBRANDJE,
+    BACKPACK,
+    energy('marshmallows', 'Marshmallows', '🍡', 4, 40, 'Om boven je draagbare bosbrandje te roosteren.'),
+    collect('esdoorn_hout', 'Geurblokje esdoornhout', '🪵', 6, 'Een geurig blokje voor het vuurkorfje; alleen in de game.'),
+  ],
+};
 
 const SKIN_ITEMS = [
   outfit('geel', 'Nijmeegs geel', '👕', 60, 'Een geel shirt, een gele broek en een bijpassende fiets.'),
@@ -691,7 +713,10 @@ export function itemsForShop(shop) {
   if (cached) return cached;
   const category = shop[6], name = shop[7] || '';
   let items;
-  if (name.trim().toLowerCase() === 'nijmeegs jopie') {
+  const custom = shop === RU_STUDY.shop || name.trim().toLowerCase() === RU_STUDY.name.toLowerCase() ? STUDY_ITEMS : RODE_DORP_SHOPS[name.trim().toLowerCase()];
+  if (custom) {
+    items = [...custom];
+  } else if (name.trim().toLowerCase() === 'nijmeegs jopie') {
     items = [...JOPIE_ITEMS];
   } else if (category === 'lingerie' || /hunkem|lingerie/i.test(name)) {
     items = [...LINGERIE_ITEMS];

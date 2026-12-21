@@ -5,6 +5,7 @@ Een open-world browsergame van Nijmegen en omstreken, in de geest van GTA maar d
 - Gebied: 17 × 17 km, RD x 176000–193000 en y 422000–439000.
 - Techniek: Three.js r170 via een importmap, ES-modules zonder build-stap. De speler en auto gebruiken GLB-modellen uit Blender met een procedurele fallback. Alle geluid wordt met Web Audio gemaakt, er zijn geen geluidsbestanden.
 - Taal van het spel: Nederlands, met een vleugje Nimweegs.
+- Actuele release: **1.9.0**; zie [CHANGELOG.md](CHANGELOG.md) voor de wijzigingen.
 
 ## Inhoud
 
@@ -19,7 +20,8 @@ Een open-world browsergame van Nijmegen en omstreken, in de geest van GTA maar d
 9. [Code](#code)
 10. [Ontwikkelen en testen](#ontwikkelen-en-testen)
 11. [Uitrollen](#uitrollen)
-12. [Bekende beperkingen en ideeën](#bekende-beperkingen-en-ideeën)
+12. [Roadmap](#roadmap)
+13. [Bekende beperkingen en ideeën](#bekende-beperkingen-en-ideeën)
 
 ## Spelen
 
@@ -37,7 +39,16 @@ python3 -m http.server 8000
 
 Op een telefoon zet je het spel op je startscherm met de knop **📲 Op startscherm zetten** op het openingsscherm of in het menu. In Chrome en op Android vraagt de browser het dan zelf; op iPhone en iPad legt het spel uit hoe het via Delen werkt. Het spel start daarna schermvullend, met een eigen icoon. `manifest.webmanifest`, de iconen en de service worker (`sw.js`, die code altijd eerst vers ophaalt) staan naast `index.html`.
 
-Het introscherm laat je in het centrum beginnen, of op een van de plekken onder "Of begin bij". Nieuwe spelers krijgen eerst de korte intro over de beet van een radioactieve meeuw. Bestaande spelers kunnen met **Doorgaan** verder spelen. Via **Nieuwe game**, op het title screen of in het menu, wis je na bevestiging je geld, gekochte skins, wapens, upgrades, accessoires, verzamelitems, klussen, kruisjes, friet en records; je instellingen, multiplayerinstellingen en je zelfgemaakte character blijven bewaard. In de intro maak je met **Maak je character** je eigen shirt, broek, huidskleur, haarkleur en kapsel, met een live voorbeeld. De standaardoutfit is **Nijmeegs blauw**. Met **Startlocatie** kies je waar je lopend begint: standaard bij het Valkhof, op een van de bekende plekken in Nijmegen en omstreken, of op een verrassingslocatie.
+Het introscherm laat je in het centrum beginnen, of op een van de plekken onder "Of begin bij". Nieuwe spelers krijgen eerst de korte intro over de beet van een radioactieve meeuw. Bestaande spelers kunnen met **Doorgaan** verder spelen. Via **Nieuwe game**, op het title screen of in het menu, wis je na bevestiging je geld, gekochte skins, wapens, upgrades (inclusief RU-skills), accessoires, verzamelitems, klussen, kruisjes, friet, records, bendereputatie, safe houses en gevonden gym-geheimen; je instellingen, multiplayerinstellingen en je zelfgemaakte character blijven bewaard. In de intro maak je met **Maak je character** je eigen shirt, broek, huidskleur, haarkleur en kapsel, met een live voorbeeld. De standaardoutfit is **Nijmeegs blauw**. Met **Startlocatie** kies je waar je lopend begint: standaard bij het Valkhof, op een van de bekende plekken in Nijmegen en omstreken, of op een verrassingslocatie.
+
+### Je spel overzetten naar een ander apparaat
+
+Je voortgang staat in de browser waarin je speelt (`localStorage`). Met **Spel overzetten**, op het startscherm en in het menu, neem je hem mee, bijvoorbeeld van je telefoon naar je pc:
+
+- **Code:** kies op je telefoon **Maak een code** en vul die op je pc in. Beide apparaten moeten open staan. Het spel gaat versleuteld en rechtstreeks van browser naar browser; openbare relays brengen de twee alleen met elkaar in contact. Op sommige netwerken lukt dat niet, gebruik dan de link.
+- **Link:** **Deel een link** maakt een link waar je hele spel in zit, achter het `#`, zodat hij niet naar de webserver gaat. Wie de link heeft, kan je spel overnemen, dus stuur hem alleen naar jezelf.
+
+Voordat er iets wordt vervangen, zie je welk spel is gevonden en welk spel er al staat. Het is een kopie op dat moment: daarna lopen de apparaten niet gelijk. Een klus waar je mee bezig bent en je sterren gaan niet mee; beeldkwaliteit en geluid blijven per apparaat. De code staat in `transfer.js`.
 
 ## Besturing
 
@@ -50,10 +61,10 @@ Het introscherm laat je in het centrum beginnen, of op een van de plekken onder 
 | Boot | als de auto, alleen op water | joystick, Turbo, Stop |
 | Vliegtuig | W stijgen, S dalen, A/D bochten, Shift vol gas, Ctrl langzaam | joystick, Gas, Rem |
 | Traumaheli | Spatie/E stijgen, Ctrl/Q dalen, W/S vooruit en achteruit, A/D draaien, Shift snel | joystick, knoppen |
-| Meeuw | Spatie flappen, sturen als het vliegtuig, landen op daken kan; vliegen verbruikt energie en rust herstelt die | joystick, Snel, Flap |
+| Meeuw | Spatie flappen, sturen als het vliegtuig, G meeuwpoep, landen op daken kan; vliegen verbruikt energie en rust herstelt die | joystick, Snel, Flap, 💩 Poep |
 | Slaan en wapens | G slaan of het wapen gebruiken, X wisselen | Slaan, tik op het wapen |
 | Eerste persoon | C tot "Eerste persoon", klik voor muisbesturing (Esc laat los), W/S lopen, A/D zijwaarts | sleep om rond te kijken |
-| Overal | F instappen, stelen, kopen of uitstappen; I of Rugzak: inventory; 4 of de knop Meeuw: meeuw worden en terug; J klussen; M kaart; N naar het volgende dagdeel; B weer; C camera; R terugzetten; T toeter (te voet: mannenstem “Hé, jong!”); V geluid; H hulp; Esc menu | knoppen bovenin en rechts |
+| Overal | F instappen, stelen, kopen, praten met bendeleden, safe houses gebruiken, studeren, gym-geheimen onderzoeken of uitstappen; I of Rugzak: inventory; 4 of de knop Meeuw: meeuw worden en terug; J klussen; M kaart; N naar het volgende dagdeel; L radio; K krant; E pimpen bij een garage, klusjes met gekke voertuigen en meedoen aan een stadsgebeurtenis; B weer; C camera; R terugzetten; T toeter (te voet: mannenstem “Hé, jong!”); V geluid; H hulp; Esc menu | knoppen bovenin en rechts |
 
 Slepen is rondkijken, scrollen of knijpen is zoomen.
 
@@ -78,7 +89,64 @@ Je begint lopend. Voertuigen vind je, steel je of koop je:
 - **Trein en bus.** Wacht bij een van de 8 treinstations of een van de 706 echte bushaltes. Stations en haltes staan als 🚆 en 🚌 op de minimap en de kaart. Met F stap je in als het voertuig stilstaat; uitstappen kan alleen bij een veilig perron of een halte, nooit tijdens het rijden. De trein kost € 4 en de bus € 2; zwartrijden kan ook. Bussen volgen het wegennet en remmen af voor haltes uit de open data. Ze hebben de Nijmegense Breng-huisstijl: een witte basis, roze dak en streep en blauwe en witte `breng`-logo's.
 - **Zonnekarretje.** Op de Lange Hezelstraat rijdt een kleine zonnetrein met een voorwagen, twee wagonnetjes en blauwe zonnepanelen langzaam heen en weer. Het is geïnspireerd op de historische zonne-pendel voor de Oude Stad en is te vinden via **Ga naar** en het ☀️-icoon op de minimap.
 - **Windmolens.** Op de drie windmolen-POI's uit de kaartdata staan nu herkenbare windturbines met een betonnen voet, een 34 meter hoge mast, gondel en drie draaiende wieken van 12 meter. Je vindt ze bij Beuningen, Persingen/Scherpenhuizen en Valburg/Homoet; de wieken draaien automatisch mee met de game-loop.
-- **Meeuw.** Je kunt een meeuw worden met de knop Meeuw of toets 4. Vliegen verbruikt de meeuwenergiemeter; flappen en versnellen kosten extra. Op de grond en tijdens het lopen laadt de meter weer op. Bij 0% forceert de meeuw een landing en moet je tot minimaal 25% rusten voordat je weer kunt vertrekken.
+- **Meeuw.** Je kunt een meeuw worden met de knop Meeuw of toets 4. Vliegen verbruikt de meeuwenergiemeter; flappen en versnellen kosten extra. Op de grond en tijdens het lopen laadt de meter weer op. Bij 0% forceert de meeuw een landing en moet je tot minimaal 25% rusten voordat je weer kunt vertrekken. Met **G** of de touchknop **💩 Poep** vuur je een gericht, niet-dodelijk poep-projectiel in de vliegrichting af. Het projectiel volgt een zwaartekrachtbaan en laat een witte spatter achter. Bij een andere speler controleert de ontvanger de baan, afstand en modus voordat de treffer wordt geaccepteerd; de afzender krijgt pas daarna een trefferbevestiging.
+
+### Bendes en safe houses
+
+De bendes **Rooie Dorp**, **Wolfskuil Bende** en **Kakkersbende Heilig Landstichting** hebben elk een gekleurd territorium, een eigen motto en drie benoemde NPC's. Jeffrey, Jerry en Rickey zijn onder meer in het Rooie Dorp te vinden. Loop dichtbij een lid en druk op **F** (of **In/Uit**) voor een dialoog. Praten geeft +2 reputatiepunten, hoogstens één keer per minuut per lid (tot 100); een lid raken kost 12 punten. De schaal loopt van -100 tot 100 en wordt in `nijmegen3d.gangs` bewaard. Leden spawnen alleen in de buurt en verdwijnen weer als je ver weg bent, zodat ze de gewone voetgangerspopulatie niet opblazen.
+
+Daar komen drie fictieve wijkbendes bij: de **Dukenburgse Duivers** in **Dukenburg** (Sem, Moos en Yori), de **Lindenbergse Lintjes** bij **De Lindenberg** (Lotte, Bram en Noor) en de **Goffertse Grijpers** rond het **Goffertstadion** (Ties, Fien en Mo). Zo zijn er zes bendes met achttien benoemde leden in verschillende wijken. Nieuwe territoria krijgen automatisch een eigen marker, snel-reisplek, dialoog en afzonderlijk bewaarde reputatie.
+
+**Klussen.** Een lid biedt je bij een gesprek een klus aan; praat binnen 20 seconden nog een keer om hem aan te nemen. De **fixer** laat je spullen halen (€ 70), de **uitkijk** laat je stickers plakken (€ 80) of meelopen op patrouille (€ 90), en de **baas** laat je rivalen verjagen (€ 130) of iets terugpikken bij een andere bende (€ 160). Vanaf 25 reputatie krijg je een vijfde meer. Bij -25 of lager krijg je geen werk meer, tot je bij de baas voor € 75 een krat bier koopt.
+
+**Patrouilles.** De uitkijk loopt met twee helpers rondjes over het echte stratennet binnen het territorium. Loop je naar ze toe, dan blijven ze staan voor een praatje. Zijn ze vijandig, dan zitten ze achter je aan.
+
+**Invasies.** Om de zeven tot twaalf minuten (de eerste keer iets eerder) trekt een bende op naar een ander gebied, bij voorkeur waar jij bent. Vijf tegen vijf; wie je slaat, bepaalt wie je helpt. Minstens twee rake klappen voor de winnaar leveren € 100 en reputatie op. Winnen de aanvallers, dan houden ze het gebied een kwartier speeltijd bezet. Eerder terugpakken kan met een klus van een van de oorspronkelijke leden (€ 200). Gevechten waar je niet bij bent, worden met een kans van 40% door de aanvallers gewonnen.
+
+**Jelmers huis** en **Lijsterbesstraat 111** zijn safe houses. Jelmers huis is bewust een **fictieve locatie in de Wolfskuil**, omdat er geen adres voor die Jelmer is opgegeven; Lijsterbesstraat 111 gebruikt het opgegeven adres in Hengstdal. Met **F** bij de marker rust je, herstel je energie, wis je wantedsterren, sla je je voortgang op en stel je het safe house in als respawnpunt. Een multiplayer-respawn en een volgende browsersessie gebruiken die gegevens. Beide locaties staan als **Safe house** in **Ga naar**, bij de startlocaties en op de minimap en grote kaart; bendes staan er eveneens.
+
+### Radio, krant, stunts en boetes
+
+- **Radio** (L, of tik op de zendernaam). Vijf zenders met muziek die het spel zelf maakt, zonder opnamen of bestaande nummers. De dj praat tussendoor in tekst, en hardop als het apparaat een Nederlandse stem heeft. Staat **Muziek** in het menu aan, dan zwijgt de radio.
+- **De Nimweegse Koerier** (K). De laatste twaalf berichten over je daden worden bewaard; de krant vult aan met verzonnen stadsnieuws.
+- **Schansen.** Acht stuks op open terrein. De eerste sprong levert € 100 plus € 2 per meter op, een verder record € 50 plus € 5 per extra meter, en alle acht samen € 1.000.
+- **Pimpen** (E bij een garage, zonder sterren). Kleur € 50, neon € 150, toeter € 100. Neon en toeter blijven op de auto achter als je een andere pakt.
+- **Boetes.** Elf flitspalen uit OpenStreetMap: vanaf 54 km/u € 30 plus € 5 per km te hard, hoogstens € 400. Fietsen in de Broerstraat € 65 en rijden € 150, na één waarschuwing. Fietsen zonder licht € 60. Parkeren in het centrum tussen 9 en 21 uur € 45. Een boete is nooit hoger dan wat je hebt.
+
+### Gekke voertuigen
+
+Op vaste plekken (iconen op de kaart) staan een bierfiets, bakfiets, scootmobiel, ijscokar en vuilniswagen. Ze lenen het rijgedrag van de fiets of de auto (`setKind`) en hebben een eigen model, snelheid, toeter en bijverdienste. Andere spelers zien ze ook. Een meegenomen voertuig staat er na een paar minuten weer.
+
+### Café, kapper, panden en geheimen
+
+- **Aan de bar** (E bij een café, bar of kroeg). Pilske € 3, koffie € 2, darten tegen Ome Gerrit om € 20. Bij vijf tipsy volgt een black-out: je wordt elders wakker en bent tot € 50 kwijt.
+- **Kapper.** Knippen € 15, verven € 20. Een nieuw kapsel of een nieuw gekochte outfit haalt één ster weg.
+- **Panden.** Acht verzonnen panden van € 900 tot € 9.000. De kas loopt op echte tijd door, ook als het spel dicht is, tot zes uur opbrengst.
+- **Valkenier.** Drie voltreffers op voetgangers binnen een minuut en de valk komt; 40 seconden volhouden levert € 120 op.
+- **Geheimen.** Vier stuks: een keizer rond middernacht op het Valkhof, een dobbelaar bij de Stevenstoren, iets boven de Ooijpolder en een luik in de bunker van Lent.
+- **Winkelpuien.** Ligt de deur uit de data in een ander gebouw, dan zoekt `World.streetFront` de dichtstbijzijnde vrije gevel binnen 18 meter.
+
+### Stadsgebeurtenissen
+
+Op elke even speldag, in vaste volgorde: **Dag van Gladiolen**, **Arnhem op bezoek**, **hoogwater** en **vorst**. De agenda staat in de krant. De beloning van een gebeurtenis krijg je één keer per speldag. Het hoogwater is een vulling van het hoogtemodel tot 12,4 m +NAP vanaf de Waal; de sneeuw is een gedeelde uniform in de materialen van de wereld; het ijs ligt alleen op de Spiegelwaal. Gebeurtenissen lopen per speler, niet gedeeld in multiplayer.
+
+### Release-informatie
+
+Het openingsscherm toont **Versie 1.9.0**. De knop **Bekijk changelog** opent het releasepaneel, ook terwijl de wereld nog laadt; in het menu staat **Versie & changelog**. Dezelfde release-informatie staat in `js/release.js` en `CHANGELOG.md`.
+
+### RU-studie en gymnasium-geheimen
+
+Bij de **Radboud Universiteit** staat een 🎓 studiepui bij het Erasmusgebouw. Met **F** of **In/Uit** open je **Studie & skills** en koop je drie eenmalige colleges. De RU-pui staat ook in **Ga naar**, op de minimap en op de grote kaart.
+
+| College | Prijs | Permanent effect |
+|---|---:|---|
+| Studentenconditie | € 120 | 10% sneller lopen en rennen; stapelt met sportschoenen. |
+| Focus & planning | € 160 | Nieuwe energie-items uit eten en drinken werken 25% langer. |
+| Meeuwkunde | € 220 | Maximaal 25 extra meeuwenergie en 25% sneller opladen tijdens rust. |
+
+De skills worden als upgrades in `nijmegen3d.shop` bewaard en blijven na een reload actief. Een nieuwe game wist ze weer.
+
+Rond het **Stedelijk Gymnasium** — de school aan de Kronenburgersingel, niet een fitnessgym — zijn drie easter eggs verstopt: de oude **steen bij de entree**, de **eerste fiets** in de stalling en het papier bij de **laatste fiets**. Loop dichtbij en gebruik **F** om ze te onderzoeken. Elke vondst geeft een eigen verhaal, een eenmalige geldbeloning en een verzamelitem; opnieuw interacteren geeft geen dubbele beloning. De geheimen staan bewust niet als iconen op de kaart. Het gymnasium zelf is wel als snel reisdoel toegevoegd. Gevonden geheimen worden in `nijmegen3d.campus` bewaard en een nieuwe game wist ook deze voortgang.
 
 ### Klussen (J)
 
@@ -163,8 +231,10 @@ Je slaat met je **knuisten**. Zeldzame wapens liggen in een rode lichtstraal en 
 | Gladius | elke keer een andere Romeinse plek: het Valkhof, het Kops Plateau, het amfitheater op de Hunerberg, de wachtpost in Heumensoord of De Holdeurn bij Berg en Dal. De Romein laat hem ook vallen. |
 | Keukenmes, broodmes, zakmes en vlindermes | Te koop bij **Nijmeegs Jopie**; vier verschillende melee-wapens met eigen bereik, snelheid en model. |
 | Discodel | Cafetaria Keizer Karelplein. Na het gooien danst iedereen in de buurt, ook de politie. Een nieuwe ligt er na een minuut. |
+| Draagbaar bosbrandje | Te koop bij **Bosbrandje & Co** op het Esdoornplein. G zet het vuurkorfje neer of ruimt het weer op; voetgangers in de buurt springen vrolijk weg en de vlammen en rook blijven animeren. |
 | Honkbalknuppel | de sportvelden bij De Goffert |
 | Pistool | het Kronenburgerpark |
+| Schaamhaarjoint | unieke vondst in het Kronenburgerpark nabij de Kruittoren; geraakte vijanden worden vier seconden felgroen en rennen weg, waarna hun oorspronkelijke kleuren terugkeren; niet in lootkisten |
 | Tamboerijn | de tamboerijnvrouw; sla haar en ze laat hem vallen |
 
 Wie je mept, valt om, staat weer op en belt de politie. Bij de voorhamer, dubbelloop, gladius, knuppel en pistool spat een beetje bloed, dat vanzelf verdwijnt. De zeldzame **Nuilert** is een uitzondering: die herken je aan zijn naamkaartje, achtervolgt je te voet of op de fiets en kondigt zijn klap aan. Je mag hem met G straffeloos terugmeppen, zonder heat of wantedsterren; het slaan van andere voetgangers blijft gewoon strafbaar.
@@ -239,6 +309,8 @@ Gebouwen komen uit de 3D BAG en krijgen een gevelshader met ramen, deuren, winke
 **Bruggen:** de Waalbrug, De Oversteek, de Snelbinder (fietsbrug langs het spoor) en de spoorbrug. Je kunt erover rijden, fietsen en lopen.
 
 **Cafés:** alle horeca uit OpenStreetMap heeft een terras. Café Camelot aan de Grote Markt heeft een eigen gevel: een groen naambord met gouden letters, een gestreepte luifel, lantaarns en een zwaard in de steen op het terras. The Black Fox aan het Kelfkensbos, waar de loden menukaart ligt, heeft een zwart bord met een koperen vossenkop (en staat niet in OpenStreetMap, dus `SHOP_ADD` in `process.py` voegt hem toe). Café de Fiets aan de Grotestraat (in OpenStreetMap nu Café de Burgemeester; `SHOP_RENAME` houdt de oude naam) heeft een bordeauxrood bord en een fiets aan de muur. De klassiekers hebben uithangborden, lichtslingers en grotere terrassen: Café Jos, Camelot, De Blonde Pater, Samson, Grand Café Moenen, The Black Fox en Café de Fiets.
+
+**Rode Dorp:** rond het Esdoornplein krijgt ‘t Rooie Dorp eigen rode dakpannen, een buurtbord, een paviljoen met picknicktafel, een speelplek met schommels en glijbaan, banken, lantaarns en herfstbomen. De nieuwe buurtwinkels **De Rooie Pannen**, **Esdoorn & Zo** en **Bosbrandje & Co** hebben eigen assortimenten en staan als snel reisdoel op de kaart.
 
 **Ondergrond:**
 
@@ -338,15 +410,30 @@ Alles in `js/`, zonder bundler:
 | `main.js` | opstarten en laden, renderer, lucht en dag/nacht, weer, besturing (toetsenbord en touch), camera (ook eerste persoon, met wapen in beeld en vizier), HUD, minimap en kaart, menu's, inventory en lootverkoop, plekken (`PLACES`), aanlegplaatsen, vliegveld, helipad, arrestatie |
 | `world.js` | terreinraster, tegels streamen, gebouwen met de gevelshader en contactschaduw, bomen, wegen, bruggen en decks, water, gedeelde winkelgeometrie en vrije-toegangsqueries, winkelpuien en terrassen, BGT-ondergrond met stoepranden, natuurkunde-queries (`surfaceAt`, `holdDeck`, `passable`, `roadNear`) |
 | `landmarks.js` | de handgemaakte gebouwen en hun zones |
+| `campusData.js` | RU-studiepui, skilldefinities, gedeelde gymnasiumlayout en easter-egg-data |
+| `transfer.js` | spel overzetten naar een ander apparaat: inpakken, controleren, code en link |
+| `campus.js` | studie- en gymmarkers, nabijheidsdetectie, eenmalige vondsten en campusopslag |
 | `windmills.js` | de drie windturbines op de windmolen-POI's, met mast, gondel en automatisch draaiende wieken |
 | `game.js` | de spellaag: lopen (`Walker`), fiets, voetgangers en de Nuilert, verkeer, geparkeerde en dealerauto's, politie, treinen en bussen met echte stations en haltes, klussen, spuiterijen, kruisjes, badeend en meeuwen |
+| `gangData.js` | bendes, leden, territoria, safe houses, reputatie-helpers en opslagkeys |
+| `extras.js` | radio-knop, krant, schansen, flitspalen, boa, parkeren en pimpen |
+| `extrasData.js` | zenders, krantenkoppen, schansen, boetes en prijzen (zonder browser te testen) |
+| `sides.js`, `sidesData.js` | café, darts, kapper, panden, valkenier en geheimen; gegevens zonder browser te testen |
+| `kinds.js`, `kindsData.js` | gekke voertuigen: modellen, standplaatsen en klusjes; gegevens zonder browser te testen |
+| `events.js`, `eventsData.js` | stadsgebeurtenissen: mars, feest, Arnhemmers, hoogwater en vorst; gegevens zonder browser te testen |
+| `radio.js` | de muziek en de dj's van de autoradio |
+| `gangJobs.js` | bendeklussen, rivalen, beloningen, en wie een invasie wint (zonder browser te testen) |
+| `gangAction.js` | patrouilles, klussen en invasies in het spel, met naamloze helpers |
+| `gangs.js` | bende- en safe-house-markers, NPC-spawning, dialogen, reputatie, rusten, opslaan en respawnpunten |
+| `release.js` | het actuele versienummer en de changelog voor de openingspagina |
 | `vehicles.js` | auto (met schade), vliegtuig, boot, meeuw, traumaheli en politieheli |
 | `models.js` | GLB laden, materiaalkopieën, kapsels, speler- en autonodes en het rechterhand-punt; valt terug op procedurele modellen als laden mislukt |
 | `weapons.js` | knuisten, zeldzame wapens en lootwapens, grepen in de rechterhand, driefasige sla-animatie, bloed en de discodel-party |
 | `loot.js` | lootkisten en drops, persistente inventorydata, wapenselectie en de missies Lootrun, Wapenjacht en Nuilertjacht |
 | `shops.js` | winkelcatalogus, prijzen, itemgroepen en het vinden van een vrij toegankelijke winkel in de buurt |
 | `quests.js` | de 23 questgevers |
-| `multiplayer.js` | samen spelen: peer-to-peer (Trystero), artifact-room en tabbladen |
+| `multiplayer.js` | samen spelen: peer-to-peer (Trystero), artifact-room en tabbladen, gevalideerde gevechten en meeuwpoep-projectielen |
+| `meeuwpoepData.js` | projectielbaan, limieten en validatie van meeuwpoep en treffers |
 | `props.js` | straatmeubilair als instanced modellen |
 | `audio.js` | alle geluiden, gesynthetiseerd |
 | `effects.js` | explosies |
@@ -362,13 +449,13 @@ Een paar dingen die handig zijn om te weten:
 - **Hoogte en natuurkunde.** `World.surfaceAt(x, z, yMax)` geeft het hoogste rijdbare oppervlak onder `yMax`. Dat is het terrein of een brugdek; waar decks overlappen wint het dek dat het dichtst bij je hoogte ligt. Extra vloeren, zoals de galerij van de Marikenstraat, voeg je toe met `World.addDeck`.
 - **BGT-ondergrond.** Binnen de gebieden uit `surf/index.json` tekent `buildRoads` geen wegstroken, stoepen en bermen voor wegen op maaiveldniveau. De BGT-vlakken (`buildSquares`) nemen het over, met stoepranden. De hartlijnen blijven voor verkeer, voetgangers en de markeringen op grote wegen.
 - **Doorgangen.** `WALKWAYS` in `world.js` maakt gebouwen begaanbaar langs een lijn (zoals de stationshal); de camera blijft daar binnen in de gang.
-- **Opslag.** Geld, records, wapens, klussen, instellingen en je naam staan in `localStorage` onder `nijmegen3d.*`. Upgrades, gekochte en actieve accessoires en verzamelitems staan samen in `nijmegen3d.shop`.
+- **Opslag.** Geld, records, wapens, klussen, instellingen en je naam staan in `localStorage` onder `nijmegen3d.*`. Upgrades (inclusief RU-skills), gekochte en actieve accessoires en verzamelitems staan samen in `nijmegen3d.shop`; gevonden gym-geheimen staan in `nijmegen3d.campus`. Bendereputatie staat in `nijmegen3d.gangs`, gedane bendeklussen en bezette gebieden in `nijmegen3d.bendewerk`, dagteller, radiozender, krant, stunts, pimpwerk, afgeronde gebeurtenissen, panden, kapsel en geheimen in `nijmegen3d.extras`, het actieve safe house in `nijmegen3d.safehouse` en de safe-house-resume in `nijmegen3d.resume`.
 
 ## Ontwikkelen en testen
 
-- Lokaal serveren met `python3 -m http.server` in ``.
-- Testen gaat met Playwright en Chromium (SwiftShader). `window.nijmegen` geeft toegang tot `teleport`, `setMode`, `world`, `game`, `veh`, `renderer` en meer.
-- De bruggenerator test je zonder extra packages met `node --test tools/connect_bridges.test.mjs`.
+- Lokaal serveren met `python3 -m http.server` in de hoofdmap.
+- Testen gaat met Playwright en Chromium (SwiftShader). `window.nijmegen` geeft toegang tot `teleport`, `setMode`, `world`, `game`, `gangs`, `campus`, `veh`, `renderer` en meer.
+- De bruggenerator, Rode Dorp-winkels, bende-data, safe houses, reputatie, release-data en campus-data test je zonder extra packages met `node --test tools/*.test.mjs`.
 - Genereer de speler- en automodellen opnieuw met Blender 4.2 of nieuwer: `blender -b -P tools/create_models.py`. Het script schrijft `assets/models/player.glb` en `assets/models/car.glb`; Blender is alleen voor het genereren nodig, niet om te spelen.
 - De startknop pulseert; klik hem in tests met `{ force: true }`.
 - Multiplayer test je met twee aparte browsercontexten (peer-to-peer over internet, binnen ongeveer 10 seconden verbonden), of met twee pagina's in één context (BroadcastChannel). `window.nijmegen.mp` en `window.nijmegen.weapons` zijn beschikbaar voor tests.
@@ -379,6 +466,11 @@ Een paar dingen die handig zijn om te weten:
 - **GitHub Pages:** de inhoud van `` wordt naar de repo `sirolf102253/grand-theft-meeuw-nijmegen` (branch `main`) gekopieerd.
 - **Artifact in Claude:** dezelfde bestanden. Het artifact declareert de `room`-capability als extra verbinding voor samen spelen.
 - **Vers verversen:** de service worker haalt HTML, JavaScript en modellen met `cache: 'no-store'` op, ruimt oude `gtm-shell`-caches op en ververst een bestaand venster eenmalig wanneer een nieuwe worker actief wordt. `meta.json` en `shops.json` worden bij het opstarten ook vers opgehaald. Een al openstaand Claude-artifact wordt niet automatisch door een GitHub Pages-deployment bijgewerkt; open voor de nieuwste release de GitHub Pages-versie.
+
+## Roadmap
+
+- **Meeuwpoep verder uitbreiden.** De eerste speelbare versie heeft een gericht projectiel, zichtbare spatten en gevalideerde multiplayer-hits. Een latere release kan meer projectielvariatie en extra slapstick-effecten toevoegen.
+- **Roadmap persistent world (voorstel, eerder roadmap #22).** Een gedeelde wereld die spelers kunnen joinen en waarvan de world-state ook na het verlaten van een sessie behouden blijft. De huidige code ondersteunt al kamers met maximaal 12 spelers via peer-to-peer, de Claude-room en BroadcastChannel, maar heeft geen eigen server of persistente world-state. Hiervoor is nog een gezaghebbende backend en synchronisatie van wereld- en spelerstatus nodig; dit is dus nog niet werkend.
 
 ## Bekende beperkingen en ideeën
 

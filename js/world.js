@@ -47,6 +47,19 @@ export async function gunzip(bytes) {
 }
 
 // ------------------------------------------------------------------ terrain grid
+// lets a material turn white where it faces up; `snow` is a uniform shared by all of them, k how much stays on
+function snowy(mat, snow, k) {
+  const before = mat.onBeforeCompile, key = mat.customProgramCacheKey?.() ?? '';
+  mat.onBeforeCompile = (sh, r) => {
+    before?.call(mat, sh, r);
+    sh.uniforms.uSnow = snow;
+    sh.vertexShader = 'varying float vSnow;\n' + sh.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n  vSnow = abs(normalize(mat3(modelMatrix) * objectNormal).y);');
+    sh.fragmentShader = 'uniform float uSnow;\nvarying float vSnow;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      { float lum = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.9, 0.96) * (0.82 + 0.35 * lum), uSnow * ${k.toFixed(2)} * smoothstep(0.45, 0.85, vSnow)); }`);
+  };
+  mat.customProgramCacheKey = () => `${key}snow${k}`;
+}
+
 export class Terrain {
   constructor(buf) {
     const dv = new DataView(buf);
@@ -802,6 +815,8 @@ const flatRoofTexture = () => canvasTexture(256, (g, n) => {
 });
 const FLAT_COLORS = ['#8f8c86', '#5a5c60', '#3f4044', '#a7a196', '#d8d7d1', '#6f8a4a', '#7c7a74', '#4d4f53'];
 const ROOF_COLORS = ['#a5543a', '#8e432f', '#7a3b2c', '#3a3d42', '#4a4d52', '#2e2f33', '#9b5b3f', '#5b4a44'];
+const RODE_DORP_ROOFS = ['#b34a32', '#c25a3c', '#9e3f2d', '#d06a45', '#8f372a'];
+const inRodeDorp = (x, z) => x > 13320 && x < 13500 && z > 11160 && z < 11340;
 
 const ROAD_COLORS = ['#4b4e53', '#55585c', '#606266', '#6c6b68', '#8c4a41', '#b8ad92', '#47494c', '#6b5f55'];
 const WALL_BRICK = ['#8a4a36', '#9b5a40', '#7a4232', '#a2654a', '#6e3b2c', '#b07a5a', '#8c5a48', '#c9b79c'];
@@ -949,6 +964,9 @@ export class World {
       const head = new THREE.BoxGeometry(0.28, 0.12, 0.6); head.translate(0, 6.9, 1.25);
       this.poleGeo = mergeSimple([pole, arm, head]);
     }
+    // 0 or 1: with frost there is snow on everything that faces up
+    this.snow = { value: 0 };
+    for (const [m, k] of [[this.roadMat, 0.3], [this.walkMat, 0.55], [this.kerbMat, 0.4], [this.roofTileMat, 0.9], [this.flatRoofMat, 0.94], [this.treeCrownMat, 0.8], ...this.squareMats.map(m => [m, 0.6])]) snowy(m, this.snow, k);
     this.bridgeMat = new THREE.MeshLambertMaterial({ color: 0x9a9890, side: THREE.DoubleSide });
     this.waterMat = new THREE.MeshPhongMaterial({ color: 0x2e5a6e, specular: 0x8899aa, shininess: 80, side: THREE.DoubleSide, transparent: true, opacity: 0.88, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
     this.lampMat = new THREE.PointsMaterial({ size: 9, map: makeGlowTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: 0xffc070 });
@@ -1040,6 +1058,7 @@ export class World {
           }`);
       };
       t.mat.customProgramCacheKey = () => 'terrain-detail';
+      snowy(t.mat, this.snow, 0.92);
       this.scene.add(t.group);
       this.tiles.push(t);
       this.setTerrain(t, 50);
@@ -1471,7 +1490,8 @@ export class World {
         const e = b.eave, r = ridgeY;
         const A0 = [Q[0][0], e, Q[0][1]], A1 = [Q[1][0], e, Q[1][1]], A2 = [Q[2][0], e, Q[2][1]], A3 = [Q[3][0], e, Q[3][1]];
         const M1 = [m01[0], r, m01[1]], M2 = [m23[0], r, m23[1]];
-        roofCol.set(ROOF_COLORS[Math.floor(hash(seed + 5) * ROOF_COLORS.length)]);
+        const roofPalette = inRodeDorp(bcx, bcz) ? RODE_DORP_ROOFS : ROOF_COLORS;
+        roofCol.set(roofPalette[Math.floor(hash(seed + 5) * roofPalette.length)]);
         const rdx = m23[0] - m01[0], rdz = m23[1] - m01[1], rl = Math.hypot(rdx, rdz) || 1;
         const half = Math.hypot(Q[1][0] - Q[0][0], Q[1][1] - Q[0][1]) / 2;
         const slope = Math.hypot(half, r - e);
@@ -2206,6 +2226,9 @@ export class World {
         const score = align * 10 - edge.d;
         if (!selected || score > selected.score) selected = { b, score };
       }
+      // many points in the data sit on the wall between two houses, with the door in the neighbour: move those to the street
+      const front = selected && this.streetFront(shop, selected.b);
+      if (front) return this.keepShopGeometry(shop, signature, this.frontGeometry(shop, front, name));
       if (selected) {
         const ground = gr > 0 ? Math.min(gr, this.terrain.heightAt(x + nx * 2, z + nz * 2) + 0.4) : this.terrain.heightAt(x + nx * 2, z + nz * 2);
         const base = Math.max(ground, this.terrain.heightAt(x + nx * 1.5, z + nz * 1.5)) + 0.05;
@@ -2216,8 +2239,45 @@ export class World {
         geometry = { x, z, nx, nz, len, cat, name, base, w, fw, tx, tz, entryX, entryZ, building: selected.b };
       }
     }
-    this.shopGeometryCache.set(shop, { data: signature, geometry });
-    return geometry;
+    return this.keepShopGeometry(shop, signature, geometry);
+  }
+  keepShopGeometry(shop, signature, geometry) { this.shopGeometryCache.set(shop, { data: signature, geometry }); return geometry; }
+  frontGeometry(shop, f, name) {
+    const { x, z, nx, nz, len, b } = f, ground = this.terrain.heightAt(x + nx * 2, z + nz * 2), base = Math.max(ground, this.terrain.heightAt(x + nx * 1.5, z + nz * 1.5)) + 0.05;
+    const w = Math.min(len * 0.9, Math.max(3, Math.min(8, name.length * 0.33 + 1.4))), fw = Math.min(len * 0.96, Math.max(5, w + 3.5));
+    return { x, z, nx, nz, len, cat: shop[6], name, base, w, fw, tx: -nz, tz: nx, entryX: x + nx * 1.8, entryZ: z + nz * 1.8, building: b };
+  }
+  // is there a wall in the way just outside this point?
+  blockedAt(x, z) {
+    const y = this.terrain.heightAt(x, z);
+    return this.buildingsNear(x, z, []).some(b => b.top > y + 0.6 && b.ground < y + 3 && pointInBuilding(b, x, z) && !passable(b, x, z));
+  }
+  // for a shop whose door is inside another building: the nearest free piece of facade, or null if its own place is fine
+  streetFront(shop, own) {
+    const [x, z, nx, nz] = shop, FAR = 18;
+    if (!this.blockedAt(x + nx * 1.8, z + nz * 1.8)) return null;
+    const list = new Set([own, ...this.buildingsNear(x + nx * 1.8, z + nz * 1.8, []).filter(b => pointInBuilding(b, x + nx * 1.8, z + nz * 1.8))]);
+    this.movedFronts ||= new Map(); let best = null;
+    const others = [...(this.shopsByTile.get(Math.floor(z / TILE) * NT + Math.floor(x / TILE)) || [])].filter(o => o !== shop && Math.hypot(o[0] - x, o[1] - z) < FAR * 2).map(o => this.movedFronts.get(o) || { x: o[0], z: o[1] });
+    for (const b of list) {
+      const ring = b.rings[0], n = ring.length / 2;
+      for (let k = 0, m = n - 1; k < n; m = k++) {
+        const ax = ring[m * 2], az = ring[m * 2 + 1], ex = ring[k * 2] - ax, ez = ring[k * 2 + 1] - az, l = Math.hypot(ex, ez);
+        if (l < 2.6) continue;
+        const half = Math.min(l / 2, 2.5), steps = Math.max(1, Math.floor((l - half * 2) / 1.5) + 1);
+        for (let q = 0; q < steps; q++) {
+          const s = steps === 1 ? l / 2 : half + (l - half * 2) * q / (steps - 1), px = ax + ex / l * s, pz = az + ez / l * s, d = Math.hypot(px - x, pz - z);
+          if (d > FAR || (best && d >= best.score)) continue;
+          let ox = -ez / l, oz = ex / l; if (pointInBuilding(b, px + ox * 0.3, pz + oz * 0.3)) { ox = -ox; oz = -oz; }
+          const score = d + (b === own ? 0 : 1.5) + others.reduce((t, o) => t + Math.max(0, 5 - Math.hypot(o.x - px, o.z - pz)) * 2.5, 0);
+          if (best && score >= best.score) continue;
+          if ([0.7, 1.8, 3, 4.5].some(r => this.blockedAt(px + ox * r, pz + oz * r))) continue;
+          best = { x: px, z: pz, nx: ox, nz: oz, len: Math.min(l, half * 2 + Math.min(s - half, l - half - s) * 2), b, score };
+        }
+      }
+    }
+    if (best) this.movedFronts.set(shop, best);
+    return best;
   }
 
   shopAccess(geometry, x, z, maxD = 4) {
@@ -2562,7 +2622,7 @@ export class World {
   }
 
   // Nearest road point (kinds 0-3) in loaded tiles, for spawning the car.
-  roadNear(x, z, maxD = 400, kinds = null) {
+  roadNear(x, z, maxD = 400, kinds = null, ok = null) {
     let best = maxD * maxD, out = null;
     for (const t of this.tiles) {
       if (!t.data || t.data === 'loading' || t.dist > maxD) continue;
@@ -2571,7 +2631,7 @@ export class World {
         const p = r.pts;
         for (let q = 0; q + 5 < p.length; q += 3) {
           const d = (p[q] - x) ** 2 + (p[q + 2] - z) ** 2;
-          if (d < best) { best = d; out = { x: p[q], z: p[q + 2], heading: Math.atan2(p[q + 3] - p[q], p[q + 5] - p[q + 2]) }; }
+          if (d < best && (!ok || ok(p[q], p[q + 2]))) { best = d; out = { x: p[q], z: p[q + 2], heading: Math.atan2(p[q + 3] - p[q], p[q + 5] - p[q + 2]) }; }
         }
       }
     }
@@ -2610,6 +2670,8 @@ export class World {
   }
 
   surfaceAt(x, z, yMax = Infinity) {
+    const room = this.room;                                 // a hidden room, only while you are in it
+    if (room && yMax > room.y - 4 && Math.abs(x - room.x) < room.w + 1 && Math.abs(z - room.z) < room.d + 1) return room.y;
     let y = this.terrain.heightAt(x, z);
     // where decks overlap (a bridge, its cycle paths, a square), keep to the one closest to where you are
     const ref = yMax - 1.5;

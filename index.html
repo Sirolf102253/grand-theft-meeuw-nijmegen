@@ -104,9 +104,27 @@ label.file input{position:absolute;width:1px;height:1px;opacity:0}
 #shopItems button.owned small{color:#8df07a}
 #shopItems button.active small{color:var(--acc)}
 .stop{margin-top:10px;width:100%}
+#radioChip{display:none;pointer-events:auto;margin-top:6px;max-width:min(270px,62vw);text-align:left;padding:6px 10px;font-size:13px;line-height:1.3;min-height:0;white-space:normal}
+#radioChip.show{display:block}#radioChip b{display:block}#radioChip span{display:block;font-weight:500;opacity:.9}
+@media (min-width:701px){body:not(.touch) #radioChip{position:fixed;left:12px;bottom:14px;margin:0}}@media (max-width:700px){body:has(#hudLeaderboard.show) #radioChip{display:none}}
+#tbtns #bExtra{display:none;background:var(--acc);color:#10202b}#tbtns #bExtra.show{display:block}
+#flits{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:20}#flits.go{animation:flits .5s ease-out}@keyframes flits{0%{opacity:.95}100%{opacity:0}}
+#choice .dot{display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:8px;border:1px solid rgba(255,255,255,.5);vertical-align:-1px}
+#krant .card{background:#f3ecda;color:#1d1a14;max-width:720px;font-family:Georgia,'Times New Roman',serif}
+#krant h2{font:900 clamp(30px,8vw,52px)/1 Georgia,'Times New Roman',serif;text-align:center;border-bottom:3px double #1d1a14;padding:0 34px 10px;margin:0;color:#1d1a14}
+#krant #krantDate{text-align:center;font-size:13px;border-bottom:1px solid #1d1a14;padding:5px 0;margin:0 0 12px}
+#krant #krantNews{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}#krant article h3{font:700 18px/1.2 Georgia,serif;margin:0 0 5px;color:#1d1a14}#krant article p{margin:0;font-size:14px;line-height:1.45}
+#krant article.lead{grid-column:1/-1;border-bottom:1px solid #1d1a14;padding-bottom:12px}#krant article.lead h3{font-size:clamp(24px,5.5vw,34px)}#krant article.lead p{font-size:16px}
+#krant .krantCols{display:grid;grid-template-columns:1fr 1fr;gap:18px;border-top:3px double #1d1a14;margin-top:14px;padding-top:10px;font-size:14px;line-height:1.45}
+#krant h4{margin:0 0 4px;font:700 15px Georgia,serif;text-transform:uppercase;letter-spacing:.05em}#krant ul{margin:0 0 8px;padding-left:18px}#krant .krantCols p{margin:0 0 8px}
+#krant .close{color:#1d1a14}
+@media (max-width:560px){#krant #krantNews,#krant .krantCols{grid-template-columns:1fr}}
 .danger{background:var(--red);border-color:var(--red)}
 #newGameConfirm,#intro{z-index:40}
-#install{z-index:50}
+#install,#transfer{z-index:50}
+#transfer p{line-height:1.5}#transfer [hidden]{display:none}#trCode{margin:12px 0 4px;text-align:center}#trCodeText{font:800 clamp(38px,11vw,56px) 'Barlow Condensed',system-ui;letter-spacing:.06em;color:var(--acc);user-select:all}
+.trRow{display:flex;gap:8px}.trRow input{flex:1;min-width:0;min-height:46px;font-size:18px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.08);color:inherit}.trRow button{min-height:46px}
+#trLinkText{width:100%;height:70px;box-sizing:border-box;font:12px monospace;background:rgba(255,255,255,.08);color:inherit;border:1px solid var(--line);border-radius:10px;padding:8px}
 #newGameConfirm .card,#intro .card{max-width:560px}
 #newGameConfirm p,#intro p{font-size:17px;line-height:1.55}
 #intro .kicker{color:var(--acc);font-weight:800;text-transform:uppercase;letter-spacing:1px;margin-bottom:8px}
@@ -155,7 +173,7 @@ body.touch .kb{display:none}
 #status{font-size:14px;opacity:.85;margin:8px 0 14px;color:#fff}
 #start{background:var(--acc);color:#111;border:0;font:800 24px 'Barlow Condensed',system-ui;min-height:54px;padding:0 40px;border-radius:12px;box-shadow:0 6px 0 #a88900}
 #startActions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
-#newGame,#installStart{background:rgba(14,20,28,.75);font:800 18px 'Barlow Condensed',system-ui;min-height:54px}
+#newGame,#installStart,#transferStart{background:rgba(14,20,28,.75);font:800 18px 'Barlow Condensed',system-ui;min-height:54px}
 #newGame[hidden]{display:none}
 #picks{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;max-width:760px}
 @media (max-width:700px){#picks{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}#picks button{flex:none}#picks::before{display:none}}
@@ -181,6 +199,10 @@ body.touch .kb{display:none}
 #hudLeaderboard{position:fixed;left:12px;top:calc(max(10px,env(safe-area-inset-top)) + 145px);z-index:4;max-width:230px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel);backdrop-filter:blur(6px);pointer-events:none;display:none}#hudLeaderboard.show{display:block}#hudLeaderboard h3{font:800 15px 'Barlow Condensed',system-ui;margin:0 0 5px;color:var(--acc)}#hudLeaderboard .lbRow{font-size:11px}
 #mpHealth{display:none;align-items:center;gap:6px;margin-top:5px;color:#ff8d8d;font:700 13px Barlow,system-ui}#mpHealth.show{display:flex}#mpHealthBar{width:82px;height:7px;border-radius:5px;background:rgba(255,255,255,.2);overflow:hidden}#mpHealthFill{display:block;height:100%;width:100%;background:#e85d65;transition:width .15s}
 #mpDeath{position:fixed;inset:0;display:none;place-items:center;z-index:25;pointer-events:none;background:radial-gradient(rgba(70,0,0,.12),rgba(0,0,0,.62));text-align:center}#mpDeath.show{display:grid}#mpDeath b{font:800 clamp(40px,9vw,92px) 'Barlow Condensed',system-ui;color:#ff6b6b;text-shadow:0 3px 0 #300,0 0 30px #000}#mpDeath p{font:700 19px Barlow,system-ui;max-width:90vw;margin:8px auto;text-shadow:0 2px 5px #000}
+#poopSplat{position:fixed;inset:0;display:none;pointer-events:none;z-index:24;background:radial-gradient(ellipse at 18% 28%,rgba(255,255,240,.88) 0 3%,transparent 3.5%),radial-gradient(ellipse at 78% 64%,rgba(255,255,240,.8) 0 4%,transparent 4.5%),radial-gradient(ellipse at 52% 18%,rgba(255,255,240,.72) 0 2%,transparent 2.5%),radial-gradient(ellipse at 35% 82%,rgba(255,255,240,.7) 0 2.5%,transparent 3%)}
+#poopSplat.show{display:block}
+#blackout{position:fixed;inset:0;pointer-events:none;z-index:23;background:#000;opacity:0;transition:opacity 1s}#blackout.show{opacity:1}#blackout.green{background:#8affc8}
+#dartBoard{display:block;margin:8px auto;width:min(320px,78vw,52vh);height:auto;border-radius:12px;cursor:crosshair;touch-action:manipulation}#dartThrow{display:block;margin:0 auto;min-width:190px}#dartSay{min-height:1.4em;text-align:center}#dartScore{text-align:center;font-weight:700}
 #picks::before{content:'Of begin bij:';width:100%;font-size:14px;color:#fff;opacity:.85}
 #picks button{min-height:36px;padding:0 12px;font-size:14px;background:rgba(14,20,28,.65)}
 #start:disabled{opacity:.6;box-shadow:none}
@@ -218,6 +240,17 @@ body.touch .kb{display:none}
 @media (prefers-reduced-motion:reduce){#rays,#wanted,#stamp,#lcard h1,#start,#walkers g.w,#duck{animation:none}}
 
 @media (max-width:700px){#menuBtn{order:0}#jobBtn{order:1}#resetBtn{order:2}#modes{order:3;flex-basis:100%;justify-content:space-between}#modes button{flex:1;padding:0 4px}#wallet{top:auto;left:12px;right:auto;bottom:max(16px,env(safe-area-inset-bottom));text-align:left;max-width:42vw}#mission{top:calc(max(10px,env(safe-area-inset-top)) + 228px);max-width:70vw}#modes{flex-wrap:wrap}#street{font-size:24px}#minimap{width:108px;height:108px;top:calc(max(10px,env(safe-area-inset-top)) + 104px)}#loc{top:calc(max(10px,env(safe-area-inset-top)) + 104px);right:130px}#modes button{padding:0 9px}#tools{gap:5px}#tools button{padding:0 10px;min-height:38px}#map .card{height:auto}#area{font-size:14px}#hudLeaderboard{left:12px;right:auto;top:calc(max(10px,env(safe-area-inset-top)) + 220px);max-width:155px}body.touch #wallet{bottom:max(180px,env(safe-area-inset-bottom));max-width:38vw}}
+#gangStatus{margin-top:5px;font:700 14px Barlow,system-ui;color:#8df07a;text-shadow:0 1px 4px #000;max-width:min(360px,70vw)}
+#releaseInfo{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0 4px;color:#fff;font:700 16px Barlow,system-ui;text-shadow:0 1px 5px #000}
+#releaseInfo button{min-height:36px;padding:0 12px;font-size:13px;background:rgba(14,20,28,.75)}
+#changelog{z-index:60}
+#changelogContent{display:grid;gap:16px}
+#changelogContent section{border-top:1px solid var(--line);padding-top:12px}
+#changelogContent section:first-child{border-top:0;padding-top:0}
+#changelogContent h3{margin:0 0 6px;font:800 23px 'Barlow Condensed',system-ui;color:var(--acc)}
+#changelogContent p{margin:0 0 7px;opacity:.7;font-size:13px}
+#changelogContent ul{margin:0;padding-left:20px;display:grid;gap:5px}
+#changelogContent li{line-height:1.45}
 @media (prefers-reduced-motion:reduce){#toast,#loader{transition:none}}
 </style>
 </head>
@@ -237,7 +270,7 @@ body.touch .kb{display:none}
   <button id="gullBtn" title="Meeuw worden (4)" class="gull">Meeuw</button><button id="jobBtn" title="Koeriersklus (J)">Klus</button>
   <button id="resetBtn" title="Terugzetten (R)">Reset</button>
 </div>
-<div id="loc"><div id="street"></div><div id="area"></div><div id="clock"></div></div>
+<div id="loc"><div id="street"></div><div id="area"></div><div id="clock"></div><div id="gangStatus"></div><button id="radioChip" type="button" title="Andere zender (L)"><b id="radioName"></b><span id="radioSays"></span></button></div>
 <canvas id="minimap" width="300" height="300" title="Open de kaart"></canvas>
 <div id="gauge"><span id="speed">0</span> <small>km/u</small><div id="alt"></div></div>
 <div id="toast"></div>
@@ -246,11 +279,14 @@ body.touch .kb{display:none}
 <div id="wallet"><div id="money">€ 0</div><div id="gullEnergy"><div id="gullEnergyLabel"><span>🕊️ Meeuwenergie</span><span id="gullEnergyText">100%</span></div><div id="gullEnergyTrack"><i id="gullEnergyFill"></i></div></div><div id="mpHealth"><span id="mpHealthText">❤️ 100</span><div id="mpHealthBar"><i id="mpHealthFill"></i></div></div><div id="fries"></div><div id="crosses"></div><div id="energy"></div><div id="collection"></div><div id="lootSummary"></div><div id="weapon"></div><div id="stars"></div></div>
 <div id="hudLeaderboard"><h3>🏆 Leaderboard · totaal geld</h3><div id="hudLeaderboardRows"></div></div>
 <div id="mpDeath"><div><b>JE BENT NEERGELEGD</b><p id="mpDeathInfo"></p></div></div>
+<div id="poopSplat" aria-hidden="true"></div>
+<div id="blackout" aria-hidden="true"></div>
+<div id="flits" aria-hidden="true"></div>
 <div id="mission"><span id="mArrow"></span><div><b id="mText"></b><small id="mInfo"></small></div></div>
 <div id="hint"></div>
 
 <div id="stick"><div id="knob"></div></div>
-<div id="tbtns"><button id="bPunch" class="small">Slaan</button><button id="bEnter" class="small">Uit</button><button id="bInventory" class="small">Rugzak</button><button id="bHorn" class="small" title="Nijmeegse mannenstem: “Hé, jong!”">Toeter</button><button id="bBoost">Turbo</button><button id="bAction">Rem</button></div>
+<div id="tbtns"><button id="bPunch" class="small">Slaan</button><button id="bEnter" class="small">Uit</button><button id="bInventory" class="small">Rugzak</button><button id="bHorn" class="small" title="Nijmeegse mannenstem: “Hé, jong!”">Toeter</button><button id="bExtra" class="small"></button><button id="bBoost">Turbo</button><button id="bAction">Rem</button></div>
 
 <div class="panel" id="menu"><div class="card menu">
   <h2>Menu</h2>
@@ -264,8 +300,12 @@ body.touch .kb{display:none}
     <button id="weatherAutoBtn">Weerwissel: aan</button>
     <button id="camBtn">Camera</button>
     <button id="helpBtn">Besturing</button>
+    <button id="changelogMenu">Versie & changelog</button>
+    <button id="radioBtn">📻 Radio (L)</button>
+    <button id="krantMenu">📰 De krant (K)</button>
     <button id="inventoryBtn">🎒 Inventory (I)</button>
     <button id="installBtn">📲 Op startscherm zetten</button>
+    <button id="transferBtn">📱➜💻 Spel overzetten</button>
     <button id="soundBtn">Geluid: aan</button>
     <button id="skinBtn">Skin: Nijmeegs blauw</button>
     <button id="musicBtn">Muziek: uit</button>
@@ -326,11 +366,42 @@ body.touch .kb{display:none}
   <button id="inventorySell" class="big on">Verkoop loot</button>
   <p class="note">Wapens en loot worden in deze browser bewaard. Verkopen kan bij een winkel in de buurt; je wapens en verzamelitems blijven behouden. Met I of Esc sluit je de inventory.</p>
 </div></div>
+<div class="panel" id="choice" role="dialog" aria-modal="true" aria-labelledby="choiceTitle"><div class="card menu"><button class="close" aria-label="Sluiten">✕</button>
+  <h2 id="choiceTitle"></h2><p id="choiceText"></p><div id="choiceList" class="jobs"></div>
+</div></div>
+<div class="panel" id="darts" role="dialog" aria-modal="true" aria-labelledby="dartsTitle"><div class="card menu"><button class="close" aria-label="Sluiten">✕</button>
+  <h2 id="dartsTitle">🎯 Darten</h2><p id="dartScore"></p>
+  <canvas id="dartBoard" width="320" height="320" aria-label="Dartbord met zwaaiend vizier"></canvas>
+  <p id="dartSay" aria-live="polite"></p><button id="dartThrow" type="button">Gooi!</button>
+</div></div>
+<div class="panel" id="krant" role="dialog" aria-modal="true" aria-labelledby="krantTitle"><div class="card"><button class="close" aria-label="Sluiten">✕</button>
+  <h2 id="krantTitle">De Nimweegse Koerier</h2><p id="krantDate"></p>
+  <div id="krantNews"></div>
+  <div class="krantCols"><section><h4>Het weer</h4><p id="krantWeather"></p><h4>Feiten &amp; records</h4><ul id="krantFacts"></ul></section><section><h4>Kleintjes</h4><div id="krantAds"></div></section></div>
+</div></div>
 <div class="panel" id="goto"><div class="card"><button class="close" aria-label="Sluiten">✕</button><h2>Ga naar</h2><div id="gotoList"></div></div></div>
 <div class="panel" id="map"><div class="card"><button class="close" aria-label="Sluiten">✕</button><h2>Kaart</h2><p style="margin:-6px 0 8px;opacity:.8">Zoom in om alle winkels en cafés te zien. Sleep om te schuiven, tik ergens om erheen te gaan.</p>
   <div id="mapBar"><input id="mapSearch" type="search" placeholder="Zoek een winkel: Kruidvat, bakker, fietsenmaker…" autocomplete="off"><select id="mapFilter" aria-label="Filter winkels"><option value="all">Alle winkels</option><option value="buyable">Met assortiment</option><option value="food">Eten &amp; drinken</option><option value="sport">Sport &amp; fiets</option><option value="auto">Auto &amp; service</option><option value="style">Kleding &amp; accessoires</option><option value="collect">Verzamelen</option><option value="weapons">Wapens &amp; feest</option></select><button id="mapIn" aria-label="Inzoomen">+</button><button id="mapOut" aria-label="Uitzoomen">−</button><button id="mapHere">⌖ Hier</button><button id="mapAll">Alles</button><span id="mapScale"></span></div>
   <div id="mapResults"></div>
   <div id="mapWrap"><canvas id="mapCanvas"></canvas></div></div></div>
+<div class="panel" id="transfer" role="dialog" aria-modal="true" aria-labelledby="transferTitle"><div class="card menu"><button class="close" aria-label="Sluiten">✕</button><h2 id="transferTitle">Spel overzetten</h2>
+  <div id="trChoose">
+    <p>Speel op je pc verder met het spel van je telefoon, of andersom. Je geld, wapens, outfits, klussen, records en je plek gaan mee.</p>
+    <h3>1. Op het apparaat met je spel</h3>
+    <div class="grid"><button id="trCodeBtn" class="on">Maak een code</button><button id="trLinkBtn">Deel een link</button></div>
+    <div id="trCode" hidden><b id="trCodeText"></b></div>
+    <p class="note" id="trOutStatus" role="status">Met een code moeten beide apparaten aan staan. Een link kun je naar jezelf appen of mailen.</p>
+    <textarea id="trLinkText" readonly hidden aria-label="Link met je spel"></textarea>
+    <h3>2. Op het apparaat waar je verder wilt</h3>
+    <div class="trRow"><input id="trInput" placeholder="Code of link" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Code of link"><button id="trGet">Haal op</button></div>
+    <p class="note" id="trInStatus" role="status">Open hier hetzelfde spel, kies Spel overzetten en vul de code in.</p>
+  </div>
+  <div id="trConfirm" hidden>
+    <p>Dit spel is gevonden:</p><p><b id="trFound"></b></p>
+    <p id="trHere"></p>
+    <div class="grid"><button id="trApply" class="on">Hier verder spelen</button><button id="trCancel">Toch niet</button></div>
+  </div>
+</div></div>
 <div class="panel" id="install"><div class="card menu"><button class="close" aria-label="Sluiten">✕</button><h2>Op je startscherm</h2>
   <p>Zet Grand Theft Meeuw als app op je telefoon: dan start het schermvullend met een eigen icoon.</p>
   <h3>iPhone en iPad (Safari)</h3>
@@ -345,7 +416,7 @@ body.touch .kb{display:none}
     <tr><td>Auto</td><td><span class="kb"><kbd>W</kbd><kbd>S</kbd> gas en rem, <kbd>A</kbd><kbd>D</kbd> sturen, <kbd>Shift</kbd> turbo, <kbd>Spatie</kbd> handrem. </span>Op een telefoon: joystick links.</td></tr>
     <tr><td>Vliegtuig</td><td><span class="kb"><kbd>W</kbd> stijgen, <kbd>S</kbd> dalen, <kbd>A</kbd><kbd>D</kbd> bochten, <kbd>Shift</kbd> vol gas, <kbd>Ctrl</kbd> langzaam. </span>Rustig aan de grond zetten kan; te steil is neerstorten.</td></tr>
     <tr><td>Boot</td><td>Vaar over de Waal, het Maas-Waalkanaal en de plassen. Op het droge loop je vast.</td></tr>
-    <tr><td>Vogel</td><td><span class="kb"><kbd>Spatie</kbd> flappen, </span>stuur als het vliegtuig. Je kunt landen op daken. Vliegen verbruikt meeuwenergie; op de grond en tijdens het lopen laad je weer op. Bij een lege meter moet je landen en tot minstens 25% rusten.</td></tr>
+    <tr><td>Vogel</td><td><span class="kb"><kbd>Spatie</kbd> flappen, <kbd>G</kbd> meeuwpoep, </span>stuur als het vliegtuig. Je kunt landen op daken. Vliegen verbruikt meeuwenergie; op de grond en tijdens het lopen laad je weer op. Bij een lege meter moet je landen en tot minstens 25% rusten. Mik met de vliegrichting en hoogte en gebruik G of de Poep-knop om een gericht projectiel af te vuren; een bevestigde treffer geeft de andere speler een witte spatter.</td></tr>
     <tr><td>Traumaheli</td><td><span class="kb"><kbd>Spatie</kbd>/<kbd>E</kbd> stijgen, <kbd>Ctrl</kbd>/<kbd>Q</kbd> dalen, <kbd>W</kbd><kbd>S</kbd> vooruit en achteruit, <kbd>A</kbd><kbd>D</kbd> draaien, <kbd>Shift</kbd> snel. </span>Staat op het dak van het Radboudumc: loop naar het ziekenhuis en neem de lift.</td></tr>
     <tr><td>Fiets</td><td><span class="kb"><kbd>W</kbd> trappen, <kbd>Shift</kbd> e-bike, <kbd>Spatie</kbd> remmen, <kbd>T</kbd> bel. </span>Lopend pak je met <kbd>F</kbd> (of In/Uit) een fiets uit een rek, of jat je er een van een fietser.</td></tr>
     <tr><td>Paard</td><td>Bij de <b>🐴</b> manege in Brakkenstein stap je met <kbd>F</kbd> op een van de vier paarden. <span class="kb"><kbd>W</kbd><kbd>S</kbd> stappen en remmen, <kbd>A</kbd><kbd>D</kbd> sturen, <kbd>Shift</kbd> galop, <kbd>Spatie</kbd> springen, <kbd>T</kbd> hinnek. </span>Met F stap je af; je paard blijft staan en je eigen character rijdt mee.</td></tr>
@@ -358,17 +429,32 @@ body.touch .kb{display:none}
     <tr><td>Eerste persoon</td><td>Druk <span class="kb"><kbd>C</kbd> </span>(of Camera in het menu) tot "Eerste persoon". <span class="kb">Klik in het beeld voor muisbesturing, Esc laat los. W/S lopen, A/D zijwaarts. </span>Op een telefoon sleep je om rond te kijken. Met een wapen zie je een vizier; het wordt rood als je iemand raakt. Met een pistool of werpwapen kijk je in de achtervolgcamera over je schouder mee.</td></tr>
     <tr><td>Samen spelen</td><td>In het menu onder "Samen spelen": zet online spelen aan, kies een naam, een kleur en eventueel een kamercode. Met dezelfde kamercode zien vrienden elkaar, waar ze ook spelen (GitHub Pages, artifact of lokaal). Zonder code zit je in de openbare lobby. Vanaf twee spelers verschijnt een leaderboard op basis van het actuele geldsaldo. Te voet kun je met <kbd>G</kbd> of Slaan een andere speler raken; bij 0 gezondheid respawn je na 4 seconden en dropt je volledige saldo als 💶 op de plek waar je viel. Loop eroverheen om het op te eisen. Met een gekochte <b>📱 Smartphone</b> zie je medespelers ook op de minimap en grote kaart; de spelerslijst in het menu blijft altijd zichtbaar.</td></tr>
     <tr><td>Klusjes</td><td>Mensen met een geel <b>!</b> boven hun hoofd (❗ op de minimap) hebben een klusje voor je: loop naar ze toe, haal het spul op bij de winkel en breng het terug. Er zijn er 23 in Nijmegen en omstreken, van Tante Mien met haar kapotte huulbessem tot de bruid bij de Stevenskerk.</td></tr>
-    <tr><td>Slaan en wapens</td><td><span class="kb"><kbd>G</kbd> slaan of het wapen gebruiken, <kbd>X</kbd> wisselen. </span>Zeldzame wapens liggen in een rode lichtstraal (⭐ op de minimap): een gladiool op de Wedren, een rubberen kip in het Goffertpark, een frikandelkanon bij de Grote Markt, een loden menukaart bij The Black Fox aan het Kelfkensbos (trage zwaai, extreme knockback), een gladius op een Romeinse plek (het Valkhof, het Kops Plateau, het amfitheater op de Hunerberg, de wachtpost in Heumensoord of De Holdeurn bij Berg en Dal; elke keer een andere), een discodel (frikandel met discodip) bij Cafetaria Keizer Karelplein, een honkbalknuppel bij de sportvelden van De Goffert en een pistool in het Kronenburgerpark. De tamboerijn krijg je van de tamboerijnvrouw. Je character houdt wapens stevig in zijn rechterhand; de slag heeft een aanloop, klap en herstel. Wie je mept, valt om en belt de politie. De zeldzame <b>Nuilert</b> achtervolgt je lopend of fietsend en haalt naar je uit; die mag je met <kbd>G</kbd> straffeloos terugmeppen, zonder wantedsterren.</td></tr>
+    <tr><td>Slaan en wapens</td><td><span class="kb"><kbd>G</kbd> slaan of het wapen gebruiken, <kbd>X</kbd> wisselen. </span>Zeldzame wapens liggen in een rode lichtstraal (⭐ op de minimap): een gladiool op de Wedren, een rubberen kip in het Goffertpark, een frikandelkanon bij de Grote Markt, een loden menukaart bij The Black Fox aan het Kelfkensbos (trage zwaai, extreme knockback), een gladius op een Romeinse plek (het Valkhof, het Kops Plateau, het amfitheater op de Hunerberg, de wachtpost in Heumensoord of De Holdeurn bij Berg en Dal; elke keer een andere), een discodel (frikandel met discodip) bij Cafetaria Keizer Karelplein, een honkbalknuppel bij de sportvelden van De Goffert, een pistool en de zeldzame Schaamhaarjoint in het Kronenburgerpark; de joint laat geraakte vijanden vier seconden groen worden en wegrennen. De tamboerijn krijg je van de tamboerijnvrouw. Bij <b>Bosbrandje & Co</b> op het Esdoornplein koop je het draagbare bosbrandje; met <kbd>G</kbd> zet je het neer of ruim je het op. Je character houdt wapens stevig in zijn rechterhand; de slag heeft een aanloop, klap en herstel. Wie je mept, valt om en belt de politie. De zeldzame <b>Nuilert</b> achtervolgt je lopend of fietsend en haalt naar je uit; die mag je met <kbd>G</kbd> straffeloos terugmeppen, zonder wantedsterren.</td></tr>
     <tr><td>Lootwapens</td><td>In <b>🎁</b> wapenkisten vind je de snelle <b>🥊 Boksbeugel</b>, de ver reikende <b>⛓️ Fietsketting</b>, de zware <b>🔨 Voorhamer</b> en de <b>💥 Dubbelloop</b> die meerdere doelwitten raakt. Ook de missies Wapenjacht en Nuilertjacht leveren wapens op.</td></tr>
     <tr><td>Politie kwijt</td><td>Rijd met de auto langzaam een garage binnen (🔧 op de minimap zolang je gezocht wordt): overspuiten kost € 100 en de sterren zijn weg.</td></tr>
-    <tr><td>Overal</td><td><span class="kb"><kbd>4</kbd> meeuw worden (en terug), <kbd>M</kbd> kaart, <kbd>N</kbd> volgende dagdeel (de klok loopt vanzelf, een dag duurt 24 minuten; stilzetten kan in het menu), <kbd>B</kbd> ander weer (het weer wisselt ook vanzelf; uitzetten in het menu), <kbd>C</kbd> camera, <kbd>F</kbd> instappen, stelen, kopen of uitstappen, <kbd>I</kbd> inventory, <kbd>J</kbd> klussen, <kbd>R</kbd> terugzetten, <kbd>T</kbd> toeter (te voet: mannenstem <b>“Hé, jong!”</b>), <kbd>V</kbd> geluid, <kbd>Esc</kbd> menu. </span>Sleep om rond te kijken, scroll of knijp om te zoomen.</td></tr>
+    <tr><td>Gekke voertuigen</td><td>Bierfiets 🍻, bakfiets 🧺, scootmobiel 🦼, ijscokar 🍦 en vuilniswagen 🚛 staan op de kaart. <kbd>F</kbd> of In/Uit om in te stappen, <kbd>E</kbd> of de extra knop voor het klusje dat erbij hoort, <kbd>T</kbd> voor het geluid.</td></tr>
+    <tr><td>Café, kapper en panden</td><td>Druk <kbd>E</kbd> (of de extra knop) bij een café voor een pilske of een potje darts, bij de kapper voor een nieuw kapsel, en bij een bord 🏠 om een pand te kopen of de kas te legen.</td></tr>
+    <tr><td>Stadsgebeurtenissen</td><td>Om de dag gebeurt er iets: de Dag van Gladiolen, Arnhemmers op bezoek, hoogwater of vorst. De krant (<kbd>K</kbd>) zegt wat er komt.</td></tr>
+    <tr><td>Radio en krant</td><td>In een auto, boot, bus, vliegtuig of heli speelt de radio. <kbd>L</kbd> of een tik op de zendernaam kiest een andere zender. <kbd>K</kbd> of het menu opent De Nimweegse Koerier, met nieuws over jou.</td></tr>
+    <tr><td>Stunts en pimpen</td><td>Bij een 🛞 op de kaart staat een schans: hard aanrijden en vliegen maar. Sta je met je auto stil bij een garage en zoekt de politie je niet, druk dan op <kbd>E</kbd> (of Pimp) voor kleur, neon en een eigen toeter.</td></tr>
+    <tr><td>Boetes</td><td>Flitspalen staan op hun echte plek (50 km/u). In de Broerstraat loop je met de fiets aan de hand, 's nachts fiets je met licht, en in het centrum laat je je auto niet te lang staan.</td></tr>
+    <tr><td>Bendes</td><td>Rooie Dorp, Wolfskuil Bende, Kakkersbende Heilig Landstichting, Dukenburgse Duivers, Lindenbergse Lintjes en Goffertse Grijpers hebben eigen territoria, kleuren en benoemde leden in verschillende wijken. Loop naar een lid en druk op <kbd>F</kbd> om te praten: je krijgt een klus aangeboden, en nog een keer praten is aannemen. Klussen verbeteren je reputatie, klappen verslechteren die; de baas maakt het voor een krat bier (€ 75) weer goed. Bendes lopen patrouille en vallen elkaar af en toe binnen (⚔️ op de kaart). Kies dan zelf wie je helpt. Je reputatie wordt in deze browser bewaard.</td></tr>
+    <tr><td>Safe houses</td><td>Bij <b>Jelmers huis</b> (een expliciet fictieve locatie in de Wolfskuil) en <b>Lijsterbesstraat 111</b> kun je met <kbd>F</kbd> rusten, je voortgang opslaan, wantedsterren wissen en een respawnpunt instellen. Na een multiplayer-respawn start je bij je laatste safe house. Beide locaties staan ook in <b>Ga naar</b> en op de kaart.</td></tr>
+    <tr><td>RU studie</td><td>Bij de <b>🎓 studiepui</b> aan het Erasmusgebouw op de Radboud-campus open je met <kbd>F</kbd> of In/Uit de studiecatalogus. Koop eenmalige colleges voor studentenconditie (€ 120), focus & planning (€ 160) en meeuwkunde (€ 220). De skills zijn permanent actief, worden lokaal bewaard en verdwijnen bij een nieuwe game.</td></tr>
+    <tr><td>Gymnasium-geheimen</td><td>Rond het <b>Stedelijk Gymnasium</b> aan de Kronenburgersingel zijn drie easter eggs verstopt: de oude steen bij de entree, de eerste fiets en het papier bij de laatste fiets. Gebruik <kbd>F</kbd> dichtbij voor een verhaal, een eenmalige geldbeloning en een verzamelitem. Ze staan bewust niet op de kaart; het gymnasium zelf wel bij <b>Ga naar</b>.</td></tr>
+    <tr><td>Overal</td><td><span class="kb"><kbd>4</kbd> meeuw worden (en terug), <kbd>M</kbd> kaart, <kbd>N</kbd> volgende dagdeel (de klok loopt vanzelf, een dag duurt 24 minuten; stilzetten kan in het menu), <kbd>B</kbd> ander weer (het weer wisselt ook vanzelf; uitzetten in het menu), <kbd>C</kbd> camera, <kbd>F</kbd> instappen, stelen, kopen, praten met bendeleden, safe houses gebruiken, studeren, gym-geheimen onderzoeken of uitstappen, <kbd>I</kbd> inventory, <kbd>J</kbd> klussen, <kbd>R</kbd> terugzetten, <kbd>T</kbd> toeter (te voet: mannenstem <b>“Hé, jong!”</b>), <kbd>V</kbd> geluid, <kbd>Esc</kbd> menu. </span>Sleep om rond te kijken, scroll of knijp om te zoomen.</td></tr>
   </table>
   <p>Gebouwd met open data: AHN (hoogte en bomen), 3D BAG (gebouwen), BRT TOP10NL (wegen, spoor, water), CBS wijken en buurten, en PDOK luchtfoto's.</p>
 </div></div>
 
+<div class="panel" id="changelog" role="dialog" aria-modal="true" aria-labelledby="changelogTitle"><div class="card menu"><button class="close" aria-label="Sluiten">✕</button>
+  <h2 id="changelogTitle">Versie & changelog</h2>
+  <p class="note">Grand Theft Meeuw Nijmegen · <strong id="changelogVersion">Versie 1.9.0</strong></p>
+  <div id="changelogContent"></div>
+</div></div>
 <div class="panel" id="newGameConfirm" role="dialog" aria-modal="true" aria-labelledby="newGameTitle"><div class="card menu">
   <h2 id="newGameTitle">Nieuwe game starten?</h2>
-  <p>Je geld, gekochte skins, wapens, upgrades, accessoires, verzamelitems, klussen, kruisjes, friet en records worden gewist. Je instellingen en multiplayerinstellingen blijven bewaard.</p>
+  <p>Je geld, gekochte skins, wapens, upgrades (inclusief RU-skills), accessoires, verzamelitems, klussen, kruisjes, friet, records, bendereputatie, safe houses en gevonden gym-geheimen worden gewist. Je instellingen en multiplayerinstellingen blijven bewaard.</p>
   <button id="confirmNewGame" class="big danger">Ja, start opnieuw</button>
   <button id="cancelNewGame" class="big">Annuleer</button>
 </div></div>
@@ -463,7 +549,9 @@ body.touch .kb{display:none}
       <button id="start" disabled>Even geduld</button>
       <button id="newGame" type="button" disabled hidden>Nieuwe game</button>
       <button id="installStart" type="button">📲 Op startscherm zetten</button>
+      <button id="transferStart" type="button">📱➜💻 Spel overzetten</button>
     </div>
+    <div id="releaseInfo"><span id="gameVersion">Versie 1.9.0</span><button id="changelogBtn" type="button">Bekijk changelog</button></div>
     <div id="picks"></div>
     <div id="src">Bronnen: AHN, 3D BAG, BRT TOP10NL, CBS, PDOK luchtfoto, © OpenStreetMap-bijdragers</div>
   </div>

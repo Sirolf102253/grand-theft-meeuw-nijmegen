@@ -652,6 +652,9 @@ for sh in shops:
 # venues that are not in OpenStreetMap
 SHOP_ADD = [
     [12281.37, 10259.37, 0.349, -0.937, 5.4, 33.7, 'pub', 'The Black Fox'],   # Kelfkensbos, by the hard menu
+    [13393.15, 11242.70, 0.872, 0.490, 5.5, 52.6, 'bakery', 'De Rooie Pannen'],
+    [13445.30, 11214.75, -0.285, 0.958, 7.0, 52.8, 'outdoor', 'Bosbrandje & Co'],
+    [13403.55, 11298.05, 0.498, -0.867, 5.4, 52.2, 'variety_store', 'Esdoorn & Zo'],
 ]
 shops += [a for a in SHOP_ADD if a[7] not in {sh[7] for sh in shops}]
 json.dump(shops, open(f'{OUT}/shops.json', 'w'), separators=(',', ':'), ensure_ascii=False)

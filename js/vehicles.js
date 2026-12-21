@@ -149,11 +149,12 @@ class Vehicle {
 }
 
 // ------------------------------------------------------------------ car
+const CAR_CAM = { dist: 11, height: 4, look: 1.6 };
 export class Car extends Vehicle {
   constructor(world, model = null) {
     super(world, model || carModel());
-    this.label = 'Auto';
-    this.cam = { dist: 11, height: 4, look: 1.6 };
+    this.label = 'Auto'; this.kind = null; this.kindMesh = null;
+    this.cam = CAR_CAM;
     this.tilt = new THREE.Quaternion();
     this.safe = new THREE.Vector3();
     this.safeHeading = 0;
@@ -163,6 +164,17 @@ export class Car extends Vehicle {
     this.light.position.set(0, 1, 2);
     this.light.target.position.set(0, -1, 20);
     this.mesh.add(this.light, this.light.target);
+  }
+  // an odd vehicle from kinds.js instead of the plain car, or null for the car itself
+  setKind(kind) {
+    if (!kind && !this.kind) return;
+    if (this.kindMesh) this.mesh.remove(this.kindMesh);
+    this.hidden ||= this.mesh.children.filter(c => c.visible && !c.isLight && c !== this.light.target);
+    for (const c of this.hidden) c.visible = !kind;
+    if (!kind) this.hidden = null;
+    this.kind = kind; this.kindMesh = kind ? kind.build() : null;
+    if (this.kindMesh) this.mesh.add(this.kindMesh);
+    this.label = kind?.name || 'Auto'; this.cam = kind?.cam || CAR_CAM;
   }
   place(x, z, heading = this.heading) {
     this.pos.set(x, 0, z);
@@ -182,7 +194,7 @@ export class Car extends Vehicle {
   repair() { this.health = 100; }
   update(dt, inp) {
     const W = this.world;
-    const maxV = (inp.boost ? 62 : 42) * (this.health < 30 ? 0.55 : 1);
+    const maxV = (inp.boost ? this.kind?.boost ?? 62 : this.kind?.v ?? 42) * (this.health < 30 ? 0.55 : 1);
     const thr = inp.y;
     if (thr > 0.05) this.speed += (this.speed < 0 ? 14 : 7.5 * (1 - this.speed / maxV)) * thr * dt;
     else if (thr < -0.05) this.speed += (this.speed > 0.5 ? 16 : 4.5 * (1 + this.speed / 12)) * thr * dt;
@@ -202,7 +214,7 @@ export class Car extends Vehicle {
     const hit = this.collideBuildings(1.9, this.pos.y);
     if (hit > 0.25) {
       const v = Math.abs(this.speed);
-      if (hit > 0.5 && v > 8) this.damage(hit * v * 0.9);
+      if (hit > 0.5 && v > 8) this.damage(hit * v * 0.9 * (this.kind?.tough ?? 1));
       this.speed *= Math.max(0, 1 - hit * 1.1);
       if (hit > 0.6 && Math.abs(this.speed) > 3) this.message = 'Boem! Tegen een gebouw';
     }
@@ -224,7 +236,9 @@ export class Car extends Vehicle {
     const wl = W.terrain.waterAt(this.pos.x, this.pos.z);
     if (wl > 0 && this.pos.y < wl - 0.4) {
       this.message = 'Plons! De auto is te water geraakt';
-      this.place(this.safe.x, this.safe.z, this.safeHeading);
+      let sx = this.safe.x, sz = this.safe.z;
+      if (W.terrain.waterAt(sx, sz) > 0) { const r = W.roadNear(sx, sz, 600, [1, 2, 3, 5], (x, z) => W.terrain.waterAt(x, z) === 0); if (r) { sx = r.x; sz = r.z; } }    // the flood can reach where you parked
+      this.place(sx, sz, this.safeHeading);
       return;
     }
     this.safeT += dt;
@@ -244,7 +258,7 @@ export class Car extends Vehicle {
     n.set(0, 0, 0);
     this.mesh.position.copy(this.pos);
     this.mesh.rotation.set(-this.pitch, this.heading, this.bank, 'YXZ');
-    for (const w of this.mesh.userData.wheels) w.rotation.x += this.speed * dt / 0.34;
+    for (const w of (this.kindMesh || this.mesh).userData.wheels) w.rotation.x += this.speed * dt / 0.34;
   }
   kmh() { return Math.abs(this.speed) * 3.6; }
   setNight(v) { this.light.intensity = v > 0.3 ? 60 : 0; }
@@ -505,7 +519,7 @@ export class Bird extends Flyer {
     this.label = 'Vogel';
     this.cam = { dist: 8.5, height: 4.5, look: 1 };
     this.phase = 0;
-    this.maxEnergy = 100; this.energy = 100; this.energyDelay = 0; this.exhausted = false;
+    this.maxEnergy = 100; this.energy = 100; this.energyDelay = 0; this.exhausted = false; this.energyRegenMultiplier = 1;
   }
   update(dt, inp) {
     const limited = this.exhausted ? { ...inp, action: false, boost: false, up: false, down: false, y: this.grounded ? 0 : -0.3 } : inp;
@@ -524,7 +538,7 @@ export class Bird extends Flyer {
       }
     } else {
       this.energyDelay = Math.max(0, this.energyDelay - dt);
-      if (this.energyDelay <= 0) this.energy = Math.min(this.maxEnergy, this.energy + 14 * dt);
+      if (this.energyDelay <= 0) this.energy = Math.min(this.maxEnergy, this.energy + 14 * (this.energyRegenMultiplier || 1) * dt);
       if (this.exhausted && this.energy >= 25) {
         this.exhausted = false;
         this.message = 'Je meeuw is weer fit voor een nieuwe vlucht';

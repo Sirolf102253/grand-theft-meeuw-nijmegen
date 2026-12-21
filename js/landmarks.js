@@ -1,6 +1,7 @@
 // Hand-made models of landmarks that the generic building blocks cannot show.
 // Positions and sizes from OpenStreetMap (© OpenStreetMap contributors) and 3D BAG.
 import * as THREE from 'three';
+import { GYM_LAYOUT } from './campusData.js';
 
 let solarShuttle = null;
 
@@ -355,17 +356,13 @@ function valkhofMuseum(scene, T) {
 function gymnasium(scene, T) {
   const grp = new THREE.Group();
   // the tall five-bay block faces the Kronenburgersingel to the east
-  const ax = 11296.2, az = 10141.0, bx = 11292.0, bz = 10161.5;
-  const len = Math.hypot(bx - ax, bz - az), tx = (bx - ax) / len, tz = (bz - az) / len;
-  let nx = -tz, nz = tx;
-  if ((ax - 11265) * nx + (az - 10150) * nz < 0) { nx = -nx; nz = -nz; }
+  const { ax, az, len, tx, tz, nx, nz, mx, mz } = GYM_LAYOUT;
   const g0 = T.heightAt(ax + nx * 3, az + nz * 3);
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(9, 0.9), new THREE.MeshBasicMaterial({ map: canvasTex(1024, 100, (g, w, h) => {
     g.fillStyle = '#e9e2cf'; g.fillRect(0, 0, w, h);
     g.fillStyle = '#26303a'; g.font = '700 58px Barlow, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillText('STEDELIJK GYMNASIUM NIJMEGEN', w / 2, h / 2 + 2);
   }, false) }));
-  const mx = ax + tx * len * 0.5 + nx * 0.25, mz = az + tz * len * 0.5 + nz * 0.25;
   sign.position.set(mx, g0 + 3.4, mz);
   sign.lookAt(mx + nx, g0 + 3.4, mz + nz);
   grp.add(sign);
@@ -435,7 +432,7 @@ function pannenkoekenboot(scene, T) {
   const cx = 12157, cz = 9885;
   const lvl = T.waterAt(cx, cz) || T.heightAt(cx, cz) + 0.5;
   const h = Math.atan2(450, -90);           // along the Waalkade
-  const g = new THREE.Group();
+  const g = new THREE.Group(); g.name = 'pannenkoekenboot';
   const white = new THREE.MeshLambertMaterial({ color: 0xf4f2ec }), blue = new THREE.MeshLambertMaterial({ color: 0x1e3f73 });
   const glass = new THREE.MeshPhongMaterial({ color: 0x24323f, shininess: 90, specular: 0x8899aa });
   const red = new THREE.MeshLambertMaterial({ color: 0xc8322b }), wood = new THREE.MeshLambertMaterial({ color: 0x8a5a2b });
