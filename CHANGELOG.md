@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.0 — 2026-12-21
+
+### Meeuwpoep voor multiplayer
+
+- Als meeuw vuur je met **G** of de touchknop **💩 Poep** een gericht, niet-dodelijk projectiel in de vliegrichting af.
+- Het projectiel volgt een zwaartekrachtbaan en laat zichtbare witte spatten achter bij impact.
+- Multiplayer-hits worden door de ontvanger gevalideerd op baan, afstand en vliegmodus; de afzender krijgt een trefferbevestiging.
+
 ## 1.1.0 — 2026-12-21
 
 ### Bendes, safe houses, RU-studie en gymnasiumgeheimen

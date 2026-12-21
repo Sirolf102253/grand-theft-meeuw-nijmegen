@@ -1,6 +1,14 @@
-export const GAME_VERSION = '1.1.0';
+export const GAME_VERSION = '1.2.0';
 
 export const CHANGELOG = [
+  {
+    version: '1.2.0', date: '2026-12-21', title: 'Meeuwpoep voor multiplayer',
+    changes: [
+      'Als meeuw vuur je met G of de touchknop 💩 Poep een gericht, niet-dodelijk projectiel in de vliegrichting af.',
+      'Het projectiel volgt een zwaartekrachtbaan en laat zichtbare witte spatten achter bij impact.',
+      'Multiplayer-hits worden door de ontvanger gevalideerd op baan, afstand en vliegmodus; de afzender krijgt een trefferbevestiging.',
+    ],
+  },
   {
     version: '1.1.0', date: '2026-12-21', title: 'Bendes, safe houses, RU-studie en gymnasiumgeheimen',
     changes: [

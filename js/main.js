@@ -310,7 +310,9 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyT') useHorn();
   if (e.code === 'KeyF') { if (mode === 'bird') toggleGull(); else toggleEnter(); }
   if (e.code === 'Digit4') toggleGull();
-  if (e.code === 'KeyG' && mode === 'foot' && !paused && !mp?.dead) weapons?.attack(veh);
+  if (e.code === 'KeyG' && (mode === 'foot' || mode === 'bird') && !paused && !mp?.dead) {
+    if (mode === 'foot') weapons?.attack(veh); else mp?.firePoop(veh);
+  }
   if (e.code === 'KeyX' && !paused) { weapons?.cycle(); syncWeapon(); }
   if (e.code === 'KeyJ') openJobs();
   if (e.code === 'KeyI') toggleInventory();
@@ -544,7 +546,7 @@ function updateCamera(dt) {
 }
 
 // ------------------------------------------------------------------ HUD
-let toastT = 0;
+let toastT = 0, poopOverlayT = 0;
 function toast(msg, dur) { const el = $('toast'); el.textContent = msg; el.classList.add('show'); toastT = dur || Math.min(7, Math.max(2.6, String(msg).length / 16)); }
 
 let areaIndex = [];
@@ -573,6 +575,7 @@ function areaAt(x, z) {
 
 let hudT = 0, mapT = 0;
 function updateHud(dt) {
+  if (poopOverlayT > 0) { poopOverlayT -= dt; if (poopOverlayT <= 0) $('poopSplat').classList.remove('show'); }
   mapT -= dt;
   if (mapT <= 0 && $('map').classList.contains('show')) { mapT = 1; drawMap(); }
   if (mode !== 'bird' && vehicles.bird.message) { toast(vehicles.bird.message); vehicles.bird.message = null; }
@@ -984,8 +987,8 @@ function syncWeapon() {
   const w = weapons.info;
   $('weapon').textContent = `${w.icon} ${w.name}`;
   $('weapon').style.display = mode === 'foot' ? '' : 'none';
-  $('bPunch').style.display = mode === 'foot' ? '' : 'none';
-  $('bPunch').textContent = { vuist: 'Slaan', kanon: 'Vuur', tamboerijn: 'Tsjing', pistool: 'Schiet', discodel: 'Gooi', bosbrandje: 'Gebruik' }[weapons.cur] || 'Mep';
+  $('bPunch').style.display = mode === 'foot' || mode === 'bird' ? '' : 'none';
+  $('bPunch').textContent = mode === 'bird' ? '💩 Poep' : ({ vuist: 'Slaan', kanon: 'Vuur', tamboerijn: 'Tsjing', pistool: 'Schiet', discodel: 'Gooi', bosbrandje: 'Gebruik' }[weapons.cur] || 'Mep');
 }
 function syncModeUI() {
   syncWeapon();
@@ -1681,7 +1684,7 @@ function toggleGull() {
   setMode('bird', x, z);
   veh.pos.y = Math.max(y + 6, terrain.heightAt(x, z) + 8);
   veh.speed = veh.o.cruise;
-  toast('Kraaa! Je bent een meeuw. Op zoek naar friet…');
+  toast('Kraaa! Je bent een meeuw. G of 💩 Poep: mik en laat wat vallen…');
   sound.gull?.();
 }
 function toggleSound() {
@@ -1883,7 +1886,10 @@ function buildMenus() {
   $('jStop').onclick = () => { closePanels(); if (game.mission) game.failMission('Klus gestopt'); };
   $('bEnter').addEventListener('pointerdown', () => { if (mode === 'bird') toggleGull(); else toggleEnter(); });
   $('soundBtn').onclick = toggleSound;
-  $('bPunch').addEventListener('pointerdown', () => { if (mode === 'foot' && !mp?.dead) weapons.attack(veh); });
+  $('bPunch').addEventListener('pointerdown', () => {
+    if (mp?.dead) return;
+    if (mode === 'foot') weapons.attack(veh); else if (mode === 'bird') mp?.firePoop(veh);
+  });
   $('weapon').addEventListener('pointerdown', () => { weapons.cycle(); syncWeapon(); });
   $('bHorn').addEventListener('pointerdown', useHorn);
   addEventListener('pointerdown', () => sound.start(), { once: true });
@@ -2080,6 +2086,16 @@ async function boot(saved) {
       getPlayer: () => veh,
       getMode: () => mode,
       hasSmartphone: () => ownedCollectibles.has('smartphone'),
+      surfaceAt: (x, z, y) => world.surfaceAt(x, z, y),
+      getPeds: () => game.peds,
+      onPoopFired: () => { if (sound.ok()) sound.tone('sine', 520, 180, 0.08, 0.08); },
+      onPoop: (attacker) => {
+        poopOverlayT = 2.2; $('poopSplat').classList.add('show');
+        if (sound.ok()) sound.tone('sine', 180, 70, 0.16, 0.16);
+        toast(`💩 ${attacker} heeft je bepoept!`, 3);
+      },
+      onPoopConfirmed: (_, name) => { sound.ding(); toast(`💩 Raak! Je hebt ${name} bepoept.`, 3); },
+      onPoopNpc: () => { if (sound.ok()) sound.tone('sine', 240, 90, 0.1, 0.1); toast('💩 Bepoept! Die voetganger rent weg.', 2.5); },
       respawnPlayer: () => {
         const point = gangs?.respawnPoint() || { ...START, name: 'het Valkhof' };
         setMode('foot', point.x, point.z);
@@ -2184,7 +2200,7 @@ function loop(now) {
   readInput();
   const locallyDead = !!mp?.dead;
   if (!paused && !locallyDead) { syncPlayerEffects(); veh.update(dt, input); vehicles.bird.updateEnergy(dt, mode === 'bird', input); game.update(dt, veh, mode); campus?.update(dt, veh); weapons.update(dt, veh, mode); gangs?.update(dt, veh, mode); loot.update(dt, veh, mode); quests.tick(dt, veh, mode); updateLandmarks(dt); updateRodeDorp(dt, veh.pos); windmills?.update(dt); effects.update(dt); }
-  mp?.update(dt, veh, mode);
+  mp?.update(dt, veh, mode, !paused && !locallyDead);
   if (!paused) { heliT -= dt; if (heliT < 0) { heliT = 1; updateHelipad(); } }
   if (!paused) { tickClock(dt); tickWeather(dt); }
   if (mode === 'bird' && birdFromJob && !game.mission && !paused) { birdFromJob = false; const b = veh; setMode('foot', b.pos.x, b.pos.z); toast('Terug op twee benen'); }

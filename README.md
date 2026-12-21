@@ -5,7 +5,7 @@ Een open-world browsergame van Nijmegen en omstreken, in de geest van GTA maar d
 - Gebied: 17 × 17 km, RD x 176000–193000 en y 422000–439000.
 - Techniek: Three.js r170 via een importmap, ES-modules zonder build-stap. De speler en auto gebruiken GLB-modellen uit Blender met een procedurele fallback. Alle geluid wordt met Web Audio gemaakt, er zijn geen geluidsbestanden.
 - Taal van het spel: Nederlands, met een vleugje Nimweegs.
-- Actuele release: **1.1.0**; zie [CHANGELOG.md](CHANGELOG.md) voor de wijzigingen.
+- Actuele release: **1.2.0**; zie [CHANGELOG.md](CHANGELOG.md) voor de wijzigingen.
 
 ## Inhoud
 
@@ -52,7 +52,7 @@ Het introscherm laat je in het centrum beginnen, of op een van de plekken onder 
 | Boot | als de auto, alleen op water | joystick, Turbo, Stop |
 | Vliegtuig | W stijgen, S dalen, A/D bochten, Shift vol gas, Ctrl langzaam | joystick, Gas, Rem |
 | Traumaheli | Spatie/E stijgen, Ctrl/Q dalen, W/S vooruit en achteruit, A/D draaien, Shift snel | joystick, knoppen |
-| Meeuw | Spatie flappen, sturen als het vliegtuig, landen op daken kan; vliegen verbruikt energie en rust herstelt die | joystick, Snel, Flap |
+| Meeuw | Spatie flappen, sturen als het vliegtuig, G meeuwpoep, landen op daken kan; vliegen verbruikt energie en rust herstelt die | joystick, Snel, Flap, 💩 Poep |
 | Slaan en wapens | G slaan of het wapen gebruiken, X wisselen | Slaan, tik op het wapen |
 | Eerste persoon | C tot "Eerste persoon", klik voor muisbesturing (Esc laat los), W/S lopen, A/D zijwaarts | sleep om rond te kijken |
 | Overal | F instappen, stelen, kopen, praten met bendeleden, safe houses gebruiken, studeren, gym-geheimen onderzoeken of uitstappen; I of Rugzak: inventory; 4 of de knop Meeuw: meeuw worden en terug; J klussen; M kaart; N naar het volgende dagdeel; B weer; C camera; R terugzetten; T toeter (te voet: mannenstem “Hé, jong!”); V geluid; H hulp; Esc menu | knoppen bovenin en rechts |
@@ -80,7 +80,7 @@ Je begint lopend. Voertuigen vind je, steel je of koop je:
 - **Trein en bus.** Wacht bij een van de 8 treinstations of een van de 706 echte bushaltes. Stations en haltes staan als 🚆 en 🚌 op de minimap en de kaart. Met F stap je in als het voertuig stilstaat; uitstappen kan alleen bij een veilig perron of een halte, nooit tijdens het rijden. De trein kost € 4 en de bus € 2; zwartrijden kan ook. Bussen volgen het wegennet en remmen af voor haltes uit de open data. Ze hebben de Nijmegense Breng-huisstijl: een witte basis, roze dak en streep en blauwe en witte `breng`-logo's.
 - **Zonnekarretje.** Op de Lange Hezelstraat rijdt een kleine zonnetrein met een voorwagen, twee wagonnetjes en blauwe zonnepanelen langzaam heen en weer. Het is geïnspireerd op de historische zonne-pendel voor de Oude Stad en is te vinden via **Ga naar** en het ☀️-icoon op de minimap.
 - **Windmolens.** Op de drie windmolen-POI's uit de kaartdata staan nu herkenbare windturbines met een betonnen voet, een 34 meter hoge mast, gondel en drie draaiende wieken van 12 meter. Je vindt ze bij Beuningen, Persingen/Scherpenhuizen en Valburg/Homoet; de wieken draaien automatisch mee met de game-loop.
-- **Meeuw.** Je kunt een meeuw worden met de knop Meeuw of toets 4. Vliegen verbruikt de meeuwenergiemeter; flappen en versnellen kosten extra. Op de grond en tijdens het lopen laadt de meter weer op. Bij 0% forceert de meeuw een landing en moet je tot minimaal 25% rusten voordat je weer kunt vertrekken.
+- **Meeuw.** Je kunt een meeuw worden met de knop Meeuw of toets 4. Vliegen verbruikt de meeuwenergiemeter; flappen en versnellen kosten extra. Op de grond en tijdens het lopen laadt de meter weer op. Bij 0% forceert de meeuw een landing en moet je tot minimaal 25% rusten voordat je weer kunt vertrekken. Met **G** of de touchknop **💩 Poep** vuur je een gericht, niet-dodelijk poep-projectiel in de vliegrichting af. Het projectiel volgt een zwaartekrachtbaan en laat een witte spatter achter. Bij een andere speler controleert de ontvanger de baan, afstand en modus voordat de treffer wordt geaccepteerd; de afzender krijgt pas daarna een trefferbevestiging.
 
 ### Bendes en safe houses
 
@@ -90,7 +90,7 @@ De bendes **Rooie Dorp**, **Wolfskuil Bende** en **Kakkersbende Heilig Landstich
 
 ### Release-informatie
 
-Het openingsscherm toont **Versie 1.1.0**. De knop **Bekijk changelog** opent het releasepaneel, ook terwijl de wereld nog laadt; in het menu staat **Versie & changelog**. Dezelfde release-informatie staat in `js/release.js` en `CHANGELOG.md`.
+Het openingsscherm toont **Versie 1.2.0**. De knop **Bekijk changelog** opent het releasepaneel, ook terwijl de wereld nog laadt; in het menu staat **Versie & changelog**. Dezelfde release-informatie staat in `js/release.js` en `CHANGELOG.md`.
 
 ### RU-studie en gymnasium-geheimen
 
@@ -380,7 +380,8 @@ Alles in `js/`, zonder bundler:
 | `loot.js` | lootkisten en drops, persistente inventorydata, wapenselectie en de missies Lootrun, Wapenjacht en Nuilertjacht |
 | `shops.js` | winkelcatalogus, prijzen, itemgroepen en het vinden van een vrij toegankelijke winkel in de buurt |
 | `quests.js` | de 23 questgevers |
-| `multiplayer.js` | samen spelen: peer-to-peer (Trystero), artifact-room en tabbladen |
+| `multiplayer.js` | samen spelen: peer-to-peer (Trystero), artifact-room en tabbladen, gevalideerde gevechten en meeuwpoep-projectielen |
+| `meeuwpoepData.js` | projectielbaan, limieten en validatie van meeuwpoep en treffers |
 | `props.js` | straatmeubilair als instanced modellen |
 | `audio.js` | alle geluiden, gesynthetiseerd |
 | `effects.js` | explosies |
@@ -416,8 +417,8 @@ Een paar dingen die handig zijn om te weten:
 
 ## Roadmap
 
-- **Meeuwpoepmechanic voor multiplayer (voorstel).** Als meeuw een gericht poep-projectiel uitwerpen om andere spelers te raken, met zichtbare trefferfeedback en gevalideerde multiplayer-hits. Dit is nog niet geïmplementeerd.
-- **Roadmap #22 — joinbaar persistent world (voorstel).** Een gedeelde wereld die spelers kunnen joinen en waarvan de world-state ook na het verlaten van een sessie behouden blijft. De huidige code ondersteunt al kamers met maximaal 12 spelers via peer-to-peer, de Claude-room en BroadcastChannel, maar heeft geen eigen server of persistente world-state. Hiervoor is nog een gezaghebbende backend en synchronisatie van wereld- en spelerstatus nodig; dit is dus nog niet werkend.
+- **Meeuwpoep verder uitbreiden.** De eerste speelbare versie heeft een gericht projectiel, zichtbare spatten en gevalideerde multiplayer-hits. Een latere release kan meer projectielvariatie en extra slapstick-effecten toevoegen.
+- **Roadmap persistent world (voorstel, eerder roadmap #22).** Een gedeelde wereld die spelers kunnen joinen en waarvan de world-state ook na het verlaten van een sessie behouden blijft. De huidige code ondersteunt al kamers met maximaal 12 spelers via peer-to-peer, de Claude-room en BroadcastChannel, maar heeft geen eigen server of persistente world-state. Hiervoor is nog een gezaghebbende backend en synchronisatie van wereld- en spelerstatus nodig; dit is dus nog niet werkend.
 
 ## Bekende beperkingen en ideeën
 
