@@ -220,6 +220,17 @@ body.touch .kb{display:none}
 @media (prefers-reduced-motion:reduce){#rays,#wanted,#stamp,#lcard h1,#start,#walkers g.w,#duck{animation:none}}
 
 @media (max-width:700px){#menuBtn{order:0}#jobBtn{order:1}#resetBtn{order:2}#modes{order:3;flex-basis:100%;justify-content:space-between}#modes button{flex:1;padding:0 4px}#wallet{top:auto;left:12px;right:auto;bottom:max(16px,env(safe-area-inset-bottom));text-align:left;max-width:42vw}#mission{top:calc(max(10px,env(safe-area-inset-top)) + 228px);max-width:70vw}#modes{flex-wrap:wrap}#street{font-size:24px}#minimap{width:108px;height:108px;top:calc(max(10px,env(safe-area-inset-top)) + 104px)}#loc{top:calc(max(10px,env(safe-area-inset-top)) + 104px);right:130px}#modes button{padding:0 9px}#tools{gap:5px}#tools button{padding:0 10px;min-height:38px}#map .card{height:auto}#area{font-size:14px}#hudLeaderboard{left:12px;right:auto;top:calc(max(10px,env(safe-area-inset-top)) + 220px);max-width:155px}body.touch #wallet{bottom:max(180px,env(safe-area-inset-bottom));max-width:38vw}}
+#gangStatus{margin-top:5px;font:700 14px Barlow,system-ui;color:#8df07a;text-shadow:0 1px 4px #000;max-width:min(360px,70vw)}
+#releaseInfo{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0 4px;color:#fff;font:700 16px Barlow,system-ui;text-shadow:0 1px 5px #000}
+#releaseInfo button{min-height:36px;padding:0 12px;font-size:13px;background:rgba(14,20,28,.75)}
+#changelog{z-index:60}
+#changelogContent{display:grid;gap:16px}
+#changelogContent section{border-top:1px solid var(--line);padding-top:12px}
+#changelogContent section:first-child{border-top:0;padding-top:0}
+#changelogContent h3{margin:0 0 6px;font:800 23px 'Barlow Condensed',system-ui;color:var(--acc)}
+#changelogContent p{margin:0 0 7px;opacity:.7;font-size:13px}
+#changelogContent ul{margin:0;padding-left:20px;display:grid;gap:5px}
+#changelogContent li{line-height:1.45}
 @media (prefers-reduced-motion:reduce){#toast,#loader{transition:none}}
 </style>
 </head>
@@ -239,7 +250,7 @@ body.touch .kb{display:none}
   <button id="gullBtn" title="Meeuw worden (4)" class="gull">Meeuw</button><button id="jobBtn" title="Koeriersklus (J)">Klus</button>
   <button id="resetBtn" title="Terugzetten (R)">Reset</button>
 </div>
-<div id="loc"><div id="street"></div><div id="area"></div><div id="clock"></div></div>
+<div id="loc"><div id="street"></div><div id="area"></div><div id="clock"></div><div id="gangStatus"></div></div>
 <canvas id="minimap" width="300" height="300" title="Open de kaart"></canvas>
 <div id="gauge"><span id="speed">0</span> <small>km/u</small><div id="alt"></div></div>
 <div id="toast"></div>
@@ -267,6 +278,7 @@ body.touch .kb{display:none}
     <button id="weatherAutoBtn">Weerwissel: aan</button>
     <button id="camBtn">Camera</button>
     <button id="helpBtn">Besturing</button>
+    <button id="changelogMenu">Versie & changelog</button>
     <button id="inventoryBtn">🎒 Inventory (I)</button>
     <button id="installBtn">📲 Op startscherm zetten</button>
     <button id="soundBtn">Geluid: aan</button>
@@ -364,16 +376,23 @@ body.touch .kb{display:none}
     <tr><td>Slaan en wapens</td><td><span class="kb"><kbd>G</kbd> slaan of het wapen gebruiken, <kbd>X</kbd> wisselen. </span>Zeldzame wapens liggen in een rode lichtstraal (⭐ op de minimap): een gladiool op de Wedren, een rubberen kip in het Goffertpark, een frikandelkanon bij de Grote Markt, een loden menukaart bij The Black Fox aan het Kelfkensbos (trage zwaai, extreme knockback), een gladius op een Romeinse plek (het Valkhof, het Kops Plateau, het amfitheater op de Hunerberg, de wachtpost in Heumensoord of De Holdeurn bij Berg en Dal; elke keer een andere), een discodel (frikandel met discodip) bij Cafetaria Keizer Karelplein, een honkbalknuppel bij de sportvelden van De Goffert en een pistool in het Kronenburgerpark. De tamboerijn krijg je van de tamboerijnvrouw. Bij <b>Bosbrandje & Co</b> op het Esdoornplein koop je het draagbare bosbrandje; met <kbd>G</kbd> zet je het neer of ruim je het op. Je character houdt wapens stevig in zijn rechterhand; de slag heeft een aanloop, klap en herstel. Wie je mept, valt om en belt de politie. De zeldzame <b>Nuilert</b> achtervolgt je lopend of fietsend en haalt naar je uit; die mag je met <kbd>G</kbd> straffeloos terugmeppen, zonder wantedsterren.</td></tr>
     <tr><td>Lootwapens</td><td>In <b>🎁</b> wapenkisten vind je de snelle <b>🥊 Boksbeugel</b>, de ver reikende <b>⛓️ Fietsketting</b>, de zware <b>🔨 Voorhamer</b> en de <b>💥 Dubbelloop</b> die meerdere doelwitten raakt. Ook de missies Wapenjacht en Nuilertjacht leveren wapens op.</td></tr>
     <tr><td>Politie kwijt</td><td>Rijd met de auto langzaam een garage binnen (🔧 op de minimap zolang je gezocht wordt): overspuiten kost € 100 en de sterren zijn weg.</td></tr>
+    <tr><td>Bendes</td><td>Rooie Dorp, Wolfskuil Bende en Kakkersbende Heilig Landstichting hebben eigen territoria, kleuren en benoemde leden. Loop naar een lid en druk op <kbd>F</kbd> om te praten; praten verbetert je reputatie, raken verslechtert die. Je reputatie wordt in deze browser bewaard.</td></tr>
+    <tr><td>Safe houses</td><td>Bij <b>Jelmers huis</b> (een expliciet fictieve locatie in de Wolfskuil) en <b>Lijsterbesstraat 111</b> kun je met <kbd>F</kbd> rusten, je voortgang opslaan, wantedsterren wissen en een respawnpunt instellen. Na een multiplayer-respawn start je bij je laatste safe house. Beide locaties staan ook in <b>Ga naar</b> en op de kaart.</td></tr>
     <tr><td>RU studie</td><td>Bij de <b>🎓 studiepui</b> aan het Erasmusgebouw op de Radboud-campus open je met <kbd>F</kbd> of In/Uit de studiecatalogus. Koop eenmalige colleges voor studentenconditie (€ 120), focus & planning (€ 160) en meeuwkunde (€ 220). De skills zijn permanent actief, worden lokaal bewaard en verdwijnen bij een nieuwe game.</td></tr>
     <tr><td>Gymnasium-geheimen</td><td>Rond het <b>Stedelijk Gymnasium</b> aan de Kronenburgersingel zijn drie easter eggs verstopt: de oude steen bij de entree, de eerste fiets en het papier bij de laatste fiets. Gebruik <kbd>F</kbd> dichtbij voor een verhaal, een eenmalige geldbeloning en een verzamelitem. Ze staan bewust niet op de kaart; het gymnasium zelf wel bij <b>Ga naar</b>.</td></tr>
-    <tr><td>Overal</td><td><span class="kb"><kbd>4</kbd> meeuw worden (en terug), <kbd>M</kbd> kaart, <kbd>N</kbd> volgende dagdeel (de klok loopt vanzelf, een dag duurt 24 minuten; stilzetten kan in het menu), <kbd>B</kbd> ander weer (het weer wisselt ook vanzelf; uitzetten in het menu), <kbd>C</kbd> camera, <kbd>F</kbd> instappen, stelen, kopen, studeren, geheimen onderzoeken of uitstappen, <kbd>I</kbd> inventory, <kbd>J</kbd> klussen, <kbd>R</kbd> terugzetten, <kbd>T</kbd> toeter (te voet: mannenstem <b>“Hé, jong!”</b>), <kbd>V</kbd> geluid, <kbd>Esc</kbd> menu. </span>Sleep om rond te kijken, scroll of knijp om te zoomen.</td></tr>
+    <tr><td>Overal</td><td><span class="kb"><kbd>4</kbd> meeuw worden (en terug), <kbd>M</kbd> kaart, <kbd>N</kbd> volgende dagdeel (de klok loopt vanzelf, een dag duurt 24 minuten; stilzetten kan in het menu), <kbd>B</kbd> ander weer (het weer wisselt ook vanzelf; uitzetten in het menu), <kbd>C</kbd> camera, <kbd>F</kbd> instappen, stelen, kopen, praten met bendeleden, safe houses gebruiken, studeren, gym-geheimen onderzoeken of uitstappen, <kbd>I</kbd> inventory, <kbd>J</kbd> klussen, <kbd>R</kbd> terugzetten, <kbd>T</kbd> toeter (te voet: mannenstem <b>“Hé, jong!”</b>), <kbd>V</kbd> geluid, <kbd>Esc</kbd> menu. </span>Sleep om rond te kijken, scroll of knijp om te zoomen.</td></tr>
   </table>
   <p>Gebouwd met open data: AHN (hoogte en bomen), 3D BAG (gebouwen), BRT TOP10NL (wegen, spoor, water), CBS wijken en buurten, en PDOK luchtfoto's.</p>
 </div></div>
 
+<div class="panel" id="changelog" role="dialog" aria-modal="true" aria-labelledby="changelogTitle"><div class="card menu"><button class="close" aria-label="Sluiten">✕</button>
+  <h2 id="changelogTitle">Versie & changelog</h2>
+  <p class="note">Grand Theft Meeuw Nijmegen · <strong id="changelogVersion">Versie 1.2.0</strong></p>
+  <div id="changelogContent"></div>
+</div></div>
 <div class="panel" id="newGameConfirm" role="dialog" aria-modal="true" aria-labelledby="newGameTitle"><div class="card menu">
   <h2 id="newGameTitle">Nieuwe game starten?</h2>
-  <p>Je geld, gekochte skins, wapens, upgrades (inclusief RU-skills), accessoires, verzamelitems, klussen, kruisjes, friet, records en gevonden gym-geheimen worden gewist. Je instellingen en multiplayerinstellingen blijven bewaard.</p>
+  <p>Je geld, gekochte skins, wapens, upgrades (inclusief RU-skills), accessoires, verzamelitems, klussen, kruisjes, friet, records, bendereputatie, safe houses en gevonden gym-geheimen worden gewist. Je instellingen en multiplayerinstellingen blijven bewaard.</p>
   <button id="confirmNewGame" class="big danger">Ja, start opnieuw</button>
   <button id="cancelNewGame" class="big">Annuleer</button>
 </div></div>
@@ -469,6 +488,7 @@ body.touch .kb{display:none}
       <button id="newGame" type="button" disabled hidden>Nieuwe game</button>
       <button id="installStart" type="button">📲 Op startscherm zetten</button>
     </div>
+    <div id="releaseInfo"><span id="gameVersion">Versie 1.2.0</span><button id="changelogBtn" type="button">Bekijk changelog</button></div>
     <div id="picks"></div>
     <div id="src">Bronnen: AHN, 3D BAG, BRT TOP10NL, CBS, PDOK luchtfoto, © OpenStreetMap-bijdragers</div>
   </div>
