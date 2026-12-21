@@ -51,6 +51,8 @@ test('release version and changelog describe the current feature release', () =>
   assert.equal(CHANGELOG[0].version, GAME_VERSION);
   assert.ok(CHANGELOG[0].changes.some(change => change.includes('Rooie Dorp')));
   assert.ok(CHANGELOG[0].changes.some(change => change.includes('Lijsterbesstraat 111')));
+  assert.ok(CHANGELOG[0].changes.some(change => change.includes('RU-studiepui')));
+  assert.ok(CHANGELOG[0].changes.some(change => change.includes('gymnasium-easter-eggs')));
   assert.ok(CHANGELOG[0].changes.some(change => change.includes('versienummer')));
   const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   assert.ok(html.includes(`Versie ${GAME_VERSION}`));

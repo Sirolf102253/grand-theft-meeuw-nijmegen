@@ -1,3 +1,5 @@
+import { RU_STUDY, STUDY_ITEMS } from './campusData.js';
+
 export const SHOP_GROUPS = {
   food: 'Eten & drinken',
   sport: 'Sport & fiets',
@@ -5,6 +7,7 @@ export const SHOP_GROUPS = {
   style: 'Kleding & accessoires',
   collect: 'Verzamelen',
   weapons: 'Wapens & feest',
+  study: 'Studie & skills',
 };
 
 const energy = (id, name, icon, price, duration, description) => ({
@@ -710,7 +713,7 @@ export function itemsForShop(shop) {
   if (cached) return cached;
   const category = shop[6], name = shop[7] || '';
   let items;
-  const custom = RODE_DORP_SHOPS[name.trim().toLowerCase()];
+  const custom = shop === RU_STUDY.shop || name.trim().toLowerCase() === RU_STUDY.name.toLowerCase() ? STUDY_ITEMS : RODE_DORP_SHOPS[name.trim().toLowerCase()];
   if (custom) {
     items = [...custom];
   } else if (name.trim().toLowerCase() === 'nijmeegs jopie') {

@@ -505,7 +505,7 @@ export class Bird extends Flyer {
     this.label = 'Vogel';
     this.cam = { dist: 8.5, height: 4.5, look: 1 };
     this.phase = 0;
-    this.maxEnergy = 100; this.energy = 100; this.energyDelay = 0; this.exhausted = false;
+    this.maxEnergy = 100; this.energy = 100; this.energyDelay = 0; this.exhausted = false; this.energyRegenMultiplier = 1;
   }
   update(dt, inp) {
     const limited = this.exhausted ? { ...inp, action: false, boost: false, up: false, down: false, y: this.grounded ? 0 : -0.3 } : inp;
@@ -524,7 +524,7 @@ export class Bird extends Flyer {
       }
     } else {
       this.energyDelay = Math.max(0, this.energyDelay - dt);
-      if (this.energyDelay <= 0) this.energy = Math.min(this.maxEnergy, this.energy + 14 * dt);
+      if (this.energyDelay <= 0) this.energy = Math.min(this.maxEnergy, this.energy + 14 * (this.energyRegenMultiplier || 1) * dt);
       if (this.exhausted && this.energy >= 25) {
         this.exhausted = false;
         this.message = 'Je meeuw is weer fit voor een nieuwe vlucht';

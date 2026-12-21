@@ -2,13 +2,15 @@
 
 ## 1.1.0 — 2026-12-21
 
-### Bendes, safe houses en release-informatie
+### Bendes, safe houses, RU-studie en gymnasiumgeheimen
 
 - Drie nieuwe bendes met eigen territorium, kleuren, dialogen en reputatie: **Rooie Dorp**, **Wolfskuil Bende** en **Kakkersbende Heilig Landstichting**.
 - Negen benoemde bendeleden, waaronder **Jeffrey**, **Jerry** en **Rickey**, met naamkaartjes en straatveilige spawnpunten.
 - Praat met een lid via **F** om reputatie op te bouwen; een lid raken verlaagt de reputatie. Reputatie wordt lokaal bewaard.
 - Safe houses bij **Jelmers huis** (een expliciet fictieve locatie in de Wolfskuil) en **Lijsterbesstraat 111**: met **F** rusten, voortgang opslaan, wantedsterren wissen en een respawnpunt instellen.
 - Bendes en safe houses zijn zichtbaar op de minimap, grote kaart en in het snel reismenu.
+- Een **RU-studiepui** met drie permanente skills: studentenconditie, focus & planning en meeuwkunde.
+- Drie **gymnasium-easter-eggs** met verhalen, eenmalige beloningen en verzamelitems.
 - Een versienummer en een changelogpaneel op het openingsscherm en in het menu.
 
 ## 1.0.0 — 2026-12-21
