@@ -10,6 +10,14 @@ export const CHANGELOG = [
     ],
   },
   {
+    version: '1.4.0', date: '2026-12-21', title: 'Schaamhaarjoint in het Kronenburgerpark',
+    changes: [
+      'Een zeldzame Schaamhaarjoint ligt als unieke parkvondst nabij de Kruittoren, apart van het pistool en poes Moenen.',
+      'Het fictieve melee-wapen heeft een eigen model met opgerold papier, filter, groen uiteinde en transparante rook.',
+      'Eigen slapstick-trefferteksten, bestaande wapenopslag en multiplayer-ondersteuning; het wapen valt niet uit lootkisten.',
+    ],
+  },
+  {
     version: '1.3.0', date: '2026-12-21', title: 'Meer bendes in Nijmegen-wijken',
     changes: [
       'De Dukenburgse Duivers krijgen een eigen territorium en drie leden in Dukenburg.',

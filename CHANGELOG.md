@@ -8,6 +8,14 @@
 - Kies een korte **code** als beide apparaten open staan, of stuur jezelf een **link**.
 - Geld, wapens, loot, outfits, klussen, records, bendereputatie en je plek gaan mee. Beeldkwaliteit en geluid blijven per apparaat.
 
+## 1.4.0 — 2026-12-21
+
+### Schaamhaarjoint in het Kronenburgerpark
+
+- Een zeldzame **Schaamhaarjoint** ligt als unieke parkvondst nabij de **Kruittoren**, apart van het pistool en poes Moenen.
+- Het fictieve melee-wapen heeft een eigen model met opgerold papier, filter, groen uiteinde en transparante rook.
+- Eigen slapstick-trefferteksten, bestaande wapenopslag en multiplayer-ondersteuning; het wapen valt niet uit lootkisten.
+
 ## 1.3.0 — 2026-12-21
 
 ### Meer bendes in Nijmegen-wijken

@@ -69,9 +69,11 @@ test('reputation is clamped and has clear labels', () => {
   assert.equal(reputationLabel(0), 'neutraal');
 });
 
-test('release version and changelog describe the current feature release', () => {
+test('release version and changelog describe current and previous feature releases', () => {
   assert.match(GAME_VERSION, /^\d+\.\d+\.\d+$/);
   assert.equal(CHANGELOG[0].version, GAME_VERSION);
+  assert.ok(CHANGELOG[0].title.length > 0);
+  assert.ok(CHANGELOG[0].changes.length > 0);
   const gangRelease = CHANGELOG.find(entry => entry.version === '1.3.0');
   assert.ok(gangRelease?.title.toLowerCase().includes('bendes'));
   for (const text of ['Dukenburg', 'Lindenberg', 'Goffert']) assert.ok(gangRelease.changes.some(change => change.includes(text)), text);
