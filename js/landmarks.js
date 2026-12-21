@@ -432,7 +432,7 @@ function pannenkoekenboot(scene, T) {
   const cx = 12157, cz = 9885;
   const lvl = T.waterAt(cx, cz) || T.heightAt(cx, cz) + 0.5;
   const h = Math.atan2(450, -90);           // along the Waalkade
-  const g = new THREE.Group();
+  const g = new THREE.Group(); g.name = 'pannenkoekenboot';
   const white = new THREE.MeshLambertMaterial({ color: 0xf4f2ec }), blue = new THREE.MeshLambertMaterial({ color: 0x1e3f73 });
   const glass = new THREE.MeshPhongMaterial({ color: 0x24323f, shininess: 90, specular: 0x8899aa });
   const red = new THREE.MeshLambertMaterial({ color: 0xc8322b }), wood = new THREE.MeshLambertMaterial({ color: 0x8a5a2b });

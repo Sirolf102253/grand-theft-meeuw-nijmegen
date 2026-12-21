@@ -47,6 +47,19 @@ export async function gunzip(bytes) {
 }
 
 // ------------------------------------------------------------------ terrain grid
+// lets a material turn white where it faces up; `snow` is a uniform shared by all of them, k how much stays on
+function snowy(mat, snow, k) {
+  const before = mat.onBeforeCompile, key = mat.customProgramCacheKey?.() ?? '';
+  mat.onBeforeCompile = (sh, r) => {
+    before?.call(mat, sh, r);
+    sh.uniforms.uSnow = snow;
+    sh.vertexShader = 'varying float vSnow;\n' + sh.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n  vSnow = abs(normalize(mat3(modelMatrix) * objectNormal).y);');
+    sh.fragmentShader = 'uniform float uSnow;\nvarying float vSnow;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      { float lum = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.9, 0.96) * (0.82 + 0.35 * lum), uSnow * ${k.toFixed(2)} * smoothstep(0.45, 0.85, vSnow)); }`);
+  };
+  mat.customProgramCacheKey = () => `${key}snow${k}`;
+}
+
 export class Terrain {
   constructor(buf) {
     const dv = new DataView(buf);
@@ -934,6 +947,9 @@ export class World {
       const head = new THREE.BoxGeometry(0.28, 0.12, 0.6); head.translate(0, 6.9, 1.25);
       this.poleGeo = mergeSimple([pole, arm, head]);
     }
+    // 0 or 1: with frost there is snow on everything that faces up
+    this.snow = { value: 0 };
+    for (const [m, k] of [[this.roadMat, 0.3], [this.walkMat, 0.55], [this.kerbMat, 0.4], [this.roofTileMat, 0.9], [this.flatRoofMat, 0.94], [this.treeCrownMat, 0.8], ...this.squareMats.map(m => [m, 0.6])]) snowy(m, this.snow, k);
     this.bridgeMat = new THREE.MeshLambertMaterial({ color: 0x9a9890, side: THREE.DoubleSide });
     this.waterMat = new THREE.MeshPhongMaterial({ color: 0x2e5a6e, specular: 0x8899aa, shininess: 80, side: THREE.DoubleSide, transparent: true, opacity: 0.88, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
     this.lampMat = new THREE.PointsMaterial({ size: 9, map: makeGlowTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: 0xffc070 });
@@ -1025,6 +1041,7 @@ export class World {
           }`);
       };
       t.mat.customProgramCacheKey = () => 'terrain-detail';
+      snowy(t.mat, this.snow, 0.92);
       this.scene.add(t.group);
       this.tiles.push(t);
       this.setTerrain(t, 50);
@@ -2541,7 +2558,7 @@ export class World {
   }
 
   // Nearest road point (kinds 0-3) in loaded tiles, for spawning the car.
-  roadNear(x, z, maxD = 400, kinds = null) {
+  roadNear(x, z, maxD = 400, kinds = null, ok = null) {
     let best = maxD * maxD, out = null;
     for (const t of this.tiles) {
       if (!t.data || t.data === 'loading' || t.dist > maxD) continue;
@@ -2550,7 +2567,7 @@ export class World {
         const p = r.pts;
         for (let q = 0; q + 5 < p.length; q += 3) {
           const d = (p[q] - x) ** 2 + (p[q + 2] - z) ** 2;
-          if (d < best) { best = d; out = { x: p[q], z: p[q + 2], heading: Math.atan2(p[q + 3] - p[q], p[q + 5] - p[q + 2]) }; }
+          if (d < best && (!ok || ok(p[q], p[q + 2]))) { best = d; out = { x: p[q], z: p[q + 2], heading: Math.atan2(p[q + 3] - p[q], p[q + 5] - p[q + 2]) }; }
         }
       }
     }

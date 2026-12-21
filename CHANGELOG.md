@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.8.0 — 2026-12-21
+
+### Gekke voertuigen en stadsgebeurtenissen
+
+- Vijf gekke voertuigen op vaste plekken in de stad: bierfiets, bakfiets, opgevoerde scootmobiel, ijscokar en vuilniswagen. Stap in met F en verdien bij met E: ijs verkopen, kinderen wegbrengen of grofvuil ophalen. De bierfiets betaalt per rondje.
+- Om de dag gebeurt er iets in de stad; De Nimweegse Koerier zet het in de agenda.
+- Dag van Gladiolen: honderden wandelaars op de Via Gladiola. Loop 600 meter mee voor een kruisje, en vier ’s avonds feest op de Waalkade.
+- Arnhem op bezoek: zoek zes Arnhemmers in de binnenstad en jaag ze weg.
+- Hoogwater: de Waalkade en de uiterwaarden staan blank. Vaar eroverheen of sjouw zandzakken.
+- Winterdag: sneeuw op straat en daken, en schaatsen op de Spiegelwaal met koek-en-zopie en een tocht op tijd.
+- Een auto die te water raakt terwijl de laatste droge plek ook onder water staat, komt nu op de dichtstbijzijnde droge weg terug.
+
 ## 1.7.1 — 2026-12-21
 
 ### Groene rook voor de Schaamhaarjoint

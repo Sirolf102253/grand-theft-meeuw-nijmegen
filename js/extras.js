@@ -3,6 +3,8 @@
 import * as THREE from 'three';
 import { personMesh, animatePerson, coloredBox, addTo } from './game.js';
 import { Radio } from './radio.js';
+import { Kinds } from './kinds.js';
+import { Events } from './events.js';
 import { gangById } from './gangJobs.js';
 import {
   EXTRAS_KEY, STATIONS, RAMPS, RAMP, CAMERAS, PAINTS, NEONS, HORNS, PRICE, SMALL_ADS, WEATHER_LINES, WALK_STREETS,
@@ -26,6 +28,7 @@ export class Extras {
     this.radio = new Radio(this.sound, { news: () => this.state.news.length ? pick(this.state.news.slice(-3)) : null, weather: ctx.weather, time: () => `${Math.floor(ctx.clock())} uur` });
     this.radio.set(this.state.station);
     this.buildRamps(); this.buildCameras(); this.buildNeon();
+    this.kinds = new Kinds(this); this.events = new Events(this);
     this.boas = WALK_STREETS.map(s => ({ s, mesh: null, pos: new THREE.Vector3(s.boa[0], 0, s.boa[1]) }));
     $('radioChip').onclick = $('radioBtn').onclick = () => this.cycleRadio();
     this.radioLabel();
@@ -77,17 +80,18 @@ export class Extras {
     $('krantAds').replaceChildren(...[0, 1, 2].map(k => el('p', SMALL_ADS[(s.day + k * 2) % SMALL_ADS.length])));
     c.openPanel('krant');
   }
-  extraFacts() { return []; }
+  extraFacts() { return [this.events.agenda()]; }
 
   // ---------------------------------------------------------- radio
   cycleRadio() {
     this.sound.start();
+    if (this.events.musicNear) { this.ctx.toast('De dj op de Waalkade laat zich niet verzetten.'); return; }
     const id = this.radio.cycle(); this.state.station = id; this.save();
     const s = this.radio.station; this.radioLabel();
     this.ctx.toast(s ? `${s.icon} ${s.name}${this.hasRadio() ? '' : ' · speelt zodra je in een auto of boot zit'}` : 'Radio uit');
   }
   radioLabel() { $('radioBtn').textContent = `📻 Radio: ${this.radio.station?.name || 'uit'}`; }
-  hasRadio() { return WITH_RADIO.has(this.ctx.mode()); }
+  hasRadio() { return WITH_RADIO.has(this.ctx.mode()) || this.events.musicNear; }
 
   // ---------------------------------------------------------- stunt ramps
   buildRamps() {
@@ -172,7 +176,7 @@ export class Extras {
       }
     }
     // the Broerstraat: walk your bike, and certainly do not drive there
-    const hour = c.clock(), street = (driving || mode === 'bike') && onWalkStreet(x, z);
+    const hour = c.clock(), street = (driving || (mode === 'bike' && v.kind?.id !== 'scootmobiel')) && onWalkStreet(x, z);
     for (const b of this.boas) {
       const d = Math.hypot(b.pos.x - x, b.pos.z - z), duty = hour > 9 && hour < 20 && d < 220;
       if (duty && !b.mesh) {
@@ -190,7 +194,7 @@ export class Extras {
       }
     } else if (!street && this.boaT <= 0) this.warned = null;
     // no lights on your bike in the dark
-    if (mode === 'bike' && c.night() && !c.owns('bike_light') && Math.abs(v.speed) > 2) {
+    if (mode === 'bike' && !v.kind && c.night() && !c.owns('bike_light') && Math.abs(v.speed) > 2) {
       if (this.lightT <= 0 && Math.hypot(x - CENTRE.x, z - CENTRE.z) < 2500) { this.lightT = 150; this.fine(60); this.save(); c.toast('👮 Fietscontrole: geen licht, € 60. Bij de elektronicazaak ligt een setje voor € 18.', 5); }
     } else this.lightT = Math.max(this.lightT, 12);
     // parking in the centre costs money, unless nobody looks
@@ -214,10 +218,10 @@ export class Extras {
   }
   syncPimp() { const n = this.state.pimp.neon; this.neon.visible = !!n; if (n) this.neonMat.color.set(n); }
   // another car: the lights and the horn stay behind on the old one
-  carTaken() { if (this.state.pimp.neon || this.state.pimp.horn) { this.state.pimp = { neon: null, horn: null }; this.save(); this.syncPimp(); } }
+  carTaken() { this.ctx.vehicles.car.setKind(null); if (this.state.pimp.neon || this.state.pimp.horn) { this.state.pimp = { neon: null, horn: null }; this.save(); this.syncPimp(); } }
   garage() {
     const v = this.ctx.veh();
-    if (this.ctx.mode() !== 'car' || this.game.stars || Math.abs(v.speed) > 3) return null;
+    if (this.ctx.mode() !== 'car' || v.kind || this.game.stars || Math.abs(v.speed) > 3) return null;
     return this.game.garagesNear(v.pos.x, v.pos.z, 12)[0] || null;
   }
   openGarage(g) {
@@ -232,6 +236,8 @@ export class Extras {
   }
   // returns true if your car has its own horn
   playHorn() {
+    if (this.kinds.horn()) return true;
+    if (this.ctx.mode() !== 'car' || this.ctx.veh().kind) return false;
     const h = HORNS.find(q => q.id === this.state.pimp.horn);
     if (!h || !this.sound.ok()) return !!h;
     let at = 0;
@@ -254,7 +260,7 @@ export class Extras {
   findAction() {
     const g = this.garage();
     if (g) return { label: 'auto pimpen', touch: 'Pimp', run: () => this.openGarage(g) };
-    return null;
+    return this.kinds.action() || this.events.action(this.ctx.veh(), this.ctx.mode());
   }
   act() { if (this.action) { this.action.run(); return true; } return false; }
   hint() { return this.action ? `${this.ctx.isTouch ? this.action.touch : 'E'}: ${this.action.label}` : ''; }
@@ -263,7 +269,7 @@ export class Extras {
   dots(x, z, r) {
     const out = [];
     for (const q of RAMPS) if (Math.hypot(q.x - x, q.z - z) < r) out.push({ x: q.x, z: q.z, i: '🛞', n: `Schans ${q.name}${this.state.stunts[q.id] ? ` · ${Math.round(this.state.stunts[q.id])} m` : ''}`, color: '#f2c118' });
-    return out;
+    return [...out, ...this.kinds.dots(x, z, r), ...this.events.dots(x, z, r)];
   }
   mapDots() { return this.dots(0, 0, Infinity); }
 
@@ -274,10 +280,11 @@ export class Extras {
     if (paused) return;
     this.t += dt;
     const h = this.ctx.clock();
-    if (h < this.lastClock - 6) { this.state.day++; this.save(); this.newDay(); }
+    if (h < this.lastClock - 6) { this.state.day++; this.save(); }
     this.lastClock = h;
     this.updateStunts(real, v, mode);
     this.updateRules(dt, v, mode);
+    this.kinds.update(dt, real); this.events.update(dt);
     if ((this.watchT -= real) <= 0) {
       this.watchT = 0.4; this.watch();
       this.action = this.findAction();
@@ -288,7 +295,6 @@ export class Extras {
       const b = $('bExtra'); b.classList.toggle('show', !!this.action); if (this.action) b.textContent = this.action.touch;
     }
   }
-  newDay() {}
-  reset() { this.air = null; this.slow = 0; this.radio.hush(); }
-  resetProgress() { const station = this.state.station; this.state = readExtras(null); this.state.station = station; this.seen = {}; this.reset(); try { localStorage.removeItem(EXTRAS_KEY); } catch {} this.syncPimp(); }
+  reset() { this.air = null; this.slow = 0; this.radio.hush(); this.kinds.reset(); }
+  resetProgress() { const station = this.state.station; this.events.stop(); this.state = readExtras(null); this.state.station = station; this.seen = {}; this.reset(); try { localStorage.removeItem(EXTRAS_KEY); } catch {} this.syncPimp(); }
 }

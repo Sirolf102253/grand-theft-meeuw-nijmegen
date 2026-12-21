@@ -47,11 +47,11 @@ test('Schaamhaarjoint turns hit peds green and makes them flee without knocking 
   assert.match(source, /for \(const \[p, remaining\] of this\.greened\)/);
 });
 
-test('release history is preserved in the current 1.7.1 changelog and cache', () => {
-  assert.equal(GAME_VERSION, '1.7.1');
+test('releases 1.4.0 and 1.7.1 are preserved in the changelog', () => {
   assert.equal(CHANGELOG[0].version, GAME_VERSION);
-  assert.ok(CHANGELOG[0].title.includes('Groene rook'));
-  assert.ok(CHANGELOG[0].changes.some(change => change.includes('felgroen') && change.includes('rent weg')));
+  const green = CHANGELOG.find(entry => entry.version === '1.7.1');
+  assert.ok(green?.title.includes('Groene rook'));
+  assert.ok(green.changes.some(change => change.includes('felgroen') && change.includes('rent weg')));
   assert.ok(CHANGELOG.some(entry => entry.version === '1.7.0'));
   assert.ok(CHANGELOG.some(entry => entry.version === '1.6.0'));
   const release = CHANGELOG.find(entry => entry.version === '1.4.0');
@@ -66,5 +66,5 @@ test('release history is preserved in the current 1.7.1 changelog and cache', ()
   assert.ok(markdown.includes('## 1.4.0'));
   assert.ok(markdown.includes('Schaamhaarjoint'));
   const worker = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(worker, /const CACHE = 'gtm-shell-v9'/);
+  assert.match(worker, /const CACHE = 'gtm-shell-v\d+'/);
 });

@@ -15,6 +15,7 @@ import { Multiplayer } from './multiplayer.js';
 import { GangSystem } from './gangs.js';
 import { GANG_WORK_KEY } from './gangJobs.js';
 import { Extras } from './extras.js';
+import { KINDS } from './kindsData.js';
 import { EXTRAS_KEY } from './extrasData.js';
 import { GANGS, SAFE_HOUSES, RESUME_STORAGE_KEY, GANG_STORAGE_KEY, SAFE_HOUSE_STORAGE_KEY } from './gangData.js';
 import { GAME_VERSION, CHANGELOG } from './release.js';
@@ -151,6 +152,8 @@ rain.frustumCulled = false; rain.visible = false;
 scene.add(rain);
 function updateRain(dt) {
   if (!rain.visible) return;
+  const snow = extras?.events.today === 'vorst';             // in the frost it comes down as snow, slowly
+  rain.material.color.set(snow ? 0xffffff : 0xc9d4de); rain.material.opacity = snow ? 0.8 : 0.45; if (snow) dt *= 0.22;
   const p = rainGeo.attributes.position.array;
   for (let i = 0; i < RAIN_N; i++) {
     let y = p[i * 6 + 1] - 22 * dt;
@@ -289,11 +292,11 @@ function tickClock(dt) {
 const keys = new Set();
 const input = { x: 0, y: 0, boost: false, slow: false, action: false, up: false, down: false };
 function useHorn() {
-  if (mode === 'bike') sound.bell();
+  if (mode === 'bike') { if (!extras?.playHorn()) sound.bell(); }
   else if (mode === 'bird') sound.gull();
   else if (mode === 'horse') sound.tone?.('sawtooth', 620, 180, 0.32, 0.16);
   else if (mode === 'foot') { sound.he(); game?.honk(veh); }
-  else { if (!(mode === 'car' && extras?.playHorn())) sound.horn(); game?.honk(veh); }
+  else { if (!extras?.playHorn()) sound.horn(); game?.honk(veh); }
 }
 addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT') return;
@@ -657,13 +660,14 @@ function updateHud(dt) {
     const safeHouse = gangs?.nearestSafeHouse(fx, fz, 5.5, veh.pos.y);
     const member = gangs?.nearestMember(fx, fz, 3.4, veh.pos.y);
     const campusHint = campus?.hintAt(fx, fz, veh.pos.y, isTouch ? 'In/Uit' : 'F');
-    const horse = nearestHorse(fx, fz, 4);
+    const horse = nearestHorse(fx, fz, 4), odd = extras?.kinds.spotNear(fx, fz);
     const near = (parked && Math.hypot(vehicles.car.pos.x - fx, vehicles.car.pos.z - fz) < 5) || game.nearestTraffic(fx, fz, 6);
     const bike = (bikeParked && Math.hypot(vehicles.bike.pos.x - fx, vehicles.bike.pos.z - fz) < 3) || game.nearestCyclist(fx, fz, 4) || game.bikeRackNear(fx, fz, 6);
     if (safeHouse) hint = isTouch ? `In/Uit: rusten bij ${safeHouse.name}` : `F: rusten en opslaan bij ${safeHouse.name}`;
     else if (member) hint = `${isTouch ? 'In/Uit' : 'F'}: ${gangs.action.hint(member) || `praten met ${member.memberName}${isTouch ? '' : ` (${member.gang.name})`}`}`;
     else if (campusHint) hint = campusHint;
     else if (horse) hint = isTouch ? 'In/Uit: paard berijden' : 'F: paard berijden';
+    else if (odd) hint = `${isTouch ? 'In/Uit' : 'F'}: ${KINDS[odd.kind].name.toLowerCase()} pakken`;
     else if (near) hint = isTouch ? 'In/Uit: instappen' : 'F: instappen';
     else if (bike) hint = isTouch ? 'In/Uit: fiets pakken' : 'F: fiets pakken';
     if (!hint && !near && !bike && !horse) {
@@ -1025,6 +1029,7 @@ function setMode(m, x = veh?.pos.x, z = veh?.pos.z) {
   if (veh === vehicles.car) parked = false;
   if (m === 'car') parked = false;
   if (veh === vehicles.bike || m === 'bike') { bikeParked = false; scene.remove(vehicles.bike.mesh); vehicles.bike.rider.visible = true; }
+  vehicles[m].setKind?.(null);
   mode = m;
   veh = vehicles[m];
   scene.add(veh.mesh);
@@ -1106,6 +1111,8 @@ function toggleEnter() {
     if (campusInteraction) { campus.interact(campusInteraction); return; }
     const horse = nearestHorse(fx, fz, 4);
     if (horse) { mountHorse(horse); return; }
+    const odd = extras?.kinds.spotNear(fx, fz);
+    if (odd) { extras.kinds.take(odd); return; }
     const ov = game.transitNear(fx, fz, 6);
     if (ov) { boardTransit(ov.vehicle, ov.kind); return; }
     const carNear = (parked && Math.hypot(car.pos.x - fx, car.pos.z - fz) < 5) || game.nearestTraffic(fx, fz, 6);
@@ -1156,6 +1163,7 @@ function toggleEnter() {
       }
     }
     if (how) {
+      if (how !== 'own') bike.setKind(null);
       if (how === 'steal') {
         const c = game.nearestCyclist(fx, fz, 4);
         bike.place(c.pos.x, c.pos.z, c.heading);
@@ -1424,7 +1432,8 @@ function setSkin(s) {
   if (!PLAYER_SKINS[s]) return;
   skin = s;
   const look = PLAYER_SKINS[s];
-  vehicles.car.mesh.userData.nec.visible = !!look.nec;
+  const odd = vehicles.car.kind;                          // the club colours belong to the car itself
+  vehicles.car.setKind(null); vehicles.car.mesh.userData.nec.visible = !!look.nec; vehicles.car.setKind(odd);
   vehicles.car.mesh.userData.paint.color.set(look.car);
   vehicles.foot.setSkin(s);
   vehicles.bike.setSkin(s);
@@ -2210,6 +2219,8 @@ async function boot(saved) {
       veh: () => veh, mode: () => mode, clock: () => clock, weather: () => weather, night: () => timeName === 'nacht',
       areaName: (x, z) => areaAt(x, z)?.n || 'het buitengebied', owns: (id) => ownedCollectibles.has(id) || ownedUpgrades.has(id),
       parkedCar: () => parked ? vehicles.car : null, paintCar: (c) => vehicles.car.mesh.userData.paint.color.set(c), radioFree: () => musicMode === 'uit',
+      floatBoats: () => { for (const m of moorings) m.boat.mesh.position.y = m.boat.pos.y = terrain.waterAt(m.bx, m.bz) || m.boat.pos.y; },
+      board: (kind, x, z, h) => { setMode(kind.base, x, z); const v = vehicles[kind.base]; v.setKind(kind); v.place(x, z, h); syncModeUI(); },
     });
     mp = new Multiplayer(scene, {
       toast,

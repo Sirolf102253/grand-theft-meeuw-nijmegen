@@ -359,8 +359,8 @@ export class Walker {
     const W = this.world;
     if (this.fallT > 0) this.fallT -= dt;
     const multiplier = (this.speedMultiplier || 1) * (this.fallT > 0 ? 0 : 1);
-    const target = (inp.y > 0.05 ? inp.y * (inp.boost ? 7 : 2.4) : (inp.y < -0.05 ? inp.y * 1.6 : 0)) * multiplier;
-    this.speed += (target - this.speed) * Math.min(1, dt * 8);
+    const target = (inp.y > 0.05 ? inp.y * (inp.boost ? 7 : 2.4) : (inp.y < -0.05 ? inp.y * 1.6 : 0)) * multiplier * (this.glide || 1);
+    this.speed += (target - this.speed) * Math.min(1, dt * 8 * (this.slip || 1));      // slip: on the ice you hardly brake
     // first person: the mouse turns you, left and right step sideways
     const side = this.fp ? inp.x * (inp.boost ? 4.5 : 2.2) * multiplier : 0;
     this.strafe = (this.strafe || 0) + (side - (this.strafe || 0)) * Math.min(1, dt * 10);
@@ -416,11 +416,12 @@ function bikeFrame(color = '#1c1c1c') {
     coloredBox(0.16, 0.12, 0.08, 0, 0.82, 0.62, '#eee'), coloredBox(0.08, 0.05, 0.03, 0, 0.82, -0.84, '#d01818')]);
   return g;
 }
+const BIKE_CAM = { dist: 5.5, height: 2.3, look: 1.5 };
 export class Bicycle {
   constructor(world) {
     this.world = world;
-    this.label = 'Fiets';
-    this.cam = { dist: 5.5, height: 2.3, look: 1.5 };
+    this.label = 'Fiets'; this.kind = null;
+    this.cam = BIKE_CAM;
     this.pos = new THREE.Vector3();
     this.heading = 0; this.speed = 0; this.vy = 0; this.pitch = 0; this.bank = 0;
     this.phase = 0; this.fallT = 0; this.safe = new THREE.Vector3(); this.safeT = 0;
@@ -430,13 +431,16 @@ export class Bicycle {
     this.lean = new THREE.Group(); this.mesh.add(this.lean);
     this.setSkin('standaard');
   }
+  // an odd vehicle from kinds.js instead of the plain bike, or null for your bike
+  setKind(kind) { if (!kind && !this.kind) return; this.kind = kind; this.label = kind?.name || 'Fiets'; this.cam = kind?.cam || BIKE_CAM; this.setSkin(this.skin); }
   setSkin(skin) {
-    const look = PLAYER_SKINS[skin] || PLAYER_SKINS.standaard;
+    this.skin = skin;
+    const look = PLAYER_SKINS[skin] || PLAYER_SKINS.standaard, K = this.kind, shown = this.rider?.visible ?? true;
     if (this.rider) this.lean.remove(this.rider);
     if (this.frame) this.lean.remove(this.frame);
-    this.frame = bikeFrame(look.bike); this.lean.add(this.frame);
+    this.frame = K ? K.build(look.bike) : bikeFrame(look.bike); this.lean.add(this.frame);
     this.rider = playerPerson(skin);
-    this.rider.position.set(0, 0.25, -0.12);
+    this.rider.position.set(...(K?.seat || [0, 0.25, -0.12])); this.rider.visible = shown;
     this.rider.userData.arms.forEach(a => { a.rotation.x = -1.05; });
     this.lean.add(this.rider);
   }
@@ -446,21 +450,21 @@ export class Bicycle {
     this.safe.copy(this.pos);
   }
   update(dt, inp) {
-    const W = this.world;
+    const W = this.world, K = this.kind;
     if (this.fallT > 0) {
       // over the handlebars: lie there a moment, then get back on
       this.fallT -= dt;
       this.speed *= Math.exp(-dt * 4);
       this.lean.rotation.z = approachA(this.lean.rotation.z, 1.45, dt * 8);
     } else {
-      const maxV = inp.boost ? (this.electricUpgrade ? 16 : 12.5) : 7.5;          // 27 km/h on legs, 45 km/h on the e-bike
+      const maxV = K ? (inp.boost ? K.boost : K.v) : inp.boost ? (this.electricUpgrade ? 16 : 12.5) : 7.5;          // 27 km/h on legs, 45 km/h on the e-bike
       if (inp.y > 0.05) this.speed += (maxV - this.speed) * Math.min(1, dt * (inp.boost && this.electricUpgrade ? 1.25 : 0.9)) * inp.y;
       else if (inp.y < -0.05) this.speed = Math.max(-1.5, this.speed + inp.y * 6 * dt);
       else this.speed -= Math.sign(this.speed) * Math.min(Math.abs(this.speed), 0.6 * dt);
       if (inp.action) this.speed -= Math.sign(this.speed) * Math.min(Math.abs(this.speed), 9 * dt);
-      const steer = 2.4 / (1 + Math.abs(this.speed) / 6) * Math.min(1, 0.35 + Math.abs(this.speed) / 3);
+      const steer = 2.4 / (1 + Math.abs(this.speed) / 6) * Math.min(1, 0.35 + Math.abs(this.speed) / 3) * (K?.steer ?? 1);
       this.heading -= inp.x * steer * dt;
-      this.lean.rotation.z = approachA(this.lean.rotation.z, -inp.x * Math.min(1, Math.abs(this.speed) / 6) * 0.38, dt * 6);
+      this.lean.rotation.z = approachA(this.lean.rotation.z, -inp.x * Math.min(1, Math.abs(this.speed) / 6) * 0.38 * (K?.lean ?? 1), dt * 6);
     }
     const ox = this.pos.x, oz = this.pos.z;
     this.pos.x += Math.sin(this.heading) * this.speed * dt;
@@ -499,7 +503,8 @@ export class Bicycle {
     // pedal round and lean the rider into the climb when pushing hard
     this.phase += this.speed * dt / 0.35;
     const [l, r] = this.rider.userData.legs;
-    l.rotation.x = -1.0 + Math.sin(this.phase) * 0.55; r.rotation.x = -1.0 - Math.sin(this.phase) * 0.55;
+    const kick = K?.still ? 0 : 0.55, sit = K?.still ? -1.35 : -1;
+    l.rotation.x = sit + Math.sin(this.phase) * kick; r.rotation.x = sit - Math.sin(this.phase) * kick;
     for (const w of this.frame.userData.wheels) w.rotation.x += this.speed * dt / 0.34;
     const yF = W.surfaceAt(this.pos.x + Math.sin(this.heading) * 0.6, this.pos.z + Math.cos(this.heading) * 0.6, this.pos.y + 0.9);
     const yB = W.surfaceAt(this.pos.x - Math.sin(this.heading) * 0.6, this.pos.z - Math.cos(this.heading) * 0.6, this.pos.y + 0.9);
@@ -508,8 +513,9 @@ export class Bicycle {
     this.mesh.rotation.set(-this.pitch, this.heading, 0, 'YXZ');
   }
   crash(msg) {
-    this.fallT = 1.6; this.speed *= 0.2;
-    this.message = msg;
+    // a beer bike does not fall over, it just stops
+    this.fallT = this.kind?.steady ? 0 : 1.6; this.speed *= 0.2;
+    this.message = this.kind?.steady ? `Boem! ${this.kind.name} tegen de gevel` : msg;
     this.onCrash?.();
   }
   kmh() { return Math.abs(this.speed) * 3.6; }
@@ -758,7 +764,7 @@ export class Game {
   // ---------------------------------------------------------- traffic
   spawnCar(px, pz, police = false) {
     const at = this.randomRoadPoint(px, pz, police ? 140 : 160, police ? 320 : 650, [0, 1, 2, 3]);
-    if (!at) return null;
+    if (!at || (!police && this.closed?.(at.q.x, at.q.z))) return null;
     const color = pick(CAR_COLORS);
     const mesh = new THREE.Mesh(trafficCarGeo(color, police), vcMat);
     const car = { r: at.r, s: at.s, dir: Math.random() < 0.5 ? 1 : -1, speed: 0, mesh, color, police, pos: new THREE.Vector3(at.q.x, at.q.y, at.q.z), heading: 0, hit: 0, honkT: 0 };
@@ -813,7 +819,8 @@ export class Game {
     const px = player.pos.x, pz = player.pos.z;
     while (this.cars.length < this.maxCars && this.roads.length) if (!this.spawnCar(px, pz)) break;
     for (const c of [...this.cars]) {
-      if (Math.hypot(c.pos.x - px, c.pos.z - pz) > 900) { this.removeCar(c); continue; }
+      const away = Math.hypot(c.pos.x - px, c.pos.z - pz);
+      if (away > 900 || (away > 60 && this.closed?.(c.pos.x, c.pos.z))) { this.removeCar(c); continue; }
       this.driveOnRoad(c, dt, player);
       c.mesh.position.copy(c.pos);
       c.mesh.rotation.set(0, c.heading, 0);
@@ -1442,6 +1449,7 @@ export class Game {
     if (m.type === 'taxi') return this.updateTaxi(dt, player, d);
     if (m.type === 'fries') { this.beacon.visible = false; return this.updateFriesChallenge(dt, player); }
     if (m.type === 'quest') return this.quests?.update(dt, player, d);
+    if (m.type === 'extra') return m.tick(dt, player, d);
     if (m.type === 'bende') return this.gangs?.updateMission(dt, player, d);
     if (this.loot?.updateMission(dt, player, d)) return;
     m.text = m.stage === 'pickup' ? 'Haal het pakketje op' : `Bezorg in ${m.name}`;

@@ -5,7 +5,7 @@ Een open-world browsergame van Nijmegen en omstreken, in de geest van GTA maar d
 - Gebied: 17 × 17 km, RD x 176000–193000 en y 422000–439000.
 - Techniek: Three.js r170 via een importmap, ES-modules zonder build-stap. De speler en auto gebruiken GLB-modellen uit Blender met een procedurele fallback. Alle geluid wordt met Web Audio gemaakt, er zijn geen geluidsbestanden.
 - Taal van het spel: Nederlands, met een vleugje Nimweegs.
-- Actuele release: **1.7.1**; zie [CHANGELOG.md](CHANGELOG.md) voor de wijzigingen.
+- Actuele release: **1.8.0**; zie [CHANGELOG.md](CHANGELOG.md) voor de wijzigingen.
 
 ## Inhoud
 
@@ -64,7 +64,7 @@ Voordat er iets wordt vervangen, zie je welk spel is gevonden en welk spel er al
 | Meeuw | Spatie flappen, sturen als het vliegtuig, G meeuwpoep, landen op daken kan; vliegen verbruikt energie en rust herstelt die | joystick, Snel, Flap, 💩 Poep |
 | Slaan en wapens | G slaan of het wapen gebruiken, X wisselen | Slaan, tik op het wapen |
 | Eerste persoon | C tot "Eerste persoon", klik voor muisbesturing (Esc laat los), W/S lopen, A/D zijwaarts | sleep om rond te kijken |
-| Overal | F instappen, stelen, kopen, praten met bendeleden, safe houses gebruiken, studeren, gym-geheimen onderzoeken of uitstappen; I of Rugzak: inventory; 4 of de knop Meeuw: meeuw worden en terug; J klussen; M kaart; N naar het volgende dagdeel; L radio; K krant; E pimpen bij een garage; B weer; C camera; R terugzetten; T toeter (te voet: mannenstem “Hé, jong!”); V geluid; H hulp; Esc menu | knoppen bovenin en rechts |
+| Overal | F instappen, stelen, kopen, praten met bendeleden, safe houses gebruiken, studeren, gym-geheimen onderzoeken of uitstappen; I of Rugzak: inventory; 4 of de knop Meeuw: meeuw worden en terug; J klussen; M kaart; N naar het volgende dagdeel; L radio; K krant; E pimpen bij een garage, klusjes met gekke voertuigen en meedoen aan een stadsgebeurtenis; B weer; C camera; R terugzetten; T toeter (te voet: mannenstem “Hé, jong!”); V geluid; H hulp; Esc menu | knoppen bovenin en rechts |
 
 Slepen is rondkijken, scrollen of knijpen is zoomen.
 
@@ -113,9 +113,17 @@ Daar komen drie fictieve wijkbendes bij: de **Dukenburgse Duivers** in **Dukenbu
 - **Pimpen** (E bij een garage, zonder sterren). Kleur € 50, neon € 150, toeter € 100. Neon en toeter blijven op de auto achter als je een andere pakt.
 - **Boetes.** Elf flitspalen uit OpenStreetMap: vanaf 54 km/u € 30 plus € 5 per km te hard, hoogstens € 400. Fietsen in de Broerstraat € 65 en rijden € 150, na één waarschuwing. Fietsen zonder licht € 60. Parkeren in het centrum tussen 9 en 21 uur € 45. Een boete is nooit hoger dan wat je hebt.
 
+### Gekke voertuigen
+
+Op vaste plekken (iconen op de kaart) staan een bierfiets, bakfiets, scootmobiel, ijscokar en vuilniswagen. Ze lenen het rijgedrag van de fiets of de auto (`setKind`) en hebben een eigen model, snelheid, toeter en bijverdienste. Andere spelers zien ze ook. Een meegenomen voertuig staat er na een paar minuten weer.
+
+### Stadsgebeurtenissen
+
+Op elke even speldag, in vaste volgorde: **Dag van Gladiolen**, **Arnhem op bezoek**, **hoogwater** en **vorst**. De agenda staat in de krant. De beloning van een gebeurtenis krijg je één keer per speldag. Het hoogwater is een vulling van het hoogtemodel tot 12,4 m +NAP vanaf de Waal; de sneeuw is een gedeelde uniform in de materialen van de wereld; het ijs ligt alleen op de Spiegelwaal. Gebeurtenissen lopen per speler, niet gedeeld in multiplayer.
+
 ### Release-informatie
 
-Het openingsscherm toont **Versie 1.7.1**. De knop **Bekijk changelog** opent het releasepaneel, ook terwijl de wereld nog laadt; in het menu staat **Versie & changelog**. Dezelfde release-informatie staat in `js/release.js` en `CHANGELOG.md`.
+Het openingsscherm toont **Versie 1.8.0**. De knop **Bekijk changelog** opent het releasepaneel, ook terwijl de wereld nog laadt; in het menu staat **Versie & changelog**. Dezelfde release-informatie staat in `js/release.js` en `CHANGELOG.md`.
 
 ### RU-studie en gymnasium-geheimen
 
@@ -401,6 +409,8 @@ Alles in `js/`, zonder bundler:
 | `gangData.js` | bendes, leden, territoria, safe houses, reputatie-helpers en opslagkeys |
 | `extras.js` | radio-knop, krant, schansen, flitspalen, boa, parkeren en pimpen |
 | `extrasData.js` | zenders, krantenkoppen, schansen, boetes en prijzen (zonder browser te testen) |
+| `kinds.js`, `kindsData.js` | gekke voertuigen: modellen, standplaatsen en klusjes; gegevens zonder browser te testen |
+| `events.js`, `eventsData.js` | stadsgebeurtenissen: mars, feest, Arnhemmers, hoogwater en vorst; gegevens zonder browser te testen |
 | `radio.js` | de muziek en de dj's van de autoradio |
 | `gangJobs.js` | bendeklussen, rivalen, beloningen, en wie een invasie wint (zonder browser te testen) |
 | `gangAction.js` | patrouilles, klussen en invasies in het spel, met naamloze helpers |
@@ -429,7 +439,7 @@ Een paar dingen die handig zijn om te weten:
 - **Hoogte en natuurkunde.** `World.surfaceAt(x, z, yMax)` geeft het hoogste rijdbare oppervlak onder `yMax`. Dat is het terrein of een brugdek; waar decks overlappen wint het dek dat het dichtst bij je hoogte ligt. Extra vloeren, zoals de galerij van de Marikenstraat, voeg je toe met `World.addDeck`.
 - **BGT-ondergrond.** Binnen de gebieden uit `surf/index.json` tekent `buildRoads` geen wegstroken, stoepen en bermen voor wegen op maaiveldniveau. De BGT-vlakken (`buildSquares`) nemen het over, met stoepranden. De hartlijnen blijven voor verkeer, voetgangers en de markeringen op grote wegen.
 - **Doorgangen.** `WALKWAYS` in `world.js` maakt gebouwen begaanbaar langs een lijn (zoals de stationshal); de camera blijft daar binnen in de gang.
-- **Opslag.** Geld, records, wapens, klussen, instellingen en je naam staan in `localStorage` onder `nijmegen3d.*`. Upgrades (inclusief RU-skills), gekochte en actieve accessoires en verzamelitems staan samen in `nijmegen3d.shop`; gevonden gym-geheimen staan in `nijmegen3d.campus`. Bendereputatie staat in `nijmegen3d.gangs`, gedane bendeklussen en bezette gebieden in `nijmegen3d.bendewerk`, dagteller, radiozender, krant, stunts en pimpwerk in `nijmegen3d.extras`, het actieve safe house in `nijmegen3d.safehouse` en de safe-house-resume in `nijmegen3d.resume`.
+- **Opslag.** Geld, records, wapens, klussen, instellingen en je naam staan in `localStorage` onder `nijmegen3d.*`. Upgrades (inclusief RU-skills), gekochte en actieve accessoires en verzamelitems staan samen in `nijmegen3d.shop`; gevonden gym-geheimen staan in `nijmegen3d.campus`. Bendereputatie staat in `nijmegen3d.gangs`, gedane bendeklussen en bezette gebieden in `nijmegen3d.bendewerk`, dagteller, radiozender, krant, stunts, pimpwerk en afgeronde gebeurtenissen in `nijmegen3d.extras`, het actieve safe house in `nijmegen3d.safehouse` en de safe-house-resume in `nijmegen3d.resume`.
 
 ## Ontwikkelen en testen
 

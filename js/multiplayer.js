@@ -7,6 +7,8 @@
 // A room code makes a private room (the code is also the password of the introduction).
 import * as THREE from 'three';
 import { personMesh, horseMesh, trafficCarGeo, vcMat } from './game.js';
+import { KINDS } from './kindsData.js';
+import { kindMesh } from './kinds.js';
 import { WEAPONS } from './weapons.js';
 import { POOP_COOLDOWN, POOP_TTL, POOP_RADIUS, MAX_POOPS, createPoop, poopPosition, poopKey, validPoop, validPoopImpact, validatePoopHit } from './meeuwpoepData.js';
 
@@ -42,7 +44,12 @@ function gullMesh(color) {
   return g;
 }
 
-function vehicleMesh(mode, color) {
+function vehicleMesh(mode, color, kind = null) {
+  if (kind) {
+    const g = kindMesh(kind.id);
+    if (kind.seat) { const p = personMesh(color, '#2d3440'); p.position.set(...kind.seat); p.userData.legs.forEach(l => { l.rotation.x = -1.2; }); p.userData.arms.forEach(a => { a.rotation.x = -1.05; }); g.add(p); }
+    return g;
+  }
   if (mode === 'car') { const m = new THREE.Mesh(trafficCarGeo(color), vcMat); return m; }
   if (mode === 'horse') return horseMesh('#8b5a2b', personMesh(color, '#2d3440'));
   if (mode === 'bird') return gullMesh(color);
@@ -624,7 +631,7 @@ export class Multiplayer {
     const isNew = !this.remote.has(d.id);
     if (isNew && this.remote.size >= MAX_PLAYERS) return;
     const previous = this.remote.get(d.id);
-    const st = { x, y, z, h: num(d.h, -1e3, 1e3) ?? 0, m: MODES.includes(d.m) ? d.m : 'foot', s: num(d.s, 0, 400) ?? 0, n: clean(d.n) || 'Speler', c: COLORS.includes(d.c) ? d.c : '#cccccc', money: typeof d.money === 'number' ? money(d.money) : previous?.st.money ?? 0, hp: typeof d.hp === 'number' ? num(d.hp, 0, MAX_HEALTH) ?? MAX_HEALTH : previous?.st.hp ?? MAX_HEALTH, dead: typeof d.dead === 'boolean' ? d.dead : previous?.st.dead ?? false };
+    const st = { x, y, z, h: num(d.h, -1e3, 1e3) ?? 0, m: MODES.includes(d.m) ? d.m : 'foot', k: typeof d.k === 'string' && Object.hasOwn(KINDS, d.k) && KINDS[d.k].base === d.m ? d.k : null, s: num(d.s, 0, 400) ?? 0, n: clean(d.n) || 'Speler', c: COLORS.includes(d.c) ? d.c : '#cccccc', money: typeof d.money === 'number' ? money(d.money) : previous?.st.money ?? 0, hp: typeof d.hp === 'number' ? num(d.hp, 0, MAX_HEALTH) ?? MAX_HEALTH : previous?.st.hp ?? MAX_HEALTH, dead: typeof d.dead === 'boolean' ? d.dead : previous?.st.dead ?? false };
     this.remote.set(d.id, { st, t: performance.now(), via });
     if (isNew || !previous || previous.st.money !== st.money || previous.st.hp !== st.hp || previous.st.dead !== st.dead || previous.st.n !== st.n || previous.st.c !== st.c) this.onChange?.();
   }
@@ -638,7 +645,7 @@ export class Multiplayer {
   sendState(veh = this.player(), mode = this.mode()) {
     if (!veh?.pos) return;
     const p = veh.pos;
-    this.sendAll({ id: this.id, x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10, z: Math.round(p.z * 10) / 10, h: Math.round((veh.heading || 0) * 100) / 100, m: mode, s: Math.round(Math.abs(veh.speed || 0)), n: this.name, c: this.color, money: this.getMoney(), hp: Math.round(this.health), dead: this.dead });
+    this.sendAll({ id: this.id, x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10, z: Math.round(p.z * 10) / 10, h: Math.round((veh.heading || 0) * 100) / 100, m: mode, ...(veh.kind ? { k: veh.kind.id } : {}), s: Math.round(Math.abs(veh.speed || 0)), n: this.name, c: this.color, money: this.getMoney(), hp: Math.round(this.health), dead: this.dead });
   }
   updateDrops(dt) {
     const now = performance.now(), p = this.player()?.pos, mode = this.mode();
@@ -687,17 +694,17 @@ export class Multiplayer {
       for (const d of this.drops.values()) if (!d.completed && this.isAuthority(d)) this.sendAll({ type: 'drop', id: this.id, drop: this.serializeDrop(d) });
     }
     for (const [id, r] of this.remote) {
-      const { x, y, z, h, m, c: color, n: name, dead, hp } = r.st;
+      const { x, y, z, h, m, k, c: color, n: name, dead, hp } = r.st;
       let o = this.others.get(id);
-      if (!o || o.mode !== m || o.color !== color || o.name !== name || o.dead !== dead) {
+      if (!o || o.mode !== m || o.kind !== k || o.color !== color || o.name !== name || o.dead !== dead) {
         if (o) this.scene.remove(o.group);
         const group = new THREE.Group();
-        const body = vehicleMesh(m, color); group.add(body);
+        const body = vehicleMesh(m, color, k ? KINDS[k] : null); group.add(body);
         const tag = nameTag(name + (dead ? ' 💀' : ''), color);
-        tag.position.y = m === 'car' ? 3 : m === 'plane' || m === 'heli' ? 4 : 2.7; group.add(tag);
+        tag.position.y = k ? 4.4 : m === 'car' ? 3 : m === 'plane' || m === 'heli' ? 4 : 2.7; group.add(tag);
         group.position.set(x, y, z); group.rotation.y = h; group.rotation.z = dead ? Math.PI / 2 : 0;
         this.scene.add(group);
-        o = { group, body, mode: m, color, name, dead, hp, phase: 0 };
+        o = { group, body, mode: m, kind: k, color, name, dead, hp, phase: 0 };
         this.others.set(id, o);
       }
       Object.assign(o, { x, y, z, h, s: r.st.s, dead, hp });

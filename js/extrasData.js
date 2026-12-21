@@ -50,6 +50,14 @@ export const NEWS = {
   freed: [['Rust terug bij {wie}', 'De vertrouwde gezichten staan weer op de hoek. Een bewoner: “Eindelijk weer onze eigen herrie.”']],
   fries: [['Frietdief slaat {n} keer toe', 'Slachtoffers omschrijven de dader als “wit, gevleugeld en brutaal”. De snackbars zetten extra parasols neer.']],
   pimp: [['Opzichtige auto gesignaleerd', 'Een auto met verlichting die vanuit Arnhem te zien is, rijdt door de stad. Arnhem klaagt.']],
+  vierdaagse: [['Via Gladiola kleurt roze', 'Duizenden wandelaars kwamen binnen op de Sint Annastraat. Pleisters zijn in heel Gelderland uitverkocht.']],
+  kruisje: [['Onbekende loopt laatste 600 meter en krijgt kruisje', '“Hij zweette wel echt”, zegt een vrijwilliger ter verdediging.']],
+  arnhem: [['Arnhemmers gezien in binnenstad', 'Zes personen in geelzwart vroegen de weg naar een brug die wij niet hebben. De politie spreekt van “een heel sneu geval”.']],
+  verjaagd: [['Binnenstad weer Arnhemvrij', 'Een voorbijganger zei zes keer “ksst”. Meer was niet nodig.']],
+  hoogwater: [['Waalkade staat blank', 'Het water staat tot de drempels. Een terrasbaas: “Iedereen heeft nu een tafel aan het water.”']],
+  dijk: [['Benedenstad droog dankzij zandzakken', 'Buurtbewoners deelden snert uit aan een onbekende sjouwer met veren op zijn jas.']],
+  vorst: [['Spiegelwaal dichtgevroren', 'Halve stad staat op het ijs. De andere helft staat op de eerste hulp.']],
+  tocht: [['Spiegelwaaltocht gereden in {n} seconden', 'De rijder kreeg een medaille van chocola. Die is al op.']],
   rich: [['Mysterieuze miljonair in wording', 'Iemand in Nijmegen heeft ineens meer dan € {n}. De bank wil er niets over kwijt, behalve “goh”.']],
 };
 export const FILLERS = [
@@ -129,12 +137,14 @@ export const HORNS = [
 export const PRICE = { paint: 50, neon: 150, horn: 100 };
 
 // ---------------------------------------------------------------- what is kept in this browser
+const DONE = ['vierdaagse', 'arnhem', 'hoogwater', 'vorst'];                       // the day you last finished an event
 export function readExtras(text) {
   let raw = null; try { raw = JSON.parse(text || 'null'); } catch {}
   if (!raw || typeof raw !== 'object') raw = {};
   const num = (v, lo, hi, d) => Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d;
-  const s = { day: Math.floor(num(raw.day, 1, 1e6, 1)), station: STATIONS.some(q => q.id === raw.station) || raw.station === 'uit' ? raw.station : 'waalgolf', stunts: {}, jump: num(raw.jump, 0, 1e4, 0), news: [], pimp: { neon: null, horn: null }, fines: num(raw.fines, 0, 1e9, 0) };
+  const s = { day: Math.floor(num(raw.day, 1, 1e6, 1)), station: STATIONS.some(q => q.id === raw.station) || raw.station === 'uit' ? raw.station : 'waalgolf', stunts: {}, done: {}, jump: num(raw.jump, 0, 1e4, 0), news: [], pimp: { neon: null, horn: null }, fines: num(raw.fines, 0, 1e9, 0) };
   for (const r of RAMPS) { const d = raw.stunts?.[r.id]; if (Number.isFinite(d) && d > 0) s.stunts[r.id] = Math.min(d, 1e4); }
+  for (const id of DONE) if (Number.isFinite(raw.done?.[id])) s.done[id] = Math.floor(num(raw.done[id], 0, 1e6, 0));
   if (Array.isArray(raw.news)) for (const n of raw.news.slice(-12)) if (n && Object.hasOwn(NEWS, n.kind) && typeof n.title === 'string' && typeof n.text === 'string') s.news.push({ kind: n.kind, title: n.title.slice(0, 140), text: n.text.slice(0, 400), day: Math.floor(num(n.day, 1, 1e6, 1)) });
   if (NEONS.some(n => n[1] === raw.pimp?.neon)) s.pimp.neon = raw.pimp.neon;
   if (HORNS.some(h => h.id === raw.pimp?.horn)) s.pimp.horn = raw.pimp.horn;
