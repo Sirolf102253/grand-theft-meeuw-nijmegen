@@ -1543,7 +1543,7 @@ function buyShopItem(item) {
   }
   if (item.kind === 'skin') {
     ownedSkins.add(item.id); saveSkins(); setSkin(item.id);
-    toast(owned ? `${item.name} geselecteerd` : `${item.name} gekocht voor € ${item.price}`);
+    toast(owned ? `${item.name} geselecteerd` : `${item.name} gekocht voor € ${item.price}.${extras?.sides.disguise('andere kleren') || ''}`);
   } else if (item.kind === 'weapon') {
     weapons.owned.add(item.id); weapons.cur = item.id; weapons.save(); syncWeapon();
     toast(owned ? `${item.name} uitgerust` : `${item.name} gekocht en uitgerust voor € ${item.price}`);
@@ -1569,6 +1569,7 @@ function buyShopItem(item) {
   } else if (item.kind === 'drink') {
     game.tipsy = Math.min(5, game.tipsy + 1);
     toast(`Proost! Tipsy ${game.tipsy.toFixed(1)}/5`);
+    if (extras?.sides.blackout()) return;
   } else if (item.kind === 'party') {
     weapons.party(veh.pos);
     toast('Een rondje voor de zaak: feestje!');
@@ -1810,7 +1811,7 @@ function confirmNewGame() {
 
 let paused = false;
 function closePanels() { stopTransfer(); document.querySelectorAll('.panel.show').forEach(p => p.classList.remove('show')); paused = false; }
-function openPanel(id) { closePanels(); $(id).classList.add('show'); paused = ['menu', 'newGameConfirm', 'intro', 'shop', 'inventory', 'changelog', 'transfer', 'krant', 'choice'].includes(id); }
+function openPanel(id) { closePanels(); $(id).classList.add('show'); paused = ['menu', 'newGameConfirm', 'intro', 'shop', 'inventory', 'changelog', 'transfer', 'krant', 'choice', 'darts'].includes(id); }
 function toggleMenu() { if ($('menu').classList.contains('show')) closePanels(); else openPanel('menu'); }
 
 // ------------------------------------------------------------------ your game to another device
@@ -2219,6 +2220,7 @@ async function boot(saved) {
       veh: () => veh, mode: () => mode, clock: () => clock, weather: () => weather, night: () => timeName === 'nacht',
       areaName: (x, z) => areaAt(x, z)?.n || 'het buitengebied', owns: (id) => ownedCollectibles.has(id) || ownedUpgrades.has(id),
       parkedCar: () => parked ? vehicles.car : null, paintCar: (c) => vehicles.car.mesh.userData.paint.color.set(c), radioFree: () => musicMode === 'uit',
+      goTo: (x, z) => { setMode('foot', x, z); veh.place(x, z); cam.init = false; }, cut: () => { cam.init = false; cam.yaw = 0; }, redraw: () => setSkin(skin),
       floatBoats: () => { for (const m of moorings) m.boat.mesh.position.y = m.boat.pos.y = terrain.waterAt(m.bx, m.bz) || m.boat.pos.y; },
       board: (kind, x, z, h) => { setMode(kind.base, x, z); const v = vehicles[kind.base]; v.setKind(kind); v.place(x, z, h); syncModeUI(); },
     });
@@ -2239,7 +2241,7 @@ async function boot(saved) {
         toast(`💩 ${attacker} heeft je bepoept!`, 3);
       },
       onPoopConfirmed: (_, name) => { sound.ding(); toast(`💩 Raak! Je hebt ${name} bepoept.`, 3); },
-      onPoopNpc: () => { if (sound.ok()) sound.tone('sine', 240, 90, 0.1, 0.1); toast('💩 Bepoept! Die voetganger rent weg.', 2.5); },
+      onPoopNpc: () => { if (sound.ok()) sound.tone('sine', 240, 90, 0.1, 0.1); toast('💩 Bepoept! Die voetganger rent weg.', 2.5); extras?.sides.poop(); },
       respawnPlayer: () => {
         const point = gangs?.respawnPoint() || { ...START, name: 'het Valkhof' };
         setMode('foot', point.x, point.z);

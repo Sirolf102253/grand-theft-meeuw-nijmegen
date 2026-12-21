@@ -1,5 +1,6 @@
 // The quirks of the city: radio stations, the newspaper, stunt ramps, speed cameras and paint jobs.
 // Only data and plain functions, so tools/extras.test.mjs can check them without a browser.
+import { readSides } from './sidesData.js';
 export const EXTRAS_KEY = 'nijmegen3d.extras';
 
 // ---------------------------------------------------------------- radio
@@ -58,6 +59,11 @@ export const NEWS = {
   dijk: [['Benedenstad droog dankzij zandzakken', 'Buurtbewoners deelden snert uit aan een onbekende sjouwer met veren op zijn jas.']],
   vorst: [['Spiegelwaal dichtgevroren', 'Halve stad staat op het ijs. De andere helft staat op de eerste hulp.']],
   tocht: [['Spiegelwaaltocht gereden in {n} seconden', 'De rijder kreeg een medaille van chocola. Die is al op.']],
+  kater: [['Man slaapt roes uit op openbare plek', 'Hij was € {n} en een schoen kwijt. De schoen is terecht.']],
+  darts: [['Ome Gerrit voor het eerst sinds 1987 verslagen', '“Ik had iets in mijn oog”, zegt hij. Getuigen spreken van tranen.']],
+  pand: [['{wie} heeft nieuwe eigenaar', 'De koper betaalde contant en rook naar friet. De notaris vond het “prima zo”.']],
+  valk: [['Meeuw te slim voor valk', 'De valkenier beraadt zich. De valk ook.']],
+  geheim: [['Raadselachtige lichten in de nacht', 'Lezers melden iets vreemds. De redactie ging kijken, maar het was laat en we hadden honger.']],
   rich: [['Mysterieuze miljonair in wording', 'Iemand in Nijmegen heeft ineens meer dan € {n}. De bank wil er niets over kwijt, behalve “goh”.']],
 };
 export const FILLERS = [
@@ -142,7 +148,7 @@ export function readExtras(text) {
   let raw = null; try { raw = JSON.parse(text || 'null'); } catch {}
   if (!raw || typeof raw !== 'object') raw = {};
   const num = (v, lo, hi, d) => Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d;
-  const s = { day: Math.floor(num(raw.day, 1, 1e6, 1)), station: STATIONS.some(q => q.id === raw.station) || raw.station === 'uit' ? raw.station : 'waalgolf', stunts: {}, done: {}, jump: num(raw.jump, 0, 1e4, 0), news: [], pimp: { neon: null, horn: null }, fines: num(raw.fines, 0, 1e9, 0) };
+  const s = { day: Math.floor(num(raw.day, 1, 1e6, 1)), station: STATIONS.some(q => q.id === raw.station) || raw.station === 'uit' ? raw.station : 'waalgolf', stunts: {}, done: {}, jump: num(raw.jump, 0, 1e4, 0), news: [], pimp: { neon: null, horn: null }, fines: num(raw.fines, 0, 1e9, 0), ...readSides(raw) };
   for (const r of RAMPS) { const d = raw.stunts?.[r.id]; if (Number.isFinite(d) && d > 0) s.stunts[r.id] = Math.min(d, 1e4); }
   for (const id of DONE) if (Number.isFinite(raw.done?.[id])) s.done[id] = Math.floor(num(raw.done[id], 0, 1e6, 0));
   if (Array.isArray(raw.news)) for (const n of raw.news.slice(-12)) if (n && Object.hasOwn(NEWS, n.kind) && typeof n.title === 'string' && typeof n.text === 'string') s.news.push({ kind: n.kind, title: n.title.slice(0, 140), text: n.text.slice(0, 400), day: Math.floor(num(n.day, 1, 1e6, 1)) });

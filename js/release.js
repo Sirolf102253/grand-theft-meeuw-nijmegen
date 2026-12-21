@@ -1,6 +1,17 @@
-export const GAME_VERSION = '1.8.0';
+export const GAME_VERSION = '1.9.0';
 
 export const CHANGELOG = [
+  {
+    version: '1.9.0', date: '2026-12-21', title: 'Aan de bar, panden en geheimen',
+    changes: [
+      'Aan de bar (E bij elk café): een pilske, sterke koffie of darten tegen Ome Gerrit om € 20. Bij vijf tipsy gaat het licht uit en word je ergens anders wakker.',
+      'De kapper knipt en verft. Een nieuw kapsel of een nieuwe outfit scheelt één politiester.',
+      'Acht panden te koop (🏠 op de kaart), van frietpaleis tot villa. Ze verdienen ook als je niet speelt; leeg de kas voordat die na zes uur vol is.',
+      'Bepoep je als meeuw drie mensen binnen een minuut, dan stuurt de valkenier zijn valk. Schud hem af voor € 120.',
+      'Vier geheimen in en om de stad, vooral ’s nachts. De krant houdt bij hoeveel je er vond.',
+      'Cafés en winkels waarvan de deur in het buurpand zat, staan nu aan de straat. Rond de Grote Markt zijn daardoor ook Samson, de Blonde Pater en Grand Café Moenen binnen te lopen.',
+    ],
+  },
   {
     version: '1.8.0', date: '2026-12-21', title: 'Gekke voertuigen en stadsgebeurtenissen',
     changes: [

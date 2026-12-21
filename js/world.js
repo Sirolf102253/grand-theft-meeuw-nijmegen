@@ -2202,6 +2202,9 @@ export class World {
         const score = align * 10 - edge.d;
         if (!selected || score > selected.score) selected = { b, score };
       }
+      // many points in the data sit on the wall between two houses, with the door in the neighbour: move those to the street
+      const front = selected && this.streetFront(shop, selected.b);
+      if (front) return this.keepShopGeometry(shop, signature, this.frontGeometry(shop, front, name));
       if (selected) {
         const ground = gr > 0 ? Math.min(gr, this.terrain.heightAt(x + nx * 2, z + nz * 2) + 0.4) : this.terrain.heightAt(x + nx * 2, z + nz * 2);
         const base = Math.max(ground, this.terrain.heightAt(x + nx * 1.5, z + nz * 1.5)) + 0.05;
@@ -2212,8 +2215,45 @@ export class World {
         geometry = { x, z, nx, nz, len, cat, name, base, w, fw, tx, tz, entryX, entryZ, building: selected.b };
       }
     }
-    this.shopGeometryCache.set(shop, { data: signature, geometry });
-    return geometry;
+    return this.keepShopGeometry(shop, signature, geometry);
+  }
+  keepShopGeometry(shop, signature, geometry) { this.shopGeometryCache.set(shop, { data: signature, geometry }); return geometry; }
+  frontGeometry(shop, f, name) {
+    const { x, z, nx, nz, len, b } = f, ground = this.terrain.heightAt(x + nx * 2, z + nz * 2), base = Math.max(ground, this.terrain.heightAt(x + nx * 1.5, z + nz * 1.5)) + 0.05;
+    const w = Math.min(len * 0.9, Math.max(3, Math.min(8, name.length * 0.33 + 1.4))), fw = Math.min(len * 0.96, Math.max(5, w + 3.5));
+    return { x, z, nx, nz, len, cat: shop[6], name, base, w, fw, tx: -nz, tz: nx, entryX: x + nx * 1.8, entryZ: z + nz * 1.8, building: b };
+  }
+  // is there a wall in the way just outside this point?
+  blockedAt(x, z) {
+    const y = this.terrain.heightAt(x, z);
+    return this.buildingsNear(x, z, []).some(b => b.top > y + 0.6 && b.ground < y + 3 && pointInBuilding(b, x, z) && !passable(b, x, z));
+  }
+  // for a shop whose door is inside another building: the nearest free piece of facade, or null if its own place is fine
+  streetFront(shop, own) {
+    const [x, z, nx, nz] = shop, FAR = 18;
+    if (!this.blockedAt(x + nx * 1.8, z + nz * 1.8)) return null;
+    const list = new Set([own, ...this.buildingsNear(x + nx * 1.8, z + nz * 1.8, []).filter(b => pointInBuilding(b, x + nx * 1.8, z + nz * 1.8))]);
+    this.movedFronts ||= new Map(); let best = null;
+    const others = [...(this.shopsByTile.get(Math.floor(z / TILE) * NT + Math.floor(x / TILE)) || [])].filter(o => o !== shop && Math.hypot(o[0] - x, o[1] - z) < FAR * 2).map(o => this.movedFronts.get(o) || { x: o[0], z: o[1] });
+    for (const b of list) {
+      const ring = b.rings[0], n = ring.length / 2;
+      for (let k = 0, m = n - 1; k < n; m = k++) {
+        const ax = ring[m * 2], az = ring[m * 2 + 1], ex = ring[k * 2] - ax, ez = ring[k * 2 + 1] - az, l = Math.hypot(ex, ez);
+        if (l < 2.6) continue;
+        const half = Math.min(l / 2, 2.5), steps = Math.max(1, Math.floor((l - half * 2) / 1.5) + 1);
+        for (let q = 0; q < steps; q++) {
+          const s = steps === 1 ? l / 2 : half + (l - half * 2) * q / (steps - 1), px = ax + ex / l * s, pz = az + ez / l * s, d = Math.hypot(px - x, pz - z);
+          if (d > FAR || (best && d >= best.score)) continue;
+          let ox = -ez / l, oz = ex / l; if (pointInBuilding(b, px + ox * 0.3, pz + oz * 0.3)) { ox = -ox; oz = -oz; }
+          const score = d + (b === own ? 0 : 1.5) + others.reduce((t, o) => t + Math.max(0, 5 - Math.hypot(o.x - px, o.z - pz)) * 2.5, 0);
+          if (best && score >= best.score) continue;
+          if ([0.7, 1.8, 3, 4.5].some(r => this.blockedAt(px + ox * r, pz + oz * r))) continue;
+          best = { x: px, z: pz, nx: ox, nz: oz, len: Math.min(l, half * 2 + Math.min(s - half, l - half - s) * 2), b, score };
+        }
+      }
+    }
+    if (best) this.movedFronts.set(shop, best);
+    return best;
   }
 
   shopAccess(geometry, x, z, maxD = 4) {
@@ -2606,6 +2646,8 @@ export class World {
   }
 
   surfaceAt(x, z, yMax = Infinity) {
+    const room = this.room;                                 // a hidden room, only while you are in it
+    if (room && yMax > room.y - 4 && Math.abs(x - room.x) < room.w + 1 && Math.abs(z - room.z) < room.d + 1) return room.y;
     let y = this.terrain.heightAt(x, z);
     // where decks overlap (a bridge, its cycle paths, a square), keep to the one closest to where you are
     const ref = yMax - 1.5;

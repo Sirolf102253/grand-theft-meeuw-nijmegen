@@ -201,6 +201,8 @@ body.touch .kb{display:none}
 #mpDeath{position:fixed;inset:0;display:none;place-items:center;z-index:25;pointer-events:none;background:radial-gradient(rgba(70,0,0,.12),rgba(0,0,0,.62));text-align:center}#mpDeath.show{display:grid}#mpDeath b{font:800 clamp(40px,9vw,92px) 'Barlow Condensed',system-ui;color:#ff6b6b;text-shadow:0 3px 0 #300,0 0 30px #000}#mpDeath p{font:700 19px Barlow,system-ui;max-width:90vw;margin:8px auto;text-shadow:0 2px 5px #000}
 #poopSplat{position:fixed;inset:0;display:none;pointer-events:none;z-index:24;background:radial-gradient(ellipse at 18% 28%,rgba(255,255,240,.88) 0 3%,transparent 3.5%),radial-gradient(ellipse at 78% 64%,rgba(255,255,240,.8) 0 4%,transparent 4.5%),radial-gradient(ellipse at 52% 18%,rgba(255,255,240,.72) 0 2%,transparent 2.5%),radial-gradient(ellipse at 35% 82%,rgba(255,255,240,.7) 0 2.5%,transparent 3%)}
 #poopSplat.show{display:block}
+#blackout{position:fixed;inset:0;pointer-events:none;z-index:23;background:#000;opacity:0;transition:opacity 1s}#blackout.show{opacity:1}#blackout.green{background:#8affc8}
+#dartBoard{display:block;margin:8px auto;width:min(320px,78vw,52vh);height:auto;border-radius:12px;cursor:crosshair;touch-action:manipulation}#dartThrow{display:block;margin:0 auto;min-width:190px}#dartSay{min-height:1.4em;text-align:center}#dartScore{text-align:center;font-weight:700}
 #picks::before{content:'Of begin bij:';width:100%;font-size:14px;color:#fff;opacity:.85}
 #picks button{min-height:36px;padding:0 12px;font-size:14px;background:rgba(14,20,28,.65)}
 #start:disabled{opacity:.6;box-shadow:none}
@@ -278,6 +280,7 @@ body.touch .kb{display:none}
 <div id="hudLeaderboard"><h3>🏆 Leaderboard · totaal geld</h3><div id="hudLeaderboardRows"></div></div>
 <div id="mpDeath"><div><b>JE BENT NEERGELEGD</b><p id="mpDeathInfo"></p></div></div>
 <div id="poopSplat" aria-hidden="true"></div>
+<div id="blackout" aria-hidden="true"></div>
 <div id="flits" aria-hidden="true"></div>
 <div id="mission"><span id="mArrow"></span><div><b id="mText"></b><small id="mInfo"></small></div></div>
 <div id="hint"></div>
@@ -366,6 +369,11 @@ body.touch .kb{display:none}
 <div class="panel" id="choice" role="dialog" aria-modal="true" aria-labelledby="choiceTitle"><div class="card menu"><button class="close" aria-label="Sluiten">✕</button>
   <h2 id="choiceTitle"></h2><p id="choiceText"></p><div id="choiceList" class="jobs"></div>
 </div></div>
+<div class="panel" id="darts" role="dialog" aria-modal="true" aria-labelledby="dartsTitle"><div class="card menu"><button class="close" aria-label="Sluiten">✕</button>
+  <h2 id="dartsTitle">🎯 Darten</h2><p id="dartScore"></p>
+  <canvas id="dartBoard" width="320" height="320" aria-label="Dartbord met zwaaiend vizier"></canvas>
+  <p id="dartSay" aria-live="polite"></p><button id="dartThrow" type="button">Gooi!</button>
+</div></div>
 <div class="panel" id="krant" role="dialog" aria-modal="true" aria-labelledby="krantTitle"><div class="card"><button class="close" aria-label="Sluiten">✕</button>
   <h2 id="krantTitle">De Nimweegse Koerier</h2><p id="krantDate"></p>
   <div id="krantNews"></div>
@@ -425,6 +433,7 @@ body.touch .kb{display:none}
     <tr><td>Lootwapens</td><td>In <b>🎁</b> wapenkisten vind je de snelle <b>🥊 Boksbeugel</b>, de ver reikende <b>⛓️ Fietsketting</b>, de zware <b>🔨 Voorhamer</b> en de <b>💥 Dubbelloop</b> die meerdere doelwitten raakt. Ook de missies Wapenjacht en Nuilertjacht leveren wapens op.</td></tr>
     <tr><td>Politie kwijt</td><td>Rijd met de auto langzaam een garage binnen (🔧 op de minimap zolang je gezocht wordt): overspuiten kost € 100 en de sterren zijn weg.</td></tr>
     <tr><td>Gekke voertuigen</td><td>Bierfiets 🍻, bakfiets 🧺, scootmobiel 🦼, ijscokar 🍦 en vuilniswagen 🚛 staan op de kaart. <kbd>F</kbd> of In/Uit om in te stappen, <kbd>E</kbd> of de extra knop voor het klusje dat erbij hoort, <kbd>T</kbd> voor het geluid.</td></tr>
+    <tr><td>Café, kapper en panden</td><td>Druk <kbd>E</kbd> (of de extra knop) bij een café voor een pilske of een potje darts, bij de kapper voor een nieuw kapsel, en bij een bord 🏠 om een pand te kopen of de kas te legen.</td></tr>
     <tr><td>Stadsgebeurtenissen</td><td>Om de dag gebeurt er iets: de Dag van Gladiolen, Arnhemmers op bezoek, hoogwater of vorst. De krant (<kbd>K</kbd>) zegt wat er komt.</td></tr>
     <tr><td>Radio en krant</td><td>In een auto, boot, bus, vliegtuig of heli speelt de radio. <kbd>L</kbd> of een tik op de zendernaam kiest een andere zender. <kbd>K</kbd> of het menu opent De Nimweegse Koerier, met nieuws over jou.</td></tr>
     <tr><td>Stunts en pimpen</td><td>Bij een 🛞 op de kaart staat een schans: hard aanrijden en vliegen maar. Sta je met je auto stil bij een garage en zoekt de politie je niet, druk dan op <kbd>E</kbd> (of Pimp) voor kleur, neon en een eigen toeter.</td></tr>
@@ -440,7 +449,7 @@ body.touch .kb{display:none}
 
 <div class="panel" id="changelog" role="dialog" aria-modal="true" aria-labelledby="changelogTitle"><div class="card menu"><button class="close" aria-label="Sluiten">✕</button>
   <h2 id="changelogTitle">Versie & changelog</h2>
-  <p class="note">Grand Theft Meeuw Nijmegen · <strong id="changelogVersion">Versie 1.8.0</strong></p>
+  <p class="note">Grand Theft Meeuw Nijmegen · <strong id="changelogVersion">Versie 1.9.0</strong></p>
   <div id="changelogContent"></div>
 </div></div>
 <div class="panel" id="newGameConfirm" role="dialog" aria-modal="true" aria-labelledby="newGameTitle"><div class="card menu">
@@ -542,7 +551,7 @@ body.touch .kb{display:none}
       <button id="installStart" type="button">📲 Op startscherm zetten</button>
       <button id="transferStart" type="button">📱➜💻 Spel overzetten</button>
     </div>
-    <div id="releaseInfo"><span id="gameVersion">Versie 1.8.0</span><button id="changelogBtn" type="button">Bekijk changelog</button></div>
+    <div id="releaseInfo"><span id="gameVersion">Versie 1.9.0</span><button id="changelogBtn" type="button">Bekijk changelog</button></div>
     <div id="picks"></div>
     <div id="src">Bronnen: AHN, 3D BAG, BRT TOP10NL, CBS, PDOK luchtfoto, © OpenStreetMap-bijdragers</div>
   </div>

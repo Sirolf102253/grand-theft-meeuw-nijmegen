@@ -5,6 +5,7 @@ import { personMesh, animatePerson, coloredBox, addTo } from './game.js';
 import { Radio } from './radio.js';
 import { Kinds } from './kinds.js';
 import { Events } from './events.js';
+import { Sides } from './sides.js';
 import { gangById } from './gangJobs.js';
 import {
   EXTRAS_KEY, STATIONS, RAMPS, RAMP, CAMERAS, PAINTS, NEONS, HORNS, PRICE, SMALL_ADS, WEATHER_LINES, WALK_STREETS,
@@ -28,7 +29,7 @@ export class Extras {
     this.radio = new Radio(this.sound, { news: () => this.state.news.length ? pick(this.state.news.slice(-3)) : null, weather: ctx.weather, time: () => `${Math.floor(ctx.clock())} uur` });
     this.radio.set(this.state.station);
     this.buildRamps(); this.buildCameras(); this.buildNeon();
-    this.kinds = new Kinds(this); this.events = new Events(this);
+    this.kinds = new Kinds(this); this.events = new Events(this); this.sides = new Sides(this);
     this.boas = WALK_STREETS.map(s => ({ s, mesh: null, pos: new THREE.Vector3(s.boa[0], 0, s.boa[1]) }));
     $('radioChip').onclick = $('radioBtn').onclick = () => this.cycleRadio();
     this.radioLabel();
@@ -80,7 +81,7 @@ export class Extras {
     $('krantAds').replaceChildren(...[0, 1, 2].map(k => el('p', SMALL_ADS[(s.day + k * 2) % SMALL_ADS.length])));
     c.openPanel('krant');
   }
-  extraFacts() { return [this.events.agenda()]; }
+  extraFacts() { return [this.events.agenda(), ...this.sides.facts()]; }
 
   // ---------------------------------------------------------- radio
   cycleRadio() {
@@ -260,7 +261,7 @@ export class Extras {
   findAction() {
     const g = this.garage();
     if (g) return { label: 'auto pimpen', touch: 'Pimp', run: () => this.openGarage(g) };
-    return this.kinds.action() || this.events.action(this.ctx.veh(), this.ctx.mode());
+    return this.kinds.action() || this.events.action(this.ctx.veh(), this.ctx.mode()) || this.sides.action(this.ctx.veh(), this.ctx.mode());
   }
   act() { if (this.action) { this.action.run(); return true; } return false; }
   hint() { return this.action ? `${this.ctx.isTouch ? this.action.touch : 'E'}: ${this.action.label}` : ''; }
@@ -269,7 +270,7 @@ export class Extras {
   dots(x, z, r) {
     const out = [];
     for (const q of RAMPS) if (Math.hypot(q.x - x, q.z - z) < r) out.push({ x: q.x, z: q.z, i: '🛞', n: `Schans ${q.name}${this.state.stunts[q.id] ? ` · ${Math.round(this.state.stunts[q.id])} m` : ''}`, color: '#f2c118' });
-    return [...out, ...this.kinds.dots(x, z, r), ...this.events.dots(x, z, r)];
+    return [...out, ...this.kinds.dots(x, z, r), ...this.events.dots(x, z, r), ...this.sides.dots(x, z, r)];
   }
   mapDots() { return this.dots(0, 0, Infinity); }
 
@@ -284,7 +285,7 @@ export class Extras {
     this.lastClock = h;
     this.updateStunts(real, v, mode);
     this.updateRules(dt, v, mode);
-    this.kinds.update(dt, real); this.events.update(dt);
+    this.kinds.update(dt, real); this.events.update(dt); this.sides.update(dt, real);
     if ((this.watchT -= real) <= 0) {
       this.watchT = 0.4; this.watch();
       this.action = this.findAction();
@@ -295,6 +296,6 @@ export class Extras {
       const b = $('bExtra'); b.classList.toggle('show', !!this.action); if (this.action) b.textContent = this.action.touch;
     }
   }
-  reset() { this.air = null; this.slow = 0; this.radio.hush(); this.kinds.reset(); }
-  resetProgress() { const station = this.state.station; this.events.stop(); this.state = readExtras(null); this.state.station = station; this.seen = {}; this.reset(); try { localStorage.removeItem(EXTRAS_KEY); } catch {} this.syncPimp(); }
+  reset() { this.air = null; this.slow = 0; this.radio.hush(); this.kinds.reset(); this.sides.reset(); }
+  resetProgress() { const station = this.state.station; this.events.stop(); this.state = readExtras(null); this.state.station = station; this.seen = {}; this.reset(); try { localStorage.removeItem(EXTRAS_KEY); } catch {} this.syncPimp(); this.sides.applyHair(); }
 }

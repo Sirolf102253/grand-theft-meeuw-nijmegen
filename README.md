@@ -5,7 +5,7 @@ Een open-world browsergame van Nijmegen en omstreken, in de geest van GTA maar d
 - Gebied: 17 × 17 km, RD x 176000–193000 en y 422000–439000.
 - Techniek: Three.js r170 via een importmap, ES-modules zonder build-stap. De speler en auto gebruiken GLB-modellen uit Blender met een procedurele fallback. Alle geluid wordt met Web Audio gemaakt, er zijn geen geluidsbestanden.
 - Taal van het spel: Nederlands, met een vleugje Nimweegs.
-- Actuele release: **1.8.0**; zie [CHANGELOG.md](CHANGELOG.md) voor de wijzigingen.
+- Actuele release: **1.9.0**; zie [CHANGELOG.md](CHANGELOG.md) voor de wijzigingen.
 
 ## Inhoud
 
@@ -117,13 +117,22 @@ Daar komen drie fictieve wijkbendes bij: de **Dukenburgse Duivers** in **Dukenbu
 
 Op vaste plekken (iconen op de kaart) staan een bierfiets, bakfiets, scootmobiel, ijscokar en vuilniswagen. Ze lenen het rijgedrag van de fiets of de auto (`setKind`) en hebben een eigen model, snelheid, toeter en bijverdienste. Andere spelers zien ze ook. Een meegenomen voertuig staat er na een paar minuten weer.
 
+### Café, kapper, panden en geheimen
+
+- **Aan de bar** (E bij een café, bar of kroeg). Pilske € 3, koffie € 2, darten tegen Ome Gerrit om € 20. Bij vijf tipsy volgt een black-out: je wordt elders wakker en bent tot € 50 kwijt.
+- **Kapper.** Knippen € 15, verven € 20. Een nieuw kapsel of een nieuw gekochte outfit haalt één ster weg.
+- **Panden.** Acht verzonnen panden van € 900 tot € 9.000. De kas loopt op echte tijd door, ook als het spel dicht is, tot zes uur opbrengst.
+- **Valkenier.** Drie voltreffers op voetgangers binnen een minuut en de valk komt; 40 seconden volhouden levert € 120 op.
+- **Geheimen.** Vier stuks: een keizer rond middernacht op het Valkhof, een dobbelaar bij de Stevenstoren, iets boven de Ooijpolder en een luik in de bunker van Lent.
+- **Winkelpuien.** Ligt de deur uit de data in een ander gebouw, dan zoekt `World.streetFront` de dichtstbijzijnde vrije gevel binnen 18 meter.
+
 ### Stadsgebeurtenissen
 
 Op elke even speldag, in vaste volgorde: **Dag van Gladiolen**, **Arnhem op bezoek**, **hoogwater** en **vorst**. De agenda staat in de krant. De beloning van een gebeurtenis krijg je één keer per speldag. Het hoogwater is een vulling van het hoogtemodel tot 12,4 m +NAP vanaf de Waal; de sneeuw is een gedeelde uniform in de materialen van de wereld; het ijs ligt alleen op de Spiegelwaal. Gebeurtenissen lopen per speler, niet gedeeld in multiplayer.
 
 ### Release-informatie
 
-Het openingsscherm toont **Versie 1.8.0**. De knop **Bekijk changelog** opent het releasepaneel, ook terwijl de wereld nog laadt; in het menu staat **Versie & changelog**. Dezelfde release-informatie staat in `js/release.js` en `CHANGELOG.md`.
+Het openingsscherm toont **Versie 1.9.0**. De knop **Bekijk changelog** opent het releasepaneel, ook terwijl de wereld nog laadt; in het menu staat **Versie & changelog**. Dezelfde release-informatie staat in `js/release.js` en `CHANGELOG.md`.
 
 ### RU-studie en gymnasium-geheimen
 
@@ -409,6 +418,7 @@ Alles in `js/`, zonder bundler:
 | `gangData.js` | bendes, leden, territoria, safe houses, reputatie-helpers en opslagkeys |
 | `extras.js` | radio-knop, krant, schansen, flitspalen, boa, parkeren en pimpen |
 | `extrasData.js` | zenders, krantenkoppen, schansen, boetes en prijzen (zonder browser te testen) |
+| `sides.js`, `sidesData.js` | café, darts, kapper, panden, valkenier en geheimen; gegevens zonder browser te testen |
 | `kinds.js`, `kindsData.js` | gekke voertuigen: modellen, standplaatsen en klusjes; gegevens zonder browser te testen |
 | `events.js`, `eventsData.js` | stadsgebeurtenissen: mars, feest, Arnhemmers, hoogwater en vorst; gegevens zonder browser te testen |
 | `radio.js` | de muziek en de dj's van de autoradio |
@@ -439,7 +449,7 @@ Een paar dingen die handig zijn om te weten:
 - **Hoogte en natuurkunde.** `World.surfaceAt(x, z, yMax)` geeft het hoogste rijdbare oppervlak onder `yMax`. Dat is het terrein of een brugdek; waar decks overlappen wint het dek dat het dichtst bij je hoogte ligt. Extra vloeren, zoals de galerij van de Marikenstraat, voeg je toe met `World.addDeck`.
 - **BGT-ondergrond.** Binnen de gebieden uit `surf/index.json` tekent `buildRoads` geen wegstroken, stoepen en bermen voor wegen op maaiveldniveau. De BGT-vlakken (`buildSquares`) nemen het over, met stoepranden. De hartlijnen blijven voor verkeer, voetgangers en de markeringen op grote wegen.
 - **Doorgangen.** `WALKWAYS` in `world.js` maakt gebouwen begaanbaar langs een lijn (zoals de stationshal); de camera blijft daar binnen in de gang.
-- **Opslag.** Geld, records, wapens, klussen, instellingen en je naam staan in `localStorage` onder `nijmegen3d.*`. Upgrades (inclusief RU-skills), gekochte en actieve accessoires en verzamelitems staan samen in `nijmegen3d.shop`; gevonden gym-geheimen staan in `nijmegen3d.campus`. Bendereputatie staat in `nijmegen3d.gangs`, gedane bendeklussen en bezette gebieden in `nijmegen3d.bendewerk`, dagteller, radiozender, krant, stunts, pimpwerk en afgeronde gebeurtenissen in `nijmegen3d.extras`, het actieve safe house in `nijmegen3d.safehouse` en de safe-house-resume in `nijmegen3d.resume`.
+- **Opslag.** Geld, records, wapens, klussen, instellingen en je naam staan in `localStorage` onder `nijmegen3d.*`. Upgrades (inclusief RU-skills), gekochte en actieve accessoires en verzamelitems staan samen in `nijmegen3d.shop`; gevonden gym-geheimen staan in `nijmegen3d.campus`. Bendereputatie staat in `nijmegen3d.gangs`, gedane bendeklussen en bezette gebieden in `nijmegen3d.bendewerk`, dagteller, radiozender, krant, stunts, pimpwerk, afgeronde gebeurtenissen, panden, kapsel en geheimen in `nijmegen3d.extras`, het actieve safe house in `nijmegen3d.safehouse` en de safe-house-resume in `nijmegen3d.resume`.
 
 ## Ontwikkelen en testen
 
