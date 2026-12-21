@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.7.0 — 2026-12-21
+
+### Radio, krant, stunts en boetes
+
+- Vijf radiozenders in auto, boot, bus, vliegtuig en heli, met eigen muziek, dj’s, reclame en nieuws: Radio Waalgolf, Snelbinder FM, Omroep Dukenburg, Keizer Karel Klassiek en Meeuw FM. Wissel met L of tik op de zendernaam.
+- De Nimweegse Koerier (K of het menu) schrijft over wat jij uitspookt, met weer, records en kleintjes.
+- Acht stuntschansen (🛞 op de kaart), met slow motion, een prijs per schans en records.
+- Pimp je auto bij een garage als de politie je niet zoekt: acht kleuren, neon eronder en een eigen toeter.
+- Flitspalen op hun echte plek, een boa in de Broerstraat, fietscontrole zonder licht en een parkeerwachter in het centrum.
+
 ## 1.6.0 — 2026-12-21
 
 ### Bendes op pad: klussen, patrouilles en invasies

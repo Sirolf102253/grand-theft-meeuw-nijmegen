@@ -5,12 +5,13 @@
 // It is a copy: the two devices do not stay in step afterwards.
 import { CAMPUS_STORAGE_KEY } from './campusData.js';
 import { GANG_WORK_KEY } from './gangJobs.js';
+import { EXTRAS_KEY } from './extrasData.js';
 import { GANG_STORAGE_KEY, SAFE_HOUSE_STORAGE_KEY, RESUME_STORAGE_KEY } from './gangData.js';
 
 export const PLACE_KEY = 'nijmegen3d.plek';      // where you were standing; used once, at the next start
 const SETTINGS = 'nijmegen3d';
 export const SAVE_KEYS = [SETTINGS, 'nijmegen3d.intro', 'nijmegen3d.money', 'nijmegen3d.best', 'nijmegen3d.quests', 'nijmegen3d.kruisjes', 'nijmegen3d.wapens', 'nijmegen3d.loot',
-  'nijmegen3d.skins', 'nijmegen3d.character', 'nijmegen3d.shop', 'nijmegen3d.mp', CAMPUS_STORAGE_KEY, GANG_STORAGE_KEY, GANG_WORK_KEY, SAFE_HOUSE_STORAGE_KEY, RESUME_STORAGE_KEY];
+  'nijmegen3d.skins', 'nijmegen3d.character', 'nijmegen3d.shop', 'nijmegen3d.mp', CAMPUS_STORAGE_KEY, GANG_STORAGE_KEY, GANG_WORK_KEY, EXTRAS_KEY, SAFE_HOUSE_STORAGE_KEY, RESUME_STORAGE_KEY];
 const MAX_TEXT = 200000, MAX_JSON = 1000000;
 const PLAIN = new Set(['nijmegen3d.intro', 'nijmegen3d.money', SAFE_HOUSE_STORAGE_KEY]);      // the others hold JSON
 const parse = (s) => { try { return JSON.parse(s); } catch { return undefined; } };
