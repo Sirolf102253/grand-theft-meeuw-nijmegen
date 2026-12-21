@@ -1,11 +1,31 @@
 # Changelog
 
-## 1.5.1 — 2026-12-21
+## 1.7.1 — 2026-12-21
 
 ### Groene rook voor de Schaamhaarjoint
 
 - Wie door de **Schaamhaarjoint** wordt geraakt, wordt vier seconden **felgroen** en **rent weg** in plaats van neer te gaan.
 - De oorspronkelijke kleuren van het personage keren daarna automatisch terug.
+
+## 1.7.0 — 2026-12-21
+
+### Radio, krant, stunts en boetes
+
+- Vijf radiozenders in auto, boot, bus, vliegtuig en heli, met eigen muziek, dj’s, reclame en nieuws: Radio Waalgolf, Snelbinder FM, Omroep Dukenburg, Keizer Karel Klassiek en Meeuw FM. Wissel met L of tik op de zendernaam.
+- De Nimweegse Koerier (K of het menu) schrijft over wat jij uitspookt, met weer, records en kleintjes.
+- Acht stuntschansen (🛞 op de kaart), met slow motion, een prijs per schans en records.
+- Pimp je auto bij een garage als de politie je niet zoekt: acht kleuren, neon eronder en een eigen toeter.
+- Flitspalen op hun echte plek, een boa in de Broerstraat, fietscontrole zonder licht en een parkeerwachter in het centrum.
+
+## 1.6.0 — 2026-12-21
+
+### Bendes op pad: klussen, patrouilles en invasies
+
+- Bendeleden geven klussen: praat met een lid (F of In/Uit) en praat nog een keer om de klus aan te nemen. De baas, de uitkijk en de fixer hebben elk ander werk: spullen halen, iets terugpikken bij een rivaal, stickers plakken, meelopen op patrouille of rivalen verjagen.
+- De uitkijk loopt met twee helpers patrouille door de eigen straten. Sta je op vijandige voet, dan komen ze achter je aan.
+- Af en toe valt een bende een andere binnen. Help de aanvallers, de verdedigers of niemand. Het gebied kan van eigenaar wisselen, en met een klus pak je het terug.
+- Goede vrienden betalen een vijfde meer. Ruzie maak je goed bij de baas met een krat bier van € 75.
+- Praten geeft nog hoogstens één keer per minuut reputatie; klussen leveren meer op.
 
 ## 1.5.0 — 2026-12-21
 

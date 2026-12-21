@@ -47,22 +47,24 @@ test('Schaamhaarjoint turns hit peds green and makes them flee without knocking 
   assert.match(source, /for \(const \[p, remaining\] of this\.greened\)/);
 });
 
-test('release 1.4.0 is preserved in the current 1.5.1 changelog and cache', () => {
-  assert.equal(GAME_VERSION, '1.5.1');
+test('release history is preserved in the current 1.7.1 changelog and cache', () => {
+  assert.equal(GAME_VERSION, '1.7.1');
   assert.equal(CHANGELOG[0].version, GAME_VERSION);
   assert.ok(CHANGELOG[0].title.includes('Groene rook'));
   assert.ok(CHANGELOG[0].changes.some(change => change.includes('felgroen') && change.includes('rent weg')));
+  assert.ok(CHANGELOG.some(entry => entry.version === '1.7.0'));
+  assert.ok(CHANGELOG.some(entry => entry.version === '1.6.0'));
   const release = CHANGELOG.find(entry => entry.version === '1.4.0');
   assert.ok(release);
   assert.ok(release.title.includes('Schaamhaarjoint'));
   assert.ok(release.changes.some(change => change.includes('Kruittoren')));
   assert.ok(release.changes.some(change => change.includes('niet uit lootkisten')));
   const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  assert.ok(html.includes('Versie 1.5.1'));
+  assert.ok(html.includes(`Versie ${GAME_VERSION}`));
   assert.ok(html.includes('zeldzame Schaamhaarjoint in het Kronenburgerpark'));
   const markdown = fs.readFileSync(new URL('../CHANGELOG.md', import.meta.url), 'utf8');
   assert.ok(markdown.includes('## 1.4.0'));
   assert.ok(markdown.includes('Schaamhaarjoint'));
   const worker = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(worker, /const CACHE = 'gtm-shell-v7'/);
+  assert.match(worker, /const CACHE = 'gtm-shell-v9'/);
 });

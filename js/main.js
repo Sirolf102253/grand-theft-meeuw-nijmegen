@@ -13,12 +13,15 @@ import { itemsForShop, nearestShop, SHOP_GROUPS } from './shops.js';
 import { Quests } from './quests.js';
 import { Multiplayer } from './multiplayer.js';
 import { GangSystem } from './gangs.js';
+import { GANG_WORK_KEY } from './gangJobs.js';
+import { Extras } from './extras.js';
+import { EXTRAS_KEY } from './extrasData.js';
 import { GANGS, SAFE_HOUSES, RESUME_STORAGE_KEY, GANG_STORAGE_KEY, SAFE_HOUSE_STORAGE_KEY } from './gangData.js';
 import { GAME_VERSION, CHANGELOG } from './release.js';
 import { CampusSystem } from './campus.js';
 import { packSave, unpackSave, applySave, readPlace, readSave, describeSave, newCode, cleanCode, isSave, offer, fetchSave, PLACE_KEY } from './transfer.js';
 import { CAMPUS_STORAGE_KEY, RU_STUDY, GYM_LAYOUT } from './campusData.js';
-let weapons = null, quests = null, mp = null, loot = null, gangs = null, campus = null;
+let weapons = null, quests = null, mp = null, loot = null, gangs = null, campus = null, extras = null;
 import { Effects } from './effects.js';
 let effects;
 let windmills = null;
@@ -290,7 +293,7 @@ function useHorn() {
   else if (mode === 'bird') sound.gull();
   else if (mode === 'horse') sound.tone?.('sawtooth', 620, 180, 0.32, 0.16);
   else if (mode === 'foot') { sound.he(); game?.honk(veh); }
-  else { sound.horn(); game?.honk(veh); }
+  else { if (!(mode === 'car' && extras?.playHorn())) sound.horn(); game?.honk(veh); }
 }
 addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT') return;
@@ -316,6 +319,9 @@ addEventListener('keydown', (e) => {
   }
   if (e.code === 'KeyX' && !paused) { weapons?.cycle(); syncWeapon(); }
   if (e.code === 'KeyJ') openJobs();
+  if (e.code === 'KeyL') extras?.cycleRadio();
+  if (e.code === 'KeyK') { if ($('krant').classList.contains('show')) closePanels(); else if (!paused) extras?.openPaper(); }
+  if (e.code === 'KeyE' && !paused && !mp?.dead) extras?.act();
   if (e.code === 'KeyI') toggleInventory();
   if (e.code === 'KeyV') toggleSound();
   if (e.code === 'Escape') { if (document.querySelector('.panel.show:not(#menu)')) closePanels(); else toggleMenu(); return; }
@@ -655,7 +661,7 @@ function updateHud(dt) {
     const near = (parked && Math.hypot(vehicles.car.pos.x - fx, vehicles.car.pos.z - fz) < 5) || game.nearestTraffic(fx, fz, 6);
     const bike = (bikeParked && Math.hypot(vehicles.bike.pos.x - fx, vehicles.bike.pos.z - fz) < 3) || game.nearestCyclist(fx, fz, 4) || game.bikeRackNear(fx, fz, 6);
     if (safeHouse) hint = isTouch ? `In/Uit: rusten bij ${safeHouse.name}` : `F: rusten en opslaan bij ${safeHouse.name}`;
-    else if (member) hint = isTouch ? `In/Uit: praten met ${member.memberName}` : `F: praten met ${member.memberName} (${member.gang.name})`;
+    else if (member) hint = `${isTouch ? 'In/Uit' : 'F'}: ${gangs.action.hint(member) || `praten met ${member.memberName}${isTouch ? '' : ` (${member.gang.name})`}`}`;
     else if (campusHint) hint = campusHint;
     else if (horse) hint = isTouch ? 'In/Uit: paard berijden' : 'F: paard berijden';
     else if (near) hint = isTouch ? 'In/Uit: instappen' : 'F: instappen';
@@ -685,6 +691,8 @@ function updateHud(dt) {
     const shop = nearestShop(world, veh.pos.x, veh.pos.z);
     if (shop) hint = `${isTouch ? 'In/Uit' : 'F'}: winkelen bij ${shop[7] || 'deze winkel'}`;
   }
+  const extra = extras?.hint();
+  if (extra) hint = hint ? `${hint} · ${extra}` : extra;
   $('hint').textContent = hint;
   $('hint').classList.toggle('show', !!hint);
 }
@@ -723,6 +731,7 @@ function drawMinimap() {
   for (const q of loot?.dots(veh.pos.x, veh.pos.z, viewM * 0.7) || []) icons.push(q);
   for (const q of gangs?.dots(veh.pos.x, veh.pos.z, viewM * 0.7) || []) icons.push(q);
   for (const q of campus?.dots(veh.pos.x, veh.pos.z, viewM * 0.7) || []) icons.push(q);
+  for (const q of extras?.dots(veh.pos.x, veh.pos.z, viewM * 0.7) || []) icons.push(q);
   for (const q of mp?.dropDots() || []) icons.push(q);
   icons.push({ x: MANEGE.x, z: MANEGE.z, i: '🐴' });
   icons.push({ x: 11555, z: 10067.4, i: '☀️' });
@@ -860,7 +869,7 @@ function drawMap() {
     if (x >= 0 && y >= 0 && x <= W && y <= W) mapCtx.fillText('🚌', x, y);
   }
   for (const c of favCafes) if (span > 900 && shopMatchesMapFilter(c)) label('🍺 ' + c.n, X(c.x), Z(c.z), `700 ${12 * dpr}px Barlow, system-ui`, '#ffd400');
-  for (const q of [...(gangs?.mapDots() || []), ...(campus?.mapDots() || [])]) {
+  for (const q of [...(gangs?.mapDots() || []), ...(campus?.mapDots() || []), ...(extras?.mapDots() || [])]) {
     const x = X(q.x), y = Z(q.z);
     if (x < 0 || y < 0 || x > W || y > W) continue;
     mapCtx.fillStyle = q.color; mapCtx.beginPath(); mapCtx.arc(x, y, 6 * dpr, 0, 7); mapCtx.fill();
@@ -1111,7 +1120,7 @@ function toggleEnter() {
       if (pc) {
         const buy = pc.dealer && game.money >= pc.price;
         game.takeParked(pc, buy);
-        car.mesh.userData.paint.color.set(pc.color);
+        car.mesh.userData.paint.color.set(pc.color); extras?.carTaken();
         scene.remove(foot.mesh);
         car.place(pc.pos.x, pc.pos.z, pc.heading);
         parked = false; mode = 'car'; veh = car; scene.add(car.mesh); syncModeUI(); cam.init = false;
@@ -1179,7 +1188,7 @@ function toggleEnter() {
   }
   const tc = game.nearestTraffic(foot.pos.x, foot.pos.z, 6);
   if (tc) {
-    car.mesh.userData.paint.color.set(tc.color);
+    car.mesh.userData.paint.color.set(tc.color); extras?.carTaken();
     scene.remove(foot.mesh);
     if (!parked) scene.add(car.mesh);
     car.pos.copy(tc.pos); car.heading = tc.heading; car.speed = 0; car.vy = 0;
@@ -1282,7 +1291,7 @@ const START = { x: 12080, z: 10180, h: Math.PI };
 function resetToStart() {
   if (mp?.dead) return;
   game?.reset();
-  gangs?.reset();
+  gangs?.reset(); extras?.reset();
   setMode('car', START.x, START.z);
   cam.mode = 0; cam.zoom = 1; cam.yaw = 0;
   toast('Terug bij de start: Valkhof');
@@ -1295,7 +1304,7 @@ const SKIN_KEY = 'nijmegen3d.skins';
 const CHARACTER_KEY = 'nijmegen3d.character';
 const DEFAULT_CHARACTER = Object.freeze({ shirt: '#1e5aa8', pants: '#172b4d', skin: '#e0b08f', hair: '#2a1d14', hairStyle: 'kort' });
 const SHOP_KEY = 'nijmegen3d.shop';
-const PROGRESS_KEYS = ['nijmegen3d.money', 'nijmegen3d.best', 'nijmegen3d.quests', 'nijmegen3d.kruisjes', 'nijmegen3d.wapens', 'nijmegen3d.loot', SKIN_KEY, SHOP_KEY, RESUME_STORAGE_KEY, GANG_STORAGE_KEY, SAFE_HOUSE_STORAGE_KEY, CAMPUS_STORAGE_KEY];
+const PROGRESS_KEYS = ['nijmegen3d.money', 'nijmegen3d.best', 'nijmegen3d.quests', 'nijmegen3d.kruisjes', 'nijmegen3d.wapens', 'nijmegen3d.loot', SKIN_KEY, SHOP_KEY, RESUME_STORAGE_KEY, GANG_STORAGE_KEY, GANG_WORK_KEY, EXTRAS_KEY, SAFE_HOUSE_STORAGE_KEY, CAMPUS_STORAGE_KEY];
 let hasExistingGame = false, needsIntro = false, introPlace = null, newGamePlaces = [];
 const localStorageOrNull = () => { try { return localStorage; } catch { return { getItem: () => null }; } };
 function storageGet(key) { try { return localStorage.getItem(key); } catch { return null; } }
@@ -1702,7 +1711,7 @@ function resetProgress() {
   game.reset();
   game.money = 0; game.fries = 0; game.busts = 0; game.friesBoost = false;
   game.saveMoney(); game.resetCrosses();
-  loot?.reset(); weapons.reset(); quests.reset(); gangs?.resetProgress(); campus?.resetProgress(); syncWeapon();
+  loot?.reset(); weapons.reset(); quests.reset(); gangs?.resetProgress(); campus?.resetProgress(); extras?.resetProgress(); syncWeapon();
   ownedSkins = new Set(['standaard', 'nec']);
   if (storageGet(CHARACTER_KEY)) ownedSkins.add('custom');
   saveSkins();
@@ -1792,7 +1801,7 @@ function confirmNewGame() {
 
 let paused = false;
 function closePanels() { stopTransfer(); document.querySelectorAll('.panel.show').forEach(p => p.classList.remove('show')); paused = false; }
-function openPanel(id) { closePanels(); $(id).classList.add('show'); paused = ['menu', 'newGameConfirm', 'intro', 'shop', 'inventory', 'changelog', 'transfer'].includes(id); }
+function openPanel(id) { closePanels(); $(id).classList.add('show'); paused = ['menu', 'newGameConfirm', 'intro', 'shop', 'inventory', 'changelog', 'transfer', 'krant', 'choice'].includes(id); }
 function toggleMenu() { if ($('menu').classList.contains('show')) closePanels(); else openPanel('menu'); }
 
 // ------------------------------------------------------------------ your game to another device
@@ -2007,6 +2016,7 @@ function buildMenus() {
   });
   $('weapon').addEventListener('pointerdown', () => { weapons.cycle(); syncWeapon(); });
   $('bHorn').addEventListener('pointerdown', useHorn);
+  $('bExtra').addEventListener('pointerdown', () => { if (!paused && !mp?.dead) extras?.act(); });
   addEventListener('pointerdown', () => sound.start(), { once: true });
   $('resetBtn').onclick = respawn;
   $('rVeh').onclick = () => { closePanels(); respawn(); };
@@ -2195,6 +2205,12 @@ async function boot(saved) {
       },
     });
     loadShopInventory();
+    extras = new Extras({
+      game, world, scene, sound, vehicles, toast, isTouch, openPanel, closePanels,
+      veh: () => veh, mode: () => mode, clock: () => clock, weather: () => weather, night: () => timeName === 'nacht',
+      areaName: (x, z) => areaAt(x, z)?.n || 'het buitengebied', owns: (id) => ownedCollectibles.has(id) || ownedUpgrades.has(id),
+      parkedCar: () => parked ? vehicles.car : null, paintCar: (c) => vehicles.car.mesh.userData.paint.color.set(c), radioFree: () => musicMode === 'uit',
+    });
     mp = new Multiplayer(scene, {
       toast,
       getMoney: () => game.money,
@@ -2302,7 +2318,7 @@ async function boot(saved) {
       startPlaying();
     };
     window.claude?.hot?.snapshot?.(() => ({ mode, x: veh.pos.x, z: veh.pos.z, h: veh.heading, time: timeName }));
-    window.nijmegen = { teleport, setMode, setSkin, applyTime, get veh() { return veh; }, get vehicles() { return vehicles; }, get horses() { return horses; }, get activeHorseSpot() { return activeHorseSpot; }, get skin() { return skin; }, get customCharacter() { return customCharacter; }, cam, get game() { return game; }, get weapons() { return weapons; }, get loot() { return loot; }, get quests() { return quests; }, get gangs() { return gangs; }, get campus() { return campus; }, get mp() { return mp; }, get windmills() { return windmills; }, get world() { return world; }, scene, camera, THREE, renderer };
+    window.nijmegen = { teleport, setMode, setSkin, applyTime, get veh() { return veh; }, get vehicles() { return vehicles; }, get horses() { return horses; }, get activeHorseSpot() { return activeHorseSpot; }, get skin() { return skin; }, get customCharacter() { return customCharacter; }, cam, get game() { return game; }, get weapons() { return weapons; }, get loot() { return loot; }, get quests() { return quests; }, get gangs() { return gangs; }, get campus() { return campus; }, get extras() { return extras; }, get mp() { return mp; }, get windmills() { return windmills; }, get world() { return world; }, scene, camera, THREE, renderer };
     requestAnimationFrame(loop);
   } catch (e) {
     console.error(e);
@@ -2312,12 +2328,13 @@ async function boot(saved) {
 
 let last = performance.now(), streamT = 0, fpsAcc = 0, fpsN = 0;
 function loop(now) {
-  const dt = Math.min(0.05, (now - last) / 1000);
+  const real = Math.min(0.05, (now - last) / 1000), dt = real * (extras?.timeScale() ?? 1);
   last = now;
   readInput();
   const locallyDead = !!mp?.dead;
   if (!paused && !locallyDead) { syncPlayerEffects(); veh.update(dt, input); vehicles.bird.updateEnergy(dt, mode === 'bird', input); game.update(dt, veh, mode); campus?.update(dt, veh); weapons.update(dt, veh, mode); gangs?.update(dt, veh, mode); loot.update(dt, veh, mode); quests.tick(dt, veh, mode); updateLandmarks(dt); updateRodeDorp(dt, veh.pos); windmills?.update(dt); effects.update(dt); }
-  mp?.update(dt, veh, mode, !paused && !locallyDead);
+  if (veh) extras?.update(dt, real, paused || locallyDead || !playing);
+  mp?.update(real, veh, mode, !paused && !locallyDead);
   if (!paused) { heliT -= dt; if (heliT < 0) { heliT = 1; updateHelipad(); } }
   if (!paused) { tickClock(dt); tickWeather(dt); }
   if (mode === 'bird' && birdFromJob && !game.mission && !paused) { birdFromJob = false; const b = veh; setMode('foot', b.pos.x, b.pos.z); toast('Terug op twee benen'); }
@@ -2336,7 +2353,7 @@ function loop(now) {
   updateReticle();
   updateHud(dt);
   renderer.render(scene, camera);
-  fpsAcc += dt; fpsN++;
+  fpsAcc += real; fpsN++;
   if (fpsAcc > 3) {
     const fps = fpsN / fpsAcc; fpsAcc = 0; fpsN = 0;
     // dynamic resolution first, then less detail

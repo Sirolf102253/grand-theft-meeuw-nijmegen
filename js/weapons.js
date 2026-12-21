@@ -371,7 +371,7 @@ export class Weapons {
       if (d > w.reach || d < 0.01 || Math.abs(p.pos.y - player.pos.y) > 2) continue;
       if ((dx * fx + dz * fz) / d < 0.35) continue;
       hit++;
-      if (p.type !== 'nuilert') punishable = true;
+      if (p.type !== 'nuilert' && !p.foe && !p.side) punishable = true;       // a gang fight is their own business
       const msg = p.type === 'nuilert' ? pick(['Teruggemeppt! Nuilert gaat even liggen', 'BONK! De Nuilert had dit verdiend', 'Nuilert uitgeschakeld. De politie doet niets']) :
         this.cur === 'kip' ? pick(['PIEP!', 'Geslagen met een rubberen kip. Dit gebeurt echt.', 'Pok pok PIEP']) :
         this.cur === 'gladiool' ? pick(['Bloemetje!', 'Gladiolen in je gezicht', 'Vierdaagse-groeten!']) :
