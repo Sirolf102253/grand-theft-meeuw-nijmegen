@@ -5,7 +5,7 @@ Een open-world browsergame van Nijmegen en omstreken, in de geest van GTA maar d
 - Gebied: 17 × 17 km, RD x 176000–193000 en y 422000–439000.
 - Techniek: Three.js r170 via een importmap, ES-modules zonder build-stap. De speler en auto gebruiken GLB-modellen uit Blender met een procedurele fallback. Alle geluid wordt met Web Audio gemaakt, er zijn geen geluidsbestanden.
 - Taal van het spel: Nederlands, met een vleugje Nimweegs.
-- Actuele release: **1.9.0**; zie [CHANGELOG.md](CHANGELOG.md) voor de wijzigingen.
+- Actuele release: **1.10.0**; zie [CHANGELOG.md](CHANGELOG.md) voor de wijzigingen.
 
 ## Inhoud
 
@@ -132,7 +132,7 @@ Op elke even speldag, in vaste volgorde: **Dag van Gladiolen**, **Arnhem op bezo
 
 ### Release-informatie
 
-Het openingsscherm toont **Versie 1.9.0**. De knop **Bekijk changelog** opent het releasepaneel, ook terwijl de wereld nog laadt; in het menu staat **Versie & changelog**. Dezelfde release-informatie staat in `js/release.js` en `CHANGELOG.md`.
+Het openingsscherm toont **Versie 1.10.0**. De knop **Bekijk changelog** opent het releasepaneel, ook terwijl de wereld nog laadt; in het menu staat **Versie & changelog**. Dezelfde release-informatie staat in `js/release.js` en `CHANGELOG.md`.
 
 ### RU-studie en gymnasium-geheimen
 
@@ -327,18 +327,21 @@ Spelers zien elkaar lopen, fietsen, rijden, varen en vliegen, met een eigen kleu
 - Met dezelfde kamercode zien vrienden elkaar, waar ze ook spelen. Zonder code zit je in de openbare lobby.
 - Een kamer heeft hooguit 12 spelers.
 - "Ga naar" zet je naast een medespeler.
+- **Online bewaren** (staat standaard aan): je spel gaat elke minuut, en als je het spel wegklikt, naar de server, onder een **herstelcode** van twaalf tekens (zoals `ABCD-2345-EFGH`) die in het menu staat. Vul die op een ander apparaat in bij Spel overzetten; het eerste apparaat hoeft dan niet aan te staan. Daarna bewaren beide apparaten onder dezelfde code: wat het laatst bewaard is, telt. Zet je online bewaren uit, dan wist de server je spel en je plek op de ranglijst.
+- **Rijkste meeuwen aller tijden:** de 25 hoogste saldo's die ooit online bewaard zijn, met naam en kleur.
 
 Hoe het werkt (`js/multiplayer.js`):
 
 - Elke speler stuurt tien keer per seconde zijn toestand naar de anderen: positie, richting, voertuig, snelheid, naam en kleur. De anderen glijden er vloeiend naartoe. Wie zes seconden niets stuurt, verdwijnt.
-- Er zijn drie verbindingen, die naast elkaar lopen. Een speler die via twee wegen binnenkomt, telt één keer.
+- Er zijn vier verbindingen, die naast elkaar lopen. Een speler die via twee wegen binnenkomt, telt één keer.
+  0. **De eigen server** (`server/`, `js/online.js`): een Cloudflare Worker op `gtm-server.florisdc-123.workers.dev`. Elke kamer (de lobby of `kamer-<code>`) is een Durable Object waar alle spelers met een WebSocket op zitten. De server stuurt elk bericht door, en controleert daarbij dat niemand namens een ander praat. Zolang de server bereikbaar is, beslist hij wie een 💶-drop als eerste oppakt, en bewaart hij drops ook als wie ze liet vallen weggaat. Nieuwkomers krijgen de drops die nog liggen. Valt de server weg, dan lopen de andere verbindingen gewoon door en beslissen de spelers weer onderling.
   1. **Internet, peer-to-peer:** [Trystero](https://github.com/dmotz/trystero) 0.27 via jsDelivr, met WebRTC.
      - Openbare Nostr-relays stellen de browsers alleen aan elkaar voor; de spelgegevens gaan rechtstreeks van browser naar browser, versleuteld.
      - De kamercode is ook het wachtwoord van die kennismaking.
      - Achter heel strenge firewalls kan een rechtstreekse verbinding mislukken; er is geen TURN-server.
   2. **De Claude-room:** als het spel als artifact draait, ook via de `room`-capability van het artifact.
   3. **Tabbladen:** in dezelfde browser via een BroadcastChannel.
-- Er is geen eigen server en er wordt niets opgeslagen. Wat anderen sturen, wordt gecontroleerd voordat het in beeld komt.
+- Wat anderen sturen, wordt gecontroleerd voordat het in beeld komt.
 - Vanaf twee spelers toont het leaderboard het actuele geldsaldo, hoog naar laag. Spelers kunnen elkaar met hun wapens raken. Het slachtoffer verwerkt de schade lokaal; bij 0 gezondheid volgt een respawn na 4 seconden en verdwijnt het volledige saldo in een gedeelde 💶-drop op de doodlocatie. Wie als eerste binnen bereik is, claimt de drop; dubbele claims leveren nooit dubbel geld op. Dit is peer-to-peer spelplezier, geen volledige anti-cheatoplossing.
 - Klussen blijven per speler. Geld en gezondheid worden wel in de multiplayer-toestand gedeeld.
 
@@ -432,7 +435,8 @@ Alles in `js/`, zonder bundler:
 | `loot.js` | lootkisten en drops, persistente inventorydata, wapenselectie en de missies Lootrun, Wapenjacht en Nuilertjacht |
 | `shops.js` | winkelcatalogus, prijzen, itemgroepen en het vinden van een vrij toegankelijke winkel in de buurt |
 | `quests.js` | de 23 questgevers |
-| `multiplayer.js` | samen spelen: peer-to-peer (Trystero), artifact-room en tabbladen, gevalideerde gevechten en meeuwpoep-projectielen |
+| `multiplayer.js` | samen spelen: eigen server, peer-to-peer (Trystero), artifact-room en tabbladen, gevalideerde gevechten en meeuwpoep-projectielen |
+| `online.js` | de eigen server: kamerverbinding met herverbinden, online bewaren onder een herstelcode, ranglijst |
 | `meeuwpoepData.js` | projectielbaan, limieten en validatie van meeuwpoep en treffers |
 | `props.js` | straatmeubilair als instanced modellen |
 | `audio.js` | alle geluiden, gesynthetiseerd |
@@ -449,7 +453,7 @@ Een paar dingen die handig zijn om te weten:
 - **Hoogte en natuurkunde.** `World.surfaceAt(x, z, yMax)` geeft het hoogste rijdbare oppervlak onder `yMax`. Dat is het terrein of een brugdek; waar decks overlappen wint het dek dat het dichtst bij je hoogte ligt. Extra vloeren, zoals de galerij van de Marikenstraat, voeg je toe met `World.addDeck`.
 - **BGT-ondergrond.** Binnen de gebieden uit `surf/index.json` tekent `buildRoads` geen wegstroken, stoepen en bermen voor wegen op maaiveldniveau. De BGT-vlakken (`buildSquares`) nemen het over, met stoepranden. De hartlijnen blijven voor verkeer, voetgangers en de markeringen op grote wegen.
 - **Doorgangen.** `WALKWAYS` in `world.js` maakt gebouwen begaanbaar langs een lijn (zoals de stationshal); de camera blijft daar binnen in de gang.
-- **Opslag.** Geld, records, wapens, klussen, instellingen en je naam staan in `localStorage` onder `nijmegen3d.*`. Upgrades (inclusief RU-skills), gekochte en actieve accessoires en verzamelitems staan samen in `nijmegen3d.shop`; gevonden gym-geheimen staan in `nijmegen3d.campus`. Bendereputatie staat in `nijmegen3d.gangs`, gedane bendeklussen en bezette gebieden in `nijmegen3d.bendewerk`, dagteller, radiozender, krant, stunts, pimpwerk, afgeronde gebeurtenissen, panden, kapsel en geheimen in `nijmegen3d.extras`, het actieve safe house in `nijmegen3d.safehouse` en de safe-house-resume in `nijmegen3d.resume`.
+- **Opslag.** Geld, records, wapens, klussen, instellingen en je naam staan in `localStorage` onder `nijmegen3d.*`. Upgrades (inclusief RU-skills), gekochte en actieve accessoires en verzamelitems staan samen in `nijmegen3d.shop`; gevonden gym-geheimen staan in `nijmegen3d.campus`. Bendereputatie staat in `nijmegen3d.gangs`, gedane bendeklussen en bezette gebieden in `nijmegen3d.bendewerk`, dagteller, radiozender, krant, stunts, pimpwerk, afgeronde gebeurtenissen, panden, kapsel en geheimen in `nijmegen3d.extras`, het actieve safe house in `nijmegen3d.safehouse` en de safe-house-resume in `nijmegen3d.resume`. De herstelcode van online bewaren staat in `nijmegen3d.online`; die hoort bij het apparaat en gaat niet mee met een code of link van Spel overzetten.
 
 ## Ontwikkelen en testen
 
@@ -458,6 +462,7 @@ Een paar dingen die handig zijn om te weten:
 - De bruggenerator, Rode Dorp-winkels, bende-data, safe houses, reputatie, release-data en campus-data test je zonder extra packages met `node --test tools/*.test.mjs`.
 - Genereer de speler- en automodellen opnieuw met Blender 4.2 of nieuwer: `blender -b -P tools/create_models.py`. Het script schrijft `assets/models/player.glb` en `assets/models/car.glb`; Blender is alleen voor het genereren nodig, niet om te spelen.
 - De startknop pulseert; klik hem in tests met `{ force: true }`.
+- De serverregels (codes, kamers, drops, saves lezen) test je met `node --test tools/server.test.mjs`.
 - Multiplayer test je met twee aparte browsercontexten (peer-to-peer over internet, binnen ongeveer 10 seconden verbonden), of met twee pagina's in één context (BroadcastChannel). `window.nijmegen.mp` en `window.nijmegen.weapons` zijn beschikbaar voor tests.
 
 ## Uitrollen
@@ -466,6 +471,23 @@ Een paar dingen die handig zijn om te weten:
 - **GitHub Pages:** de inhoud van `` wordt naar de repo `sirolf102253/grand-theft-meeuw-nijmegen` (branch `main`) gekopieerd.
 - **Artifact in Claude:** dezelfde bestanden. Het artifact declareert de `room`-capability als extra verbinding voor samen spelen.
 - **Vers verversen:** de service worker haalt HTML, JavaScript en modellen met `cache: 'no-store'` op, ruimt oude `gtm-shell`-caches op en ververst een bestaand venster eenmalig wanneer een nieuwe worker actief wordt. `meta.json` en `shops.json` worden bij het opstarten ook vers opgehaald. Een al openstaand Claude-artifact wordt niet automatisch door een GitHub Pages-deployment bijgewerkt; open voor de nieuwste release de GitHub Pages-versie.
+
+## De server
+
+De map `server/` is de Cloudflare Worker `gtm-server` (`worker.js` met de Durable Objects `Kamer` en `Archief`, `logic.js` met de regels, `wrangler.jsonc`). Uitrollen: `npx wrangler deploy` in `server/`, of via de Cloudflare-koppeling van Claude.
+
+| Pad | Wat |
+|---|---|
+| `GET /` | `{ ok: true }` |
+| `GET /kamer/<lobby\|kamer-code>` | WebSocket naar die kamer, hooguit 12 spelers, 60 berichten per seconde, 4 KB per bericht |
+| `PUT /spel/<herstelcode>` | bewaar een spel (de `GTM1.`-tekst van Spel overzetten, hooguit 300 KB); geeft je plek op de ranglijst |
+| `GET /spel/<herstelcode>` | haal het bewaarde spel op |
+| `DELETE /spel/<herstelcode>` | wis het spel en je plek op de ranglijst |
+| `GET /ranglijst` | de 25 hoogste saldo's ooit |
+
+- Spellen staan onder een SHA-256 van de herstelcode, niet onder de code zelf. Per IP-adres kan hooguit 30 keer per minuut een spel bewaard, gehaald of gewist worden; er passen 50.000 spellen in.
+- De ranglijst leest geld, naam en kleur uit het bewaarde spel zelf. Spelers houden hun eigen geld bij, dus wie wil valsspelen, kan dat. Het is een spel onder vrienden, geen bank.
+- Het gratis Workers-abonnement is ruim genoeg voor een handvol spelers tegelijk. Een speler stuurt tien berichten per seconde; Cloudflare telt twintig WebSocket-berichten als één verzoek.
 
 ## Roadmap
 

@@ -1,0 +1,15 @@
+// The game server, a Cloudflare Worker. Deploy with: npx wrangler deploy (from this folder)
+{
+  "name": "gtm-server",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "observability": { "enabled": true },
+  "durable_objects": {
+    "bindings": [
+      { "name": "KAMER", "class_name": "Kamer" },
+      { "name": "ARCHIEF", "class_name": "Archief" }
+    ]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Kamer", "Archief"] }]
+}

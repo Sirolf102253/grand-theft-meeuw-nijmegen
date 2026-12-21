@@ -1,6 +1,15 @@
-export const GAME_VERSION = '1.9.0';
+export const GAME_VERSION = '1.10.0';
 
 export const CHANGELOG = [
+  {
+    version: '1.10.0', date: '2026-12-21', title: 'Een eigen server',
+    changes: [
+      'Samen spelen loopt nu ook via een eigen server. Vrienden vinden elkaar sneller, ook achter strenge wifi, en de server beslist wie geld op straat als eerste oppakt.',
+      'Geld dat iemand laat vallen, blijft liggen als die speler weggaat. Wie later binnenkomt, ziet het ook.',
+      'Online bewaren: je spel gaat elke minuut naar de server, onder een herstelcode in het menu. Met die code speel je op een ander apparaat verder, ook als het eerste uit staat.',
+      'Rijkste meeuwen aller tijden: een ranglijst van het hoogste saldo dat ooit online bewaard is.',
+    ],
+  },
   {
     version: '1.9.0', date: '2026-12-21', title: 'Aan de bar, panden en geheimen',
     changes: [

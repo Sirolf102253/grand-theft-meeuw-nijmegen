@@ -3,6 +3,8 @@
 //  - over the internet, peer to peer (WebRTC via Trystero; public Nostr relays only introduce the
 //    browsers to each other, the game data goes directly from browser to browser), anywhere;
 //  - the Claude artifact's live room, when the game runs as an artifact (in case peer to peer is blocked there);
+//  - the game's own server (a Cloudflare Worker, see server/ and online.js): one room per code, which also decides
+//    who picks up money on the street first and keeps it there when the player who dropped it leaves;
 //  - a BroadcastChannel between tabs of the same browser.
 // A room code makes a private room (the code is also the password of the introduction).
 import * as THREE from 'three';
@@ -10,6 +12,7 @@ import { personMesh, horseMesh, trafficCarGeo, vcMat } from './game.js';
 import { KINDS } from './kindsData.js';
 import { kindMesh } from './kinds.js';
 import { WEAPONS } from './weapons.js';
+import { serverLink } from './online.js';
 import { POOP_COOLDOWN, POOP_TTL, POOP_RADIUS, MAX_POOPS, createPoop, poopPosition, poopKey, validPoop, validPoopImpact, validatePoopHit } from './meeuwpoepData.js';
 
 const COLORS = ['#e8336b', '#1e8ad8', '#2fb35a', '#f2a71a', '#8a4fd8', '#e0602a', '#17b3a8', '#d8d040'];
@@ -77,6 +80,7 @@ function vehicleMesh(mode, color, kind = null) {
 }
 
 const APP = 'grand-theft-meeuw-nijmegen';
+const SERVER_ID = 'srv';          // the server's name in a room
 const TRYSTERO = 'https://cdn.jsdelivr.net/npm/trystero@0.27.0/+esm';
 const MAX_PLAYERS = 12;
 const MAX_MONEY = 1000000000;
@@ -182,6 +186,8 @@ export class Multiplayer {
       bc.onmessage = (e) => this.ingest(e.data, 'tab');
       this.links.push({ kind: 'tab', send: (d) => bc.postMessage(d), close: () => bc.close() });
     } catch { /* no BroadcastChannel */ }
+    // the game server
+    this.links.push(serverLink(roomName, { onMessage: (d) => this.ingest(d, 'server'), onChange: () => { this.sendT = 0; this.onChange?.(); } }));
     this.onChange?.();
     // peer to peer over the internet
     let p2p = false;
@@ -236,8 +242,9 @@ export class Multiplayer {
   get online() { return this.enabled && this.links.length > 0; }
   get via() {
     const k = this.links.map(l => l.kind);
-    return k.includes('net') ? 'internet' : k.includes('claude') ? 'Claude' : k.includes('tab') ? 'dit apparaat' : '';
+    return this.serverLive ? 'de server' : k.includes('net') ? 'internet' : k.includes('claude') ? 'Claude' : k.includes('tab') ? 'dit apparaat' : '';
   }
+  get serverLive() { return this.links.some(l => l.kind === 'server' && l.live); }
   count() { return this.remote.size; }
   getMoney() { return money(this.api.getMoney ? this.api.getMoney() : this.localMoney); }
   setMoney(value) {
@@ -431,6 +438,7 @@ export class Multiplayer {
     }
   }
   authorityFor(d) {
+    if (this.serverLive) return SERVER_ID;      // the server decides who was first
     if (d.owner === this.id || this.remote.has(d.owner)) return d.owner;
     return [this.id, ...this.remote.keys()].sort()[0] || d.owner;
   }
@@ -615,6 +623,10 @@ export class Multiplayer {
   }
   ingest(d, via) {
     if (!d || typeof d !== 'object' || typeof d.id !== 'string' || d.id === this.id || d.id.length > 16) return;
+    if (d.id === SERVER_ID) {                  // only the server speaks as the server
+      if (via !== 'server') return;
+      if (d.type === 'vol') { this.api.toast?.('Deze kamer zit vol op de server.'); return; }
+    }
     if (d.bye) { this.remote.delete(d.id); this.drop(d.id); this.onChange?.(); return; }
     if (d.type === 'hit') { this.receiveHit(d); return; }
     if (d.type === 'hitAck') { this.receiveHitAck(d); return; }

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { packSave, unpackSave, applySave, readPlace, readSave, describeSave, newCode, cleanCode, isSave, SAVE_KEYS, PLACE_KEY } from '../js/transfer.js';
+import { ONLINE_KEY } from '../js/online.js';
 
 const store = (o = {}) => { const m = new Map(Object.entries(o)); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k), keys: () => [...m.keys()].sort() }; };
 const phone = () => store({ nijmegen3d: '{"clock":21.5,"quality":0.6,"sound":false,"skin":"nec"}', 'nijmegen3d.intro': 'seen', 'nijmegen3d.money': '1234', 'nijmegen3d.wapens': '["gladius","discodel"]', 'nijmegen3d.quests': '["huulbessem"]', 'nijmegen3d.safehouse': 'jelmer', 'nijmegen3d.mp': '{"name":"Zoë ✚"}', ander: 'blijft hier' });
@@ -33,5 +34,6 @@ test('every key the game writes is taken along', async () => {
   const { readdirSync, readFileSync } = await import('node:fs'), dir = new URL('../js/', import.meta.url), used = new Set();
   for (const f of readdirSync(dir)) for (const m of readFileSync(new URL(f, dir), 'utf8').matchAll(/'(nijmegen3d(?:\.[a-z]+)?)'/g)) used.add(m[1]);
   used.delete(PLACE_KEY);
+  used.delete(ONLINE_KEY);      // the recovery code belongs to the device: a copied game must not write over the online one
   assert.deepEqual([...used].sort(), [...SAVE_KEYS].sort());
 });
