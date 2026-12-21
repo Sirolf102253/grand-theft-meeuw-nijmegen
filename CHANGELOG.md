@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5.1 — 2026-12-21
+
+### Groene rook voor de Schaamhaarjoint
+
+- Wie door de **Schaamhaarjoint** wordt geraakt, wordt vier seconden **felgroen** en **rent weg** in plaats van neer te gaan.
+- De oorspronkelijke kleuren van het personage keren daarna automatisch terug.
+
 ## 1.5.0 — 2026-12-21
 
 ### Je spel mee naar een ander apparaat

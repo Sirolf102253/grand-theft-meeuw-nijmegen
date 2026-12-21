@@ -35,6 +35,28 @@ WEAPONS.gladius.from = ROMAN[0] + ' (een Romeinse plek, elke keer een andere)';
 const SPOTS = [['gladiool', 12016, 10836], ['kip', 9870, 12417], ['kanon', 11801, 10119], ['gladius', ROMAN[1], ROMAN[2]], ['menukaart', 12283, 10255],
   ['discodel', 11507, 10642], ['knuppel', 10125, 13045], ['pistool', 11432, 10152], ['schaamhaarjoint', 11380, 10170]];
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
+const JOINT_GREEN = '#39ff6a';
+const JOINT_EFFECT_TIME = 4;
+const greenMaterial = (material) => {
+  const clone = material.clone();
+  clone.vertexColors = false;
+  if (clone.color) clone.color.set(JOINT_GREEN);
+  return clone;
+};
+const setPersonGreen = (mesh, active) => {
+  mesh.traverse(o => {
+    if (!o.isMesh) return;
+    if (active) {
+      if (o.userData.jointOriginalMaterial) return;
+      o.userData.jointOriginalMaterial = o.material;
+      o.material = Array.isArray(o.material) ? o.material.map(greenMaterial) : greenMaterial(o.material);
+    } else if (o.userData.jointOriginalMaterial) {
+      for (const material of Array.isArray(o.material) ? o.material : [o.material]) material.dispose();
+      o.material = o.userData.jointOriginalMaterial;
+      delete o.userData.jointOriginalMaterial;
+    }
+  });
+};
 const lam = (c) => new THREE.MeshLambertMaterial({ color: c });
 const removeGroup = (scene, group) => {
   scene.remove(group);
@@ -194,6 +216,7 @@ export class Weapons {
     this.pickups = SPOTS.map(([id, x, z]) => ({ id, x, z }));
     this.shots = [];
     this.campfires = [];
+    this.greened = new Map();
     this.t = 0;
   }
   save() { try { localStorage.setItem('nijmegen3d.wapens', JSON.stringify([...this.owned])); } catch {} }
@@ -202,6 +225,8 @@ export class Weapons {
     for (const q of this.pickups) if (q.mesh) this.scene.remove(q.mesh);
     for (const o of [...this.shots, ...(this.drops || []), ...(this.splats || [])]) this.scene.remove(o.m);
     for (const campfire of [...this.campfires]) this.removeCampfire(campfire);
+    for (const p of this.greened.keys()) setPersonGreen(p.mesh, false);
+    this.greened.clear();
     this.owned = new Set(['vuist']); this.cur = 'vuist';
     this.cool = 0; this.swing = 0; this.held = null; this.heldOn = null; this.heldId = null; this.heldHand = null;
     this.pickups = SPOTS.map(([id, x, z]) => ({ id, x, z }));
@@ -353,9 +378,13 @@ export class Weapons {
         this.cur === 'gladius' ? pick(['Voor Noviomagus!', 'Veni, vidi, ploink', 'Romeinse les']) :
         this.cur === 'knuppel' ? pick(['Homerun!', 'BONK', 'Die komt hard aan']) :
         this.cur === 'menukaart' ? pick(['KLETS! Deze menukaart weegt lood', 'Vandaag op de kaart: een loodzware dreun', 'Gelamineerd, keihard en loodzwaar', 'Wilt u ook het dessert? De kaart is zwaarder dan de kok']) :
-        this.cur === 'schaamhaarjoint' ? pick(['Hatsjie! Een zeldzame Kroningse rookwolk.', 'Schaamhaarjoint! Dit zie je niet elke dag in het park.', 'Pffft! Even niets dan rook.']) :
+        this.cur === 'schaamhaarjoint' ? pick(['Hatsjie! Groene rook, wegwezen!', 'Schaamhaarjoint! Je wordt groen van de rook.', 'Pffft! Groene rook jaagt iedereen weg.']) :
         pick(['Au!', 'Hé! Waar was dat voor nodig?', 'Ik bel de politie!', 'Mijn bril!', 'Hé gek! Wa doede nou?', 'Au! Bende nie goed wijs, jong?', 'Ik bel de pliesie, heur!', 'Mien bril, jong!']);
-      this.knock(p, dx / d, dz / d, w.power, msg);
+      if (this.cur === 'schaamhaarjoint' && p.state !== 'down') {
+        p.state = 'flee'; p.t = JOINT_EFFECT_TIME; p.chase = false; p.mesh.rotation.x = 0;
+        setPersonGreen(p.mesh, true); this.greened.set(p, JOINT_EFFECT_TIME);
+        if (msg && Math.random() < 0.7) this.api.toast(msg);
+      } else this.knock(p, dx / d, dz / d, w.power, msg);
       if (w.blood) this.blood(p.pos, w.blood);
     }
     if (this.cur === 'kip') this.sound.tone?.('square', 1400, 2200, 0.18, 0.25);
@@ -454,6 +483,11 @@ export class Weapons {
   }
   update(dt, player, mode) {
     const g = this.game;
+    for (const [p, remaining] of this.greened) {
+      const t = remaining - dt;
+      if (t > 0) this.greened.set(p, t);
+      else { setPersonGreen(p.mesh, false); this.greened.delete(p); }
+    }
     if (this.disco) {
       const d = this.disco;
       d.t -= dt; d.grp.rotation.y += dt * 1.6;
