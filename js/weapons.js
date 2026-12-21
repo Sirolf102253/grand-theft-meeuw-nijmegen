@@ -22,8 +22,9 @@ export const WEAPONS = {
   pistool: { name: 'Pistool', icon: '🔫', gun: true, heat: 1.1, blood: 2, from: 'het Kronenburgerpark' },
   discodel: { name: 'Discodel', icon: '🪩', ranged: true, disco: true, heat: 0.2, from: 'Cafetaria Keizer Karelplein' },
   bosbrandje: { name: 'Draagbaar bosbrandje', icon: '🔥', area: 6, campfire: true, heat: 0.2, cooldown: 1.1, from: 'Bosbrandje & Co op het Esdoornplein' },
+  schaamhaarjoint: { name: 'Schaamhaarjoint', icon: '💨', reach: 2.15, power: 0.8, heat: 0.2, cooldown: 0.7, from: 'het Kronenburgerpark bij de Kruittoren' },
 };
-const ORDER = ['vuist', 'boksbeugel', 'ketting', 'voorhamer', 'dubbelloop', 'gladiool', 'kip', 'menukaart', 'kanon', 'tamboerijn', 'discodel', 'bosbrandje', 'knuppel', 'gladius', 'keukenmes', 'broodmes', 'zakmes', 'vlindermes', 'pistool'];
+const ORDER = ['vuist', 'boksbeugel', 'ketting', 'voorhamer', 'dubbelloop', 'gladiool', 'kip', 'menukaart', 'kanon', 'tamboerijn', 'discodel', 'bosbrandje', 'knuppel', 'gladius', 'keukenmes', 'broodmes', 'zakmes', 'vlindermes', 'pistool', 'schaamhaarjoint'];
 export const LOOT_WEAPONS = ['boksbeugel', 'ketting', 'voorhamer', 'dubbelloop', 'gladiool', 'kip', 'kanon', 'menukaart', 'knuppel', 'gladius', 'pistool'];
 // the gladius always lies where the Romans were; which one changes every visit
 export const ROMAN_SITES = [['het Valkhof', 12290, 10075], ['het Kops Plateau', 13977, 11255], ['het Romeinse amfitheater op de Hunerberg', 12881, 11151],
@@ -32,7 +33,7 @@ const ROMAN = ROMAN_SITES[Math.floor(Math.random() * ROMAN_SITES.length)];
 WEAPONS.gladius.from = ROMAN[0] + ' (een Romeinse plek, elke keer een andere)';
 // where the rare ones lie, waiting to be found
 const SPOTS = [['gladiool', 12016, 10836], ['kip', 9870, 12417], ['kanon', 11801, 10119], ['gladius', ROMAN[1], ROMAN[2]], ['menukaart', 12283, 10255],
-  ['discodel', 11507, 10642], ['knuppel', 10125, 13045], ['pistool', 11432, 10152]];
+  ['discodel', 11507, 10642], ['knuppel', 10125, 13045], ['pistool', 11432, 10152], ['schaamhaarjoint', 11380, 10170]];
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const lam = (c) => new THREE.MeshLambertMaterial({ color: c });
 const removeGroup = (scene, group) => {
@@ -66,6 +67,16 @@ export function weaponMesh(id) {
   } else if (id === 'pistool') {
     add(new THREE.BoxGeometry(0.05, 0.08, 0.26), lam(0x1d1f22), 0, -0.62, 0.1);
     add(new THREE.BoxGeometry(0.045, 0.14, 0.06), lam(0x2a2c30), 0, -0.68, 0.0);
+  } else if (id === 'schaamhaarjoint') {
+    add(new THREE.CylinderGeometry(0.055, 0.055, 0.52, 10), lam(0xf1e6c8), 0, -0.62, 0, Math.PI / 2);
+    add(new THREE.CylinderGeometry(0.057, 0.057, 0.14, 10), lam(0xc89b5a), 0, -0.62, -0.28, Math.PI / 2);
+    add(new THREE.CylinderGeometry(0.058, 0.058, 0.08, 10), lam(0x557a46), 0, -0.62, 0.25, Math.PI / 2);
+    const smoke = [];
+    for (let k = 0; k < 3; k++) {
+      const puff = add(new THREE.IcosahedronGeometry(0.07 + k * 0.025, 1), new THREE.MeshBasicMaterial({ color: 0xdde4df, transparent: true, opacity: 0.42 - k * 0.08, depthWrite: false }), (k - 1) * 0.06, -0.42 - k * 0.12, 0.25);
+      smoke.push(puff);
+    }
+    g.userData.smoke = smoke;
   } else if (id === 'boksbeugel') {
     add(new THREE.BoxGeometry(0.24, 0.12, 0.12), lam(0xb8c0c8), 0, -0.72, 0.08);
     for (const x of [-0.08, 0, 0.08]) add(new THREE.TorusGeometry(0.045, 0.015, 5, 8), lam(0xd8dde2), x, -0.78, 0.12);
@@ -133,11 +144,11 @@ export function weaponMesh(id) {
   return g;
 }
 
-const FORWARD_GRIP = new Set(['pistool', 'dubbelloop', 'kanon', 'discodel']);
+const FORWARD_GRIP = new Set(['pistool', 'dubbelloop', 'kanon', 'discodel', 'schaamhaarjoint']);
 export function weaponForHand(id, direction = 1) {
   if (id === 'vuist') return null;
   const mesh = weaponMesh(id), wrap = new THREE.Group();
-  wrap.add(mesh); wrap.userData.id = id; wrap.userData.flames = mesh.userData.flames || [];
+  wrap.add(mesh); wrap.userData.id = id; wrap.userData.flames = mesh.userData.flames || []; wrap.userData.smoke = mesh.userData.smoke || [];
   mesh.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(mesh);
   if (FORWARD_GRIP.has(id)) {
@@ -342,6 +353,7 @@ export class Weapons {
         this.cur === 'gladius' ? pick(['Voor Noviomagus!', 'Veni, vidi, ploink', 'Romeinse les']) :
         this.cur === 'knuppel' ? pick(['Homerun!', 'BONK', 'Die komt hard aan']) :
         this.cur === 'menukaart' ? pick(['KLETS! Deze menukaart weegt lood', 'Vandaag op de kaart: een loodzware dreun', 'Gelamineerd, keihard en loodzwaar', 'Wilt u ook het dessert? De kaart is zwaarder dan de kok']) :
+        this.cur === 'schaamhaarjoint' ? pick(['Hatsjie! Een zeldzame Kroningse rookwolk.', 'Schaamhaarjoint! Dit zie je niet elke dag in het park.', 'Pffft! Even niets dan rook.']) :
         pick(['Au!', 'Hé! Waar was dat voor nodig?', 'Ik bel de politie!', 'Mijn bril!', 'Hé gek! Wa doede nou?', 'Au! Bende nie goed wijs, jong?', 'Ik bel de pliesie, heur!', 'Mien bril, jong!']);
       this.knock(p, dx / d, dz / d, w.power, msg);
       if (w.blood) this.blood(p.pos, w.blood);

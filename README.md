@@ -5,7 +5,7 @@ Een open-world browsergame van Nijmegen en omstreken, in de geest van GTA maar d
 - Gebied: 17 × 17 km, RD x 176000–193000 en y 422000–439000.
 - Techniek: Three.js r170 via een importmap, ES-modules zonder build-stap. De speler en auto gebruiken GLB-modellen uit Blender met een procedurele fallback. Alle geluid wordt met Web Audio gemaakt, er zijn geen geluidsbestanden.
 - Taal van het spel: Nederlands, met een vleugje Nimweegs.
-- Actuele release: **1.3.0**; zie [CHANGELOG.md](CHANGELOG.md) voor de wijzigingen.
+- Actuele release: **1.4.0**; zie [CHANGELOG.md](CHANGELOG.md) voor de wijzigingen.
 
 ## Inhoud
 
@@ -92,7 +92,7 @@ Daar komen drie fictieve wijkbendes bij: de **Dukenburgse Duivers** in **Dukenbu
 
 ### Release-informatie
 
-Het openingsscherm toont **Versie 1.3.0**. De knop **Bekijk changelog** opent het releasepaneel, ook terwijl de wereld nog laadt; in het menu staat **Versie & changelog**. Dezelfde release-informatie staat in `js/release.js` en `CHANGELOG.md`.
+Het openingsscherm toont **Versie 1.4.0**. De knop **Bekijk changelog** opent het releasepaneel, ook terwijl de wereld nog laadt; in het menu staat **Versie & changelog**. Dezelfde release-informatie staat in `js/release.js` en `CHANGELOG.md`.
 
 ### RU-studie en gymnasium-geheimen
 
@@ -194,6 +194,7 @@ Je slaat met je **knuisten**. Zeldzame wapens liggen in een rode lichtstraal en 
 | Draagbaar bosbrandje | Te koop bij **Bosbrandje & Co** op het Esdoornplein. G zet het vuurkorfje neer of ruimt het weer op; voetgangers in de buurt springen vrolijk weg en de vlammen en rook blijven animeren. |
 | Honkbalknuppel | de sportvelden bij De Goffert |
 | Pistool | het Kronenburgerpark |
+| Schaamhaarjoint | unieke vondst in het Kronenburgerpark nabij de Kruittoren; een fictief melee-wapen met rookwolk en eigen trefferteksten, niet in lootkisten |
 | Tamboerijn | de tamboerijnvrouw; sla haar en ze laat hem vallen |
 
 Wie je mept, valt om, staat weer op en belt de politie. Bij de voorhamer, dubbelloop, gladius, knuppel en pistool spat een beetje bloed, dat vanzelf verdwijnt. De zeldzame **Nuilert** is een uitzondering: die herken je aan zijn naamkaartje, achtervolgt je te voet of op de fiets en kondigt zijn klap aan. Je mag hem met G straffeloos terugmeppen, zonder heat of wantedsterren; het slaan van andere voetgangers blijft gewoon strafbaar.

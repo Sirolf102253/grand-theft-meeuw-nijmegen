@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.4.0 — 2026-12-21
+
+### Schaamhaarjoint in het Kronenburgerpark
+
+- Een zeldzame **Schaamhaarjoint** ligt als unieke parkvondst nabij de **Kruittoren**, apart van het pistool en poes Moenen.
+- Het fictieve melee-wapen heeft een eigen model met opgerold papier, filter, groen uiteinde en transparante rook.
+- Eigen slapstick-trefferteksten, bestaande wapenopslag en multiplayer-ondersteuning; het wapen valt niet uit lootkisten.
+
 ## 1.3.0 — 2026-12-21
 
 ### Meer bendes in Nijmegen-wijken
