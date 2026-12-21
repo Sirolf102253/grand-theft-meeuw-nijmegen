@@ -181,6 +181,8 @@ body.touch .kb{display:none}
 #hudLeaderboard{position:fixed;left:12px;top:calc(max(10px,env(safe-area-inset-top)) + 145px);z-index:4;max-width:230px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel);backdrop-filter:blur(6px);pointer-events:none;display:none}#hudLeaderboard.show{display:block}#hudLeaderboard h3{font:800 15px 'Barlow Condensed',system-ui;margin:0 0 5px;color:var(--acc)}#hudLeaderboard .lbRow{font-size:11px}
 #mpHealth{display:none;align-items:center;gap:6px;margin-top:5px;color:#ff8d8d;font:700 13px Barlow,system-ui}#mpHealth.show{display:flex}#mpHealthBar{width:82px;height:7px;border-radius:5px;background:rgba(255,255,255,.2);overflow:hidden}#mpHealthFill{display:block;height:100%;width:100%;background:#e85d65;transition:width .15s}
 #mpDeath{position:fixed;inset:0;display:none;place-items:center;z-index:25;pointer-events:none;background:radial-gradient(rgba(70,0,0,.12),rgba(0,0,0,.62));text-align:center}#mpDeath.show{display:grid}#mpDeath b{font:800 clamp(40px,9vw,92px) 'Barlow Condensed',system-ui;color:#ff6b6b;text-shadow:0 3px 0 #300,0 0 30px #000}#mpDeath p{font:700 19px Barlow,system-ui;max-width:90vw;margin:8px auto;text-shadow:0 2px 5px #000}
+#poopSplat{position:fixed;inset:0;display:none;pointer-events:none;z-index:24;background:radial-gradient(ellipse at 18% 28%,rgba(255,255,240,.88) 0 3%,transparent 3.5%),radial-gradient(ellipse at 78% 64%,rgba(255,255,240,.8) 0 4%,transparent 4.5%),radial-gradient(ellipse at 52% 18%,rgba(255,255,240,.72) 0 2%,transparent 2.5%),radial-gradient(ellipse at 35% 82%,rgba(255,255,240,.7) 0 2.5%,transparent 3%)}
+#poopSplat.show{display:block}
 #picks::before{content:'Of begin bij:';width:100%;font-size:14px;color:#fff;opacity:.85}
 #picks button{min-height:36px;padding:0 12px;font-size:14px;background:rgba(14,20,28,.65)}
 #start:disabled{opacity:.6;box-shadow:none}
@@ -246,6 +248,7 @@ body.touch .kb{display:none}
 <div id="wallet"><div id="money">€ 0</div><div id="gullEnergy"><div id="gullEnergyLabel"><span>🕊️ Meeuwenergie</span><span id="gullEnergyText">100%</span></div><div id="gullEnergyTrack"><i id="gullEnergyFill"></i></div></div><div id="mpHealth"><span id="mpHealthText">❤️ 100</span><div id="mpHealthBar"><i id="mpHealthFill"></i></div></div><div id="fries"></div><div id="crosses"></div><div id="energy"></div><div id="collection"></div><div id="lootSummary"></div><div id="weapon"></div><div id="stars"></div></div>
 <div id="hudLeaderboard"><h3>🏆 Leaderboard · totaal geld</h3><div id="hudLeaderboardRows"></div></div>
 <div id="mpDeath"><div><b>JE BENT NEERGELEGD</b><p id="mpDeathInfo"></p></div></div>
+<div id="poopSplat" aria-hidden="true"></div>
 <div id="mission"><span id="mArrow"></span><div><b id="mText"></b><small id="mInfo"></small></div></div>
 <div id="hint"></div>
 
@@ -345,7 +348,7 @@ body.touch .kb{display:none}
     <tr><td>Auto</td><td><span class="kb"><kbd>W</kbd><kbd>S</kbd> gas en rem, <kbd>A</kbd><kbd>D</kbd> sturen, <kbd>Shift</kbd> turbo, <kbd>Spatie</kbd> handrem. </span>Op een telefoon: joystick links.</td></tr>
     <tr><td>Vliegtuig</td><td><span class="kb"><kbd>W</kbd> stijgen, <kbd>S</kbd> dalen, <kbd>A</kbd><kbd>D</kbd> bochten, <kbd>Shift</kbd> vol gas, <kbd>Ctrl</kbd> langzaam. </span>Rustig aan de grond zetten kan; te steil is neerstorten.</td></tr>
     <tr><td>Boot</td><td>Vaar over de Waal, het Maas-Waalkanaal en de plassen. Op het droge loop je vast.</td></tr>
-    <tr><td>Vogel</td><td><span class="kb"><kbd>Spatie</kbd> flappen, </span>stuur als het vliegtuig. Je kunt landen op daken. Vliegen verbruikt meeuwenergie; op de grond en tijdens het lopen laad je weer op. Bij een lege meter moet je landen en tot minstens 25% rusten.</td></tr>
+    <tr><td>Vogel</td><td><span class="kb"><kbd>Spatie</kbd> flappen, <kbd>G</kbd> meeuwpoep, </span>stuur als het vliegtuig. Je kunt landen op daken. Vliegen verbruikt meeuwenergie; op de grond en tijdens het lopen laad je weer op. Bij een lege meter moet je landen en tot minstens 25% rusten. Mik met de vliegrichting en hoogte en gebruik G of de Poep-knop om een gericht projectiel af te vuren; een bevestigde treffer geeft de andere speler een witte spatter.</td></tr>
     <tr><td>Traumaheli</td><td><span class="kb"><kbd>Spatie</kbd>/<kbd>E</kbd> stijgen, <kbd>Ctrl</kbd>/<kbd>Q</kbd> dalen, <kbd>W</kbd><kbd>S</kbd> vooruit en achteruit, <kbd>A</kbd><kbd>D</kbd> draaien, <kbd>Shift</kbd> snel. </span>Staat op het dak van het Radboudumc: loop naar het ziekenhuis en neem de lift.</td></tr>
     <tr><td>Fiets</td><td><span class="kb"><kbd>W</kbd> trappen, <kbd>Shift</kbd> e-bike, <kbd>Spatie</kbd> remmen, <kbd>T</kbd> bel. </span>Lopend pak je met <kbd>F</kbd> (of In/Uit) een fiets uit een rek, of jat je er een van een fietser.</td></tr>
     <tr><td>Paard</td><td>Bij de <b>🐴</b> manege in Brakkenstein stap je met <kbd>F</kbd> op een van de vier paarden. <span class="kb"><kbd>W</kbd><kbd>S</kbd> stappen en remmen, <kbd>A</kbd><kbd>D</kbd> sturen, <kbd>Shift</kbd> galop, <kbd>Spatie</kbd> springen, <kbd>T</kbd> hinnek. </span>Met F stap je af; je paard blijft staan en je eigen character rijdt mee.</td></tr>

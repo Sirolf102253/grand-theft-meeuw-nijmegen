@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { personMesh, horseMesh, trafficCarGeo, vcMat } from './game.js';
 import { WEAPONS } from './weapons.js';
+import { POOP_COOLDOWN, POOP_TTL, POOP_RADIUS, MAX_POOPS, createPoop, poopPosition, poopKey, validPoop, validPoopImpact, validatePoopHit } from './meeuwpoepData.js';
 
 const COLORS = ['#e8336b', '#1e8ad8', '#2fb35a', '#f2a71a', '#8a4fd8', '#e0602a', '#17b3a8', '#d8d040'];
 const clean = (s, n = 18) => String(s ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, '').trim().slice(0, n);
@@ -123,6 +124,20 @@ function disposeDrop(mesh) {
   });
 }
 
+function poopMesh() {
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 6), new THREE.MeshLambertMaterial({ color: 0xf5f1dc }));
+  mesh.scale.set(1, 1.35, 1);
+  return mesh;
+}
+
+function poopSplatMesh(position) {
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.65, 10, 6), new THREE.MeshLambertMaterial({ color: 0xf5f1dc, transparent: true, opacity: 0.88, depthWrite: false }));
+  mesh.position.set(position.x, position.y, position.z);
+  mesh.scale.set(1.35, 0.22, 1.05);
+  mesh.rotation.y = Math.random() * Math.PI * 2;
+  return mesh;
+}
+
 export class Multiplayer {
   constructor(scene, api) {
     this.scene = scene; this.api = api;
@@ -134,6 +149,7 @@ export class Multiplayer {
     this.health = MAX_HEALTH; this.dead = false; this.respawnT = 0; this.deathInfo = null;
     this.localMoney = 0; this.localPlayer = null; this.localMode = 'foot';
     this.drops = new Map(); this.dropSeq = 0; this.attackSeq = 0; this.dropSyncT = 0;
+    this.poops = new Map(); this.poopSplats = []; this.poopSeq = 0; this.poopCool = 0;
     this.seenAttacks = new Map(); this.seenEvents = new Map();
     let saved = {};
     try { saved = JSON.parse(localStorage.getItem('nijmegen3d.mp')) || {}; } catch {}
@@ -196,6 +212,7 @@ export class Multiplayer {
     for (const k of [...this.others.keys()]) this.drop(k);
     this.remote.clear();
     this.clearDrops();
+    this.clearPoops();
   }
   sendAll(d) { for (const l of this.links) { try { l.send(d); } catch {} } }
 
@@ -285,6 +302,126 @@ export class Multiplayer {
   clearDrops() {
     for (const d of this.drops.values()) this.removeDropMesh(d);
     this.drops.clear();
+  }
+  clearPoops() {
+    for (const p of [...this.poops.values()]) this.removePoop(p);
+    for (const splat of this.poopSplats) { this.scene.remove(splat.mesh); disposeDrop(splat.mesh); }
+    this.poopSplats = [];
+  }
+  removePoop(p) {
+    if (!p) return;
+    if (p.mesh) { this.scene.remove(p.mesh); disposeDrop(p.mesh); p.mesh = null; }
+    this.poops.delete(poopKey(p.data.owner, p.data.poopId));
+  }
+  addPoop(data) {
+    const key = poopKey(data.owner, data.poopId);
+    if (this.poops.has(key)) return this.poops.get(key);
+    if (this.poops.size >= MAX_POOPS) this.removePoop(this.poops.values().next().value);
+    const mesh = poopMesh();
+    mesh.position.set(data.x, data.y, data.z);
+    this.scene.add(mesh);
+    const p = { data, t: 0, mesh, hitSent: false };
+    this.poops.set(key, p);
+    return p;
+  }
+  addPoopSplat(position) {
+    const mesh = poopSplatMesh(position);
+    this.scene.add(mesh);
+    this.poopSplats.push({ mesh, t: 0 });
+    while (this.poopSplats.length > 24) {
+      const old = this.poopSplats.shift();
+      this.scene.remove(old.mesh); disposeDrop(old.mesh);
+    }
+  }
+  firePoop(player) {
+    if (this.mode() !== 'bird' || this.dead || this.poopCool > 0 || !player?.pos) return false;
+    const poopId = `${this.id}-poop-${++this.poopSeq}-${Date.now().toString(36)}`;
+    const data = createPoop(player, this.id, poopId);
+    if (!validPoop(data)) return false;
+    this.poopCool = POOP_COOLDOWN;
+    this.addPoop(data);
+    this.sendAll({ type: 'poop', id: this.id, poop: data });
+    this.api.onPoopFired?.(data);
+    return true;
+  }
+  receivePoop(d) {
+    const data = validPoop(d.poop);
+    if (!data || data.owner !== d.id || !this.remote.has(d.id)) return;
+    if (this.eventSeen(`poop:${d.id}:${data.poopId}`)) return;
+    this.addPoop(data);
+  }
+  receivePoopHit(d) {
+    if (d.target !== this.id || this.dead) return;
+    const attacker = this.remote.get(d.id);
+    const impact = validatePoopHit(d, attacker?.st, this.player()?.pos);
+    if (!impact || impact.poop.owner !== d.id) return;
+    if (this.eventSeen(`poopHit:${d.id}:${impact.poop.poopId}`)) return;
+    this.removePoop(this.poops.get(poopKey(d.id, impact.poop.poopId)));
+    this.addPoopSplat(impact.hit);
+    this.api.onPoop?.(attacker.st.n || 'Een medespeler');
+    this.sendAll({ type: 'poopAck', id: this.id, target: d.id, owner: d.id, victim: this.id, poopId: impact.poop.poopId, poop: impact.poop, t: impact.t, hit: impact.hit, name: this.name });
+    this.sendT = 0;
+  }
+  receivePoopAck(d) {
+    if (d.victim !== d.id || d.target !== d.owner || !this.remote.has(d.id)) return;
+    if (d.target !== this.id && !this.remote.has(d.target)) return;
+    const impact = validPoopImpact(d);
+    if (!impact || impact.poop.owner !== d.owner || impact.poop.poopId !== d.poopId) return;
+    const pending = this.poops.get(poopKey(d.owner, impact.poop.poopId));
+    if (d.target === this.id && (!pending || !pending.hitSent)) return;
+    if (this.eventSeen(`poopAck:${d.id}:${impact.poop.poopId}`)) return;
+    this.removePoop(pending);
+    this.addPoopSplat(impact.hit);
+    if (d.target === this.id) this.api.onPoopConfirmed?.(d.id, clean(d.name) || 'een speler');
+  }
+  hitNpc(position) {
+    for (const npc of this.api.getPeds?.() || []) {
+      if (!npc?.pos || npc.state === 'down') continue;
+      if (Math.hypot(npc.pos.x - position.x, npc.pos.z - position.z) < POOP_RADIUS && Math.abs(npc.pos.y + 1 - position.y) < 1.8) {
+        npc.state = 'flee'; npc.t = Math.max(npc.t || 0, 2.5);
+        this.api.onPoopNpc?.(npc);
+        return true;
+      }
+    }
+    return false;
+  }
+  updatePoops(dt, active) {
+    this.poopCool = Math.max(0, this.poopCool - dt);
+    for (const p of [...this.poops.values()]) {
+      p.t += dt;
+      const position = poopPosition(p.data, p.t);
+      if (p.mesh) {
+        p.mesh.position.set(position.x, position.y, position.z);
+        p.mesh.rotation.z += dt * 8;
+      }
+      if (active && p.data.owner === this.id && !p.hitSent) {
+        let target = null;
+        for (const [id, remote] of this.remote) {
+          if (remote.st.dead) continue;
+          if (Math.hypot(remote.st.x - position.x, remote.st.z - position.z) < POOP_RADIUS && Math.abs(remote.st.y + 1 - position.y) < 2) { target = id; break; }
+        }
+        if (target) {
+          p.hitSent = true;
+          if (p.mesh) { this.scene.remove(p.mesh); disposeDrop(p.mesh); p.mesh = null; }
+          this.sendAll({ type: 'poopHit', id: this.id, target, poop: p.data, t: p.t, hit: position });
+          continue;
+        }
+        if (this.hitNpc(position)) { this.addPoopSplat(position); this.removePoop(p); continue; }
+      }
+      const ground = this.api.surfaceAt ? this.api.surfaceAt(position.x, position.z, position.y + 1) : 0;
+      if (position.y <= ground + 0.08 || p.t >= POOP_TTL) {
+        if (!p.hitSent) this.addPoopSplat({ x: position.x, y: ground + 0.1, z: position.z });
+        this.removePoop(p);
+      }
+    }
+    for (const splat of [...this.poopSplats]) {
+      splat.t += dt;
+      splat.mesh.material.opacity = Math.max(0, 0.88 - Math.max(0, splat.t - 5) / 3 * 0.88);
+      if (splat.t >= 8) {
+        this.scene.remove(splat.mesh); disposeDrop(splat.mesh);
+        this.poopSplats.splice(this.poopSplats.indexOf(splat), 1);
+      }
+    }
   }
   authorityFor(d) {
     if (d.owner === this.id || this.remote.has(d.owner)) return d.owner;
@@ -467,6 +604,7 @@ export class Multiplayer {
   }
   resetLocal() {
     this.dead = false; this.health = MAX_HEALTH; this.respawnT = 0; this.deathInfo = null; this.sendT = 0;
+    this.poopCool = 0; this.clearPoops();
   }
   ingest(d, via) {
     if (!d || typeof d !== 'object' || typeof d.id !== 'string' || d.id === this.id || d.id.length > 16) return;
@@ -477,6 +615,9 @@ export class Multiplayer {
     if (d.type === 'drop') { this.receiveDrop(d, d.id); return; }
     if (d.type === 'claim') { this.receiveClaim(d); return; }
     if (d.type === 'claimed') { this.receiveClaimed(d); return; }
+    if (d.type === 'poop') { this.receivePoop(d); return; }
+    if (d.type === 'poopHit') { this.receivePoopHit(d); return; }
+    if (d.type === 'poopAck') { this.receivePoopAck(d); return; }
     if (d.type) return;
     const x = num(d.x, -500, 17500), y = num(d.y, -50, 2000), z = num(d.z, -500, 17500);
     if (x === null || y === null || z === null) return;
@@ -518,9 +659,10 @@ export class Multiplayer {
       else this.sendAll({ type: 'claim', id: this.id, target: authority, owner: d.owner, dropId: d.id, x: p.x, y: p.y, z: p.z });
     }
   }
-  update(dt, veh, mode) {
+  update(dt, veh, mode, active = true) {
     this.t += dt;
     this.localPlayer = veh; this.localMode = mode;
+    this.updatePoops(dt, active);
     if (this.dead) {
       this.respawnT -= dt;
       if (this.respawnT <= 0) {
