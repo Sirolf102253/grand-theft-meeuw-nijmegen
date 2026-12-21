@@ -93,6 +93,96 @@ export const GANGS = [
       'Die honkbalknuppel blijft uit het strafschopgebied.',
     ],
   },
+  {
+    id: 'lent', name: 'Lentse Brugwachters', short: 'LNT', icon: '🌉',
+    color: '#e84a5f', accent: '#fff3cd', x: 11768, z: 8050, entryX: 11768, entryZ: 8050, radius: 180,
+    motto: 'Vanuit Lent houden we alles in de gaten.',
+    members: [
+      { name: 'Daan', role: 'baas', offset: [-4, 0], shirt: '#e84a5f', trousers: '#20242c' },
+      { name: 'Fenna', role: 'uitkijk', offset: [4, 2], shirt: '#ff6b81', trousers: '#172b4d' },
+      { name: 'Roos', role: 'fixer', offset: [0, 6], shirt: '#c93650', trousers: '#2d3440' },
+    ],
+    lines: [
+      'Vanaf de brug zien wij wie er het dorp in komt.',
+      'De Waal stroomt door, maar onze regels blijven hier.',
+      'Een brug is pas af als de wachters het zeggen.',
+    ],
+  },
+  {
+    id: 'oosterhout', name: 'Oosterhoutse Knooppunters', short: 'OOS', icon: '🧶',
+    color: '#8e44ad', accent: '#f1c40f', x: 9086, z: 6457, entryX: 9086, entryZ: 6457, radius: 190,
+    motto: 'Elke draad loopt via Oosterhout.',
+    members: [
+      { name: 'Thijs', role: 'baas', offset: [-4, 0], shirt: '#8e44ad', trousers: '#20242c' },
+      { name: 'Lisa', role: 'uitkijk', offset: [4, 2], shirt: '#b57edc', trousers: '#172b4d' },
+      { name: 'Noud', role: 'fixer', offset: [0, 6], shirt: '#6c3483', trousers: '#2d3440' },
+    ],
+    lines: [
+      'Wij kennen alle knooppunten, ook die op de kaart niet staan.',
+      'Eén verkeerde draad en heel het dorp staat in brand.',
+      'Brei je mee of loop je alleen maar in de weg?',
+    ],
+  },
+  {
+    id: 'elst', name: 'Elsterse Appelaars', short: 'ELS', icon: '🍎',
+    color: '#c0392b', accent: '#f7dc6f', x: 10504, z: 2310, entryX: 10504, entryZ: 2310, radius: 200,
+    motto: 'Van boom tot bodem, wij regelen het.',
+    members: [
+      { name: 'Joris', role: 'baas', offset: [-4, 0], shirt: '#c0392b', trousers: '#20242c' },
+      { name: 'Sanne', role: 'uitkijk', offset: [4, 2], shirt: '#e74c3c', trousers: '#172b4d' },
+      { name: 'Tim', role: 'fixer', offset: [0, 6], shirt: '#96281b', trousers: '#2d3440' },
+    ],
+    lines: [
+      'De mooiste appels van de Betuwe komen uit ónze kratten.',
+      'Een appel valt niet ver van de stam, behalve als wij hem schudden.',
+      'Proeven is geloven, maar betalen is ook fijn.',
+    ],
+  },
+  {
+    id: 'beuningen', name: 'Beuningse Baksteencowboys', short: 'BEU', icon: '🧱',
+    color: '#d35400', accent: '#ffe5b4', x: 5082, z: 9028, entryX: 5082, entryZ: 9028, radius: 190,
+    motto: 'Wij leggen de basis van het dorp.',
+    members: [
+      { name: 'Kees', role: 'baas', offset: [-4, 0], shirt: '#d35400', trousers: '#20242c' },
+      { name: 'Lara', role: 'uitkijk', offset: [4, 2], shirt: '#e67e22', trousers: '#172b4d' },
+      { name: 'Sven', role: 'fixer', offset: [0, 6], shirt: '#a04000', trousers: '#2d3440' },
+    ],
+    lines: [
+      'Zonder ons blijft heel Beuningen een hoop losse stenen.',
+      'Deze muur hebben we zelf gelegd. Ja, die scheve hoort zo.',
+      'De cowboys komen van ver, de bakstenen komen uit de fabriek.',
+    ],
+  },
+  {
+    id: 'wijchen', name: 'Wijchense Kasteelgeesten', short: 'WIJ', icon: '🏰',
+    color: '#5d6d7e', accent: '#f4d03f', x: 2609, z: 14624, entryX: 2609, entryZ: 14624, radius: 200,
+    motto: 'Rond het kasteel spoken wij alleen op zondag.',
+    members: [
+      { name: 'Mats', role: 'baas', offset: [-4, 0], shirt: '#5d6d7e', trousers: '#20242c' },
+      { name: 'Yara', role: 'uitkijk', offset: [4, 2], shirt: '#85929e', trousers: '#172b4d' },
+      { name: 'Finn', role: 'fixer', offset: [0, 6], shirt: '#34495e', trousers: '#2d3440' },
+    ],
+    lines: [
+      'Je hebt ons niet gezien. Dat is precies de bedoeling.',
+      'Het kasteel heeft genoeg kamers, maar geen parkeervoorziening voor bezems.',
+      'Wij zijn alleen eng als je de rondleiding niet hebt betaald.',
+    ],
+  },
+  {
+    id: 'ooijpolder', name: 'Persingse Polderpiraten', short: 'POL', icon: '🏴‍☠️',
+    color: '#117a65', accent: '#f9e79f', x: 15689, z: 10760, entryX: 15689, entryZ: 10760, radius: 180,
+    motto: 'De polder is ons schip, de dijk ons dek.',
+    members: [
+      { name: 'Piet', role: 'baas', offset: [-4, 0], shirt: '#117a65', trousers: '#20242c' },
+      { name: 'Anne', role: 'uitkijk', offset: [4, 2], shirt: '#148f77', trousers: '#172b4d' },
+      { name: 'Jesse', role: 'fixer', offset: [0, 6], shirt: '#0b5345', trousers: '#2d3440' },
+    ],
+    lines: [
+      'Overal water, overal dijk en overal onze vlaggetjes.',
+      'Een piraat zonder polder is alleen maar een nat iemand.',
+      'De schat ligt begraven. Neem zelf een schep mee.',
+    ],
+  },
 ];
 
 export const SAFE_HOUSES = [

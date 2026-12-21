@@ -67,6 +67,60 @@ export const GANG_WORK = {
     pak: { item: 'de cornervlag', ask: 'Er ontbreekt een cornervlag en we weten wie ’m heeft. Gaan!', thanks: 'Vier hoeken, vier vlaggen. We kunnen weer aftrappen.' },
     plak: { item: 'groene stickers', ask: 'Rond het stadion mot ’t groen zien. Vier palen, hup!', thanks: 'Da’s een voorzet op maat. Kopje erin!' },
   },
+  lent: {
+    rivals: ['oosterhout', 'lindenberg'],
+    haal: [
+      { item: 'een krat koel Waalwater', cats: BIER, ask: 'De brugwachters hebben dorst gekregen van al het kijken.', thanks: 'Lekker koud. Nu blijft onze post aan beide kanten bemand.' },
+      { item: 'twee nieuwe werphandschoenen', cats: SPORT, ask: 'Onze handschoenen zijn versleten van het touw over de brug.', thanks: 'Stevige handen. Hiermee gooien we weer een nette lijn.' },
+    ],
+    pak: { item: 'de zilveren brugsleutel', ask: 'De ceremoniële sleutel van de brug is verdwenen. Vind hem terug.', thanks: 'De brug is weer officieel van ons. Dat betekent vooral veel status.' },
+    plak: { item: 'rood-witte bruglintjes', ask: 'Versier vier palen bij de brug met onze herkenbare lintjes.', thanks: 'Prachtig. Vanaf de overkant zien ze nu wie hier de wacht houdt.' },
+  },
+  oosterhout: {
+    rivals: ['lent', 'beuningen'],
+    haal: [
+      { item: 'een bol bijzonder kleurrijke wol', cats: DIEREN, ask: 'Voor het grootste knooppunt van het dorp ontbreekt nog één kleur.', thanks: 'Precies deze tint. Het patroon is weer compleet, dank je wel.' },
+      { item: 'een stevig knooppuntbord', cats: IJZER, ask: 'Ons bord is omgewaaid. Haal een nieuw bord voor het plein.', thanks: 'Stevig vastzetten en recht ophangen. Jij hebt er verstand van.' },
+    ],
+    pak: { item: 'de gouden wolldraad', ask: 'De gouden draad uit ons meesterwerk is gestolen. Haal hem terug.', thanks: 'Hij glimt weer. Het meesterwerk was zonder deze draad maar saai.' },
+    plak: { item: 'paarse knooppuntstickers', ask: 'Markeer vier knooppunten met onze paarse stickers.', thanks: 'Nu volgt iedereen keurig onze draden door het dorp.' },
+  },
+  elst: {
+    rivals: ['oosterhout', 'beuningen'],
+    haal: [
+      { item: 'een krat Betuwse appels', cats: BIER, ask: 'Voor de dorpsborrel zoeken we appels die nog een beetje kraken.', thanks: 'Knapperig en zoet. Deze borrel kan niet meer misgaan.' },
+      { item: 'een fles lokale cider', cats: BIER, ask: 'De appelaars willen hun eigen oogst feestelijk proeven.', thanks: 'Een mooie kleur en een frisse geur. Proost op de oogst!' },
+    ],
+    pak: { item: 'de gouden appelbeker', ask: 'Onze prijsbeker voor de beste appel is weg. Zorg dat hij terugkomt.', thanks: 'De beker staat weer op zijn plek. De competitie kan doorgaan.' },
+    plak: { item: 'roodgroene appelstickers', ask: 'Plak vier marktkramen vol met onze roodgroene stickers.', thanks: 'Iedereen ziet nu welke kraam bij de appelaars hoort.' },
+  },
+  beuningen: {
+    rivals: ['oosterhout', 'dukenburg'],
+    haal: [
+      { item: 'een pallet rechte bakstenen', cats: IJZER, ask: 'Voor ons dorpsmonument zoeken we stenen zonder rare hoeken.', thanks: 'Mooi recht spul. Hiermee wordt de muur een stuk netter.' },
+      { item: 'twee zakken betonmortel', cats: IJZER, ask: 'De fundering van ons clubhuis moet eindelijk verstevigd worden.', thanks: 'Stevige zakken. Nu zakt ons clubhuis niet meer een beetje weg.' },
+    ],
+    pak: { item: 'de eerste baksteen', ask: 'De ceremoniële eerste steen van het dorp is meegenomen. Haal hem terug.', thanks: 'Met deze steen is ooit alles begonnen. Hij hoort op zijn oude plek.' },
+    plak: { item: 'oranje bouwstickers', ask: 'Zet onze oranje stickers op vier palen rond de bouwplaats.', thanks: 'Netjes recht geplakt. Zelfs de cowboys zijn onder de indruk.' },
+  },
+  wijchen: {
+    rivals: ['beuningen', 'dukenburg'],
+    haal: [
+      { item: 'twaalf lange kaarsen', cats: BIER, ask: 'Voor onze nachtelijke rondleiding zijn meer kaarsen nodig.', thanks: 'Prachtig licht. Je zult ons daardoor alleen wat beter zien.' },
+      { item: 'een nieuwe kasteelgids', cats: MUZIEK, ask: 'Onze gids is vol vlekken en geheimen die niet kloppen.', thanks: 'Deze is weer leesbaar. De rondleiding kan gewoon doorgaan.' },
+    ],
+    pak: { item: 'de ontbrekende kasteelsleutel', ask: 'Eén oude kasteelsleutel is spoorloos. Wij willen hem terug.', thanks: 'Geen idee welk slot erbij hoort, maar hij is weer van ons.' },
+    plak: { item: 'grijze geeststickers', ask: 'Verspreid vier subtiele geeststickers rond het kasteel.', thanks: 'Subtiel genoeg. Niemand zal ooit aan ons denken.' },
+  },
+  ooijpolder: {
+    rivals: ['kakkers', 'lent'],
+    haal: [
+      { item: 'een stuk oude polderkaas', cats: KAAS, ask: 'Na een lange dijktocht smaakt alleen een flinke kaas nog goed.', thanks: 'Diep en vol van smaak. Precies wat een piraat nodig heeft.' },
+      { item: 'een stevige verrekijker', cats: SPORT, ask: 'Vanaf de dijk moeten we de hele polder kunnen overzien.', thanks: 'Helder beeld. We zien nu zelfs de schapen denken.' },
+    ],
+    pak: { item: 'het kompas van de polder', ask: 'Ons kompas is verdwenen en zonder wijst elke dijk dezelfde kant op.', thanks: 'De naald werkt weer. Het avontuur kan beginnen.' },
+    plak: { item: 'groen-blauwe dijkstickers', ask: 'Markeer vier dijkpalen met de kleuren van onze bemanning.', thanks: 'De polder ziet er weer uit alsof hij bij ons hoort.' },
+  },
 };
 
 export const BASE_PAY = { haal: 70, plak: 80, patrouille: 90, verjaag: 130, pak: 160, herover: 200 };

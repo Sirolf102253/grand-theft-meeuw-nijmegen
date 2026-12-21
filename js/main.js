@@ -22,6 +22,7 @@ import { GAME_VERSION, CHANGELOG } from './release.js';
 import { CampusSystem } from './campus.js';
 import { packSave, unpackSave, applySave, readPlace, readSave, describeSave, newCode, cleanCode, isSave, offer, fetchSave, PLACE_KEY } from './transfer.js';
 import { CAMPUS_STORAGE_KEY, RU_STUDY, GYM_LAYOUT } from './campusData.js';
+import { TRAVEL_STORAGE_KEY, placeId, readTravelUnlocks, availableTravelPlaces, discoverTravelPlace } from './travelData.js';
 let weapons = null, quests = null, mp = null, loot = null, gangs = null, campus = null, extras = null;
 import { Effects } from './effects.js';
 let effects;
@@ -96,8 +97,33 @@ const PLACES = [
   ['Politiebureau', 11222, 10430, 'foot'],
   ['Café Jos', 12843, 11380, 'foot'], ['Café de Fiets', 11928, 10109.5, 'foot'], ['Camelot', 11887, 10134, 'foot'], ['Blonde Pater', 11685, 10139, 'foot'], ['Samson', 11717, 10223, 'foot'],
   ...GANGS.map(g => [`Bende: ${g.name}`, g.entryX, g.entryZ, 'foot']),
-  ...SAFE_HOUSES.map(h => [`Safe house: ${h.name}`, h.x, h.z, 'foot']),
+  ...SAFE_HOUSES.map(h => [`Safe house: ${h.name}`, h.x, h.z, 'foot', 'safehouse']),
 ];
+let travelUnlocked = new Set(), travelDiscoveryT = 0;
+function availablePlaces() { return availableTravelPlaces(PLACES, travelUnlocked); }
+function saveTravelUnlocks() { storageSet(TRAVEL_STORAGE_KEY, JSON.stringify([...travelUnlocked])); }
+function loadTravelUnlocks(existingGame) {
+  travelUnlocked = readTravelUnlocks(storageGet(TRAVEL_STORAGE_KEY), PLACES, existingGame);
+  saveTravelUnlocks();
+}
+function resetTravelUnlocks() {
+  travelUnlocked = readTravelUnlocks(null, PLACES, false);
+  travelDiscoveryT = 0;
+  saveTravelUnlocks();
+}
+function updateTravelDiscovery(dt) {
+  if (!playing) return;
+  travelDiscoveryT -= dt;
+  if (travelDiscoveryT > 0) return;
+  travelDiscoveryT = 1;
+  const place = discoverTravelPlace(PLACES, travelUnlocked, veh.pos.x, veh.pos.z);
+  if (!place) return;
+  travelUnlocked.add(placeId(place[0]));
+  saveTravelUnlocks();
+  buildGotoMenu();
+  buildNewGamePlaces();
+  toast(`🧭 Fast travel ontgrendeld: ${place[0]}`, 5);
+}
 let favCafes = [], allShops = [], shopMarkers = [];
 
 // ------------------------------------------------------------------ renderer, scene
@@ -913,9 +939,8 @@ function mapZoom(f, px = 0.5, pz = 0.5) {
   drawMap();
 }
 {
-  // drag to move, pinch or wheel to zoom, a tap (without dragging) goes there
+  // drag to move, pinch or wheel to zoom
   const pts = new Map(); let moved = 0, pinch = 0;
-  const rel = (e) => { const r = mapC.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; };
   mapC.addEventListener('pointerdown', (e) => { pts.set(e.pointerId, e); moved = 0; mapC.setPointerCapture(e.pointerId); });
   mapC.addEventListener('pointermove', (e) => {
     const prev = pts.get(e.pointerId); if (!prev) return;
@@ -932,10 +957,7 @@ function mapZoom(f, px = 0.5, pz = 0.5) {
   const up = (e) => {
     const was = pts.get(e.pointerId); pts.delete(e.pointerId); if (pts.size < 2) pinch = 0;
     if (!was || moved > 6 || pts.size) return;
-    const [px, pz] = rel(e);
-    const x = mapView.cx + (px - 0.5) * mapView.span, z = mapView.cz + (pz - 0.5) * mapView.span;
-    $('map').classList.remove('show');
-    teleport(x, z);
+    toast('Reizen kan via Ga naar naar een ontgrendelde plek.');
   };
   mapC.addEventListener('pointerup', up);
   mapC.addEventListener('pointercancel', (e) => { pts.delete(e.pointerId); pinch = 0; });
@@ -1295,14 +1317,15 @@ function respawn() {
   toast('Teruggezet');
 }
 
-const START = { x: 12080, z: 10180, h: Math.PI };
+const START = { x: SAFE_HOUSES[0].x, z: SAFE_HOUSES[0].z, h: Math.PI, name: SAFE_HOUSES[0].name };
 function resetToStart() {
   if (mp?.dead) return;
   game?.reset();
   gangs?.reset(); extras?.reset();
-  setMode('car', START.x, START.z);
+  const start = gangs?.respawnPoint() || START;
+  setMode('car', start.x, start.z);
   cam.mode = 0; cam.zoom = 1; cam.yaw = 0;
-  toast('Terug bij de start: Valkhof');
+  toast(`Terug bij de start: ${start.name}`);
 }
 
 // settings kept in this browser only
@@ -1729,6 +1752,7 @@ function resetProgress() {
   saveShopInventory(); syncPlayerEffects(); syncAccessories();
   if (!ownedSkins.has(skin)) setSkin('standaard');
   storageRemove('nijmegen3d.best'); storageRemove(PLACE_KEY);
+  resetTravelUnlocks();
   parked = false; bikeParked = false; pendingPlace = null;
   vehicles.car.repair();
   vehicles.bird.o.cruise = 13;
@@ -1746,11 +1770,15 @@ function startPlaying(message) {
   toast(message || (isTouch ? 'Stuur met de joystick links' : 'WASD of pijltjes om te rijden · H voor hulp'));
 }
 function buildNewGamePlaces() {
-  newGamePlaces = [
-    { name: 'Valkhof', label: 'Valkhof (standaard)', x: START.x, z: START.z, mode: 'foot' },
-    ...PLACES.filter(([name]) => name !== 'Valkhof').map(([name, x, z, mode]) => ({ name, x, z, mode: mode === 'boat' ? 'boat' : 'foot' })),
-    { name: 'Verrassing', random: true },
-  ];
+  const places = availablePlaces();
+  const activeHouse = SAFE_HOUSES.find(house => house.id === storageGet(SAFE_HOUSE_STORAGE_KEY));
+  const defaultPlace = places.find(place => place[0] === (activeHouse ? `Safe house: ${activeHouse.name}` : ''))
+    || places.find(place => place[0] === 'Valkhof') || places[0];
+  const ordered = defaultPlace ? [defaultPlace, ...places.filter(place => place !== defaultPlace)] : [];
+  newGamePlaces = ordered.map(([name, x, z, mode], i) => ({
+    name, label: i === 0 ? `${name} (standaard)` : name, x, z, mode: mode === 'boat' ? 'boat' : 'foot',
+  }));
+  newGamePlaces.push({ name: 'Verrassing', random: true });
   $('newGamePlace').replaceChildren(...newGamePlaces.map((p, i) => {
     const option = document.createElement('option');
     option.value = String(i); option.textContent = p.label || p.name;
@@ -1761,8 +1789,9 @@ function selectedNewGamePlace() {
   const p = newGamePlaces[Number($('newGamePlace').value)] || newGamePlaces[0];
   if (!p) return null;
   if (p.random) {
-    const r = PLACES[Math.floor(Math.random() * PLACES.length)];
-    return { name: `Verrassing: ${r[0]}`, x: r[1], z: r[2], mode: r[3] === 'boat' ? 'boat' : 'foot' };
+    const places = availablePlaces();
+    const r = places[Math.floor(Math.random() * places.length)];
+    return r ? { name: `Verrassing: ${r[0]}`, x: r[1], z: r[2], mode: r[3] === 'boat' ? 'boat' : 'foot' } : null;
   }
   return { ...p };
 }
@@ -1784,6 +1813,7 @@ function showIntro(place = null) {
   needsIntro = true;
   storageSet(INTRO_KEY, 'pending');
   keys.clear();
+  buildNewGamePlaces();
   selectNewGamePlace(place);
   fillCharacterForm();
   openPanel('intro');
@@ -1986,16 +2016,19 @@ function setupReleaseInfo() {
   $('changelog').querySelector('.close').onclick = closePanels;
 }
 
-function buildMenus() {
-  buildNewGamePlaces();
-  const g = $('gotoList');
-  g.innerHTML = '';
-  for (const [n, x, z, m] of PLACES) {
+function buildGotoMenu() {
+  const places = availablePlaces(), g = $('gotoList');
+  g.replaceChildren(...places.map(([n, x, z, m]) => {
     const b = document.createElement('button');
     b.textContent = n;
     b.onclick = () => { $('goto').classList.remove('show'); teleport(x, z, m === 'boat' ? 'boat' : undefined); toast(n); };
-    g.appendChild(b);
-  }
+    return b;
+  }));
+  $('gotoHint').textContent = `${places.length} van ${PLACES.length} plekken ontgrendeld. Ontdek nieuwe plekken te voet of met een voertuig.`;
+}
+function buildMenus() {
+  buildNewGamePlaces();
+  buildGotoMenu();
   $('gotoBtn').onclick = () => openPanel('goto');
   $('mapBtn').onclick = () => { closePanels(); toggleMap(); };
   $('menuBtn').onclick = toggleMenu;
@@ -2139,6 +2172,7 @@ async function boot(saved) {
   if (place && !Number.isFinite(saved.x)) saved = { ...saved, ...place };     // brought from another device
   const status = $('status'), bar = $('bar');
   hasExistingGame = hasStoredGame(saved);
+  loadTravelUnlocks(hasExistingGame);
   const introState = storageGet(INTRO_KEY);
   needsIntro = introState === 'pending' || (!hasExistingGame && introState !== 'seen');
   if (hasExistingGame && introState === null) storageSet(INTRO_KEY, 'seen');
@@ -2243,7 +2277,7 @@ async function boot(saved) {
       onPoopConfirmed: (_, name) => { sound.ding(); toast(`💩 Raak! Je hebt ${name} bepoept.`, 3); },
       onPoopNpc: () => { if (sound.ok()) sound.tone('sine', 240, 90, 0.1, 0.1); toast('💩 Bepoept! Die voetganger rent weg.', 2.5); extras?.sides.poop(); },
       respawnPlayer: () => {
-        const point = gangs?.respawnPoint() || { ...START, name: 'het Valkhof' };
+        const point = gangs?.respawnPoint() || START;
         setMode('foot', point.x, point.z);
         veh.place(point.x, point.z, point.h ?? START.h);
         cam.init = false; cam.yaw = 0; cam.zoom = 1;
@@ -2274,7 +2308,7 @@ async function boot(saved) {
     else applyTime(saved.time || settings.time || 'dag');
     sound.on = settings.sound !== false;
     $('soundBtn').textContent = 'Geluid: ' + (sound.on ? 'aan' : 'uit');
-    const sx = saved.x ?? 12080, sz = saved.z ?? 10180;
+    const sx = saved.x ?? START.x, sz = saved.z ?? START.z;
     // stream the area right around the start; the rest keeps loading while you play
     status.textContent = 'Gebouwen en bomen laden…';
     const t0 = performance.now();
@@ -2303,13 +2337,14 @@ async function boot(saved) {
     $('start').textContent = needsIntro && hasExistingGame ? 'Intro voortzetten' : hasExistingGame ? 'Doorgaan' : 'Nieuwe game';
     $('newGame').hidden = !hasExistingGame;
     // choose where to begin
-    const picks = $('picks');
-    for (const [n, x, z, md] of [...PLACES, ['Verrassing', -1, -1]]) {
+    const picks = $('picks'), startPlaces = availablePlaces();
+    picks.replaceChildren();
+    for (const [n, x, z, md] of [...startPlaces, ['Verrassing', -1, -1]]) {
       const b = document.createElement('button');
       b.textContent = n;
       b.onclick = () => {
         let px = x, pz = z, pm = md, name = n;
-        if (x < 0) { const p = PLACES[Math.floor(Math.random() * PLACES.length)]; [, px, pz, pm] = p; name = `Verrassing: ${p[0]}`; }
+        if (x < 0) { const p = startPlaces[Math.floor(Math.random() * startPlaces.length)]; [, px, pz, pm] = p; name = `Verrassing: ${p[0]}`; }
         const place = { x: px, z: pz, mode: pm === 'boat' ? 'boat' : 'foot', name };
         if (needsIntro || !hasExistingGame) {
           if (!hasExistingGame) { resetProgress(); hasExistingGame = true; }
@@ -2345,7 +2380,7 @@ function loop(now) {
   last = now;
   readInput();
   const locallyDead = !!mp?.dead;
-  if (!paused && !locallyDead) { syncPlayerEffects(); veh.update(dt, input); vehicles.bird.updateEnergy(dt, mode === 'bird', input); game.update(dt, veh, mode); campus?.update(dt, veh); weapons.update(dt, veh, mode); gangs?.update(dt, veh, mode); loot.update(dt, veh, mode); quests.tick(dt, veh, mode); updateLandmarks(dt); updateRodeDorp(dt, veh.pos); windmills?.update(dt); effects.update(dt); }
+  if (!paused && !locallyDead) { syncPlayerEffects(); veh.update(dt, input); vehicles.bird.updateEnergy(dt, mode === 'bird', input); game.update(dt, veh, mode); campus?.update(dt, veh); weapons.update(dt, veh, mode); gangs?.update(dt, veh, mode); updateTravelDiscovery(dt); loot.update(dt, veh, mode); quests.tick(dt, veh, mode); updateLandmarks(dt); updateRodeDorp(dt, veh.pos); windmills?.update(dt); effects.update(dt); }
   if (veh) extras?.update(dt, real, paused || locallyDead || !playing);
   mp?.update(real, veh, mode, !paused && !locallyDead);
   if (!paused) { heliT -= dt; if (heliT < 0) { heliT = 1; updateHelipad(); } }

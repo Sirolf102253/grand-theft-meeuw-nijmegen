@@ -4,8 +4,8 @@ import fs from 'node:fs';
 import { GANGS, SAFE_HOUSES, gangAt, clampReputation, reputationLabel } from '../js/gangData.js';
 import { GAME_VERSION, CHANGELOG } from '../js/release.js';
 
-test('six named gangs have finite territories and three unique members each', () => {
-  assert.deepEqual(GANGS.map(gang => gang.id), ['rooie-dorp', 'wolfskuil', 'kakkers', 'dukenburg', 'lindenberg', 'goffert']);
+test('twelve named gangs have finite territories and three unique members each', () => {
+  assert.deepEqual(GANGS.map(gang => gang.id), ['rooie-dorp', 'wolfskuil', 'kakkers', 'dukenburg', 'lindenberg', 'goffert', 'lent', 'oosterhout', 'elst', 'beuningen', 'wijchen', 'ooijpolder']);
   for (const gang of GANGS) {
     assert.ok(gang.name.length > 0);
     assert.ok([gang.x, gang.z, gang.entryX, gang.entryZ, gang.radius].every(Number.isFinite));
@@ -37,10 +37,30 @@ test('extra gangs cover Dukenburg, Lindenberg and Goffert with distinct identiti
     assert.ok(gang.lines.every(line => line.length > 20));
   }
   assert.equal(new Set(GANGS.map(gang => gang.short)).size, GANGS.length);
-  assert.equal(new Set(GANGS.flatMap(gang => gang.members.map(member => member.name))).size, 18);
+  assert.equal(new Set(GANGS.flatMap(gang => gang.members.map(member => member.name))).size, GANGS.length * 3);
   for (let i = 0; i < GANGS.length; i++) for (let j = i + 1; j < GANGS.length; j++) {
     const a = GANGS[i], b = GANGS[j];
     assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > a.radius + b.radius, `${a.id} overlapt ${b.id}`);
+  }
+});
+
+test('six village gangs have distinct identities and home coordinates', () => {
+  const expected = new Map([
+    ['lent', ['Lentse Brugwachters', 11768, 8050]],
+    ['oosterhout', ['Oosterhoutse Knooppunters', 9086, 6457]],
+    ['elst', ['Elsterse Appelaars', 10504, 2310]],
+    ['beuningen', ['Beuningse Baksteencowboys', 5082, 9028]],
+    ['wijchen', ['Wijchense Kasteelgeesten', 2609, 14624]],
+    ['ooijpolder', ['Persingse Polderpiraten', 15689, 10760]],
+  ]);
+  for (const [id, [name, x, z]] of expected) {
+    const gang = GANGS.find(candidate => candidate.id === id);
+    assert.ok(gang, id);
+    assert.equal(gang.name, name);
+    assert.equal(gang.x, x);
+    assert.equal(gang.z, z);
+    assert.ok(gang.motto.length > 10);
+    assert.ok(gang.lines.length >= 3);
   }
 });
 
