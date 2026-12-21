@@ -21,6 +21,7 @@ import { GANGS, SAFE_HOUSES, RESUME_STORAGE_KEY, GANG_STORAGE_KEY, SAFE_HOUSE_ST
 import { GAME_VERSION, CHANGELOG } from './release.js';
 import { CampusSystem } from './campus.js';
 import { packSave, unpackSave, applySave, readPlace, readSave, describeSave, newCode, cleanCode, isSave, offer, fetchSave, PLACE_KEY } from './transfer.js';
+import { readOnline, writeOnline, newRecoveryCode, cleanRecoveryCode, formatCode, keepOnline, fetchOnline, removeOnline, ranking } from './online.js';
 import { CAMPUS_STORAGE_KEY, RU_STUDY, GYM_LAYOUT } from './campusData.js';
 import { TRAVEL_STORAGE_KEY, placeId, readTravelUnlocks, availableTravelPlaces, discoverTravelPlace } from './travelData.js';
 let weapons = null, quests = null, mp = null, loot = null, gangs = null, campus = null, extras = null;
@@ -1845,11 +1846,11 @@ function openPanel(id) { closePanels(); $(id).classList.add('show'); paused = ['
 function toggleMenu() { if ($('menu').classList.contains('show')) closePanels(); else openPanel('menu'); }
 
 // ------------------------------------------------------------------ your game to another device
-let playing = false, transferOffer = null, transferAbort = null, transferFound = null, transferRun = 0;
+let playing = false, transferOffer = null, transferAbort = null, transferFound = null, transferRun = 0, transferRecovery = '';
 function stopTransfer() {
   transferRun++;
   transferOffer?.close(); transferOffer = null;
-  transferAbort?.abort(); transferAbort = null; transferFound = null;
+  transferAbort?.abort(); transferAbort = null; transferFound = null; transferRecovery = '';
 }
 function openTransfer(text = '') {
   openPanel('transfer');
@@ -1906,8 +1907,23 @@ async function transferByLink() {
 async function transferGet() {
   const text = $('trInput').value.trim(), st = $('trInStatus');
   if (isSave(text)) { showTransferred(text); return; }
+  const recovery = cleanRecoveryCode(text);
+  if (recovery) {
+    stopTransfer(); $('trCode').hidden = true;
+    const run = transferRun;
+    $('trGet').disabled = true; st.textContent = 'Je online spel ophalen…';
+    try {
+      const got = await fetchOnline(recovery);
+      if (run === transferRun) { await showTransferred(got.save); transferRecovery = formatCode(recovery); }
+    } catch (e) {
+      console.warn('online spel:', e);
+      if (run === transferRun) st.textContent = e.status === 404 ? 'Onder deze herstelcode staat geen spel. Klopt de code, en staat online bewaren aan op het andere apparaat?' : e.status === 429 ? 'Even te vaak geprobeerd. Wacht een minuut.' : 'De server is niet te bereiken. Probeer het zo nog eens, of gebruik een link.';
+    }
+    if (run === transferRun) $('trGet').disabled = false;
+    return;
+  }
   const code = cleanCode(text);
-  if (!code) { st.textContent = 'Dat is geen goede code. Hij heeft acht tekens, zoals ABCD-2345.'; return; }
+  if (!code) { st.textContent = 'Dat is geen goede code. Een code heeft acht tekens, zoals ABCD-2345; een herstelcode twaalf, zoals ABCD-2345-EFGH.'; return; }
   stopTransfer(); $('trCode').hidden = true;
   const run = transferRun; transferAbort = new AbortController();
   $('trGet').disabled = true; st.textContent = 'Zoeken naar het andere apparaat… dit duurt soms een halve minuut.';
@@ -1935,6 +1951,8 @@ async function showTransferred(text) {
 function transferApply() {
   if (!transferFound) return;
   try { applySave(localStorage, transferFound); } catch (e) { console.warn('overzetten:', e); toast('Deze browser kan niets bewaren. Speel je privé of incognito?'); return; }
+  // fetched with a recovery code: this device keeps the game under the same code from now on
+  if (transferRecovery) writeOnline(localStorage, { on: true, code: transferRecovery, t: 0, plek: 0 });
   location.reload();
 }
 function setupTransfer() {
@@ -2093,6 +2111,70 @@ function buildMenus() {
   $('quality').onchange = (e) => { world.quality = +e.target.value; saveSettings(); };
 }
 
+// ------------------------------------------------------------------ online bewaren
+// Every minute, and when you leave, the game goes to the server under your recovery code (see online.js).
+let online = null, onlineLast = '', onlineBusy = false, onlineError = '', rankingRows = null, rankingT = 0;
+function setupOnline() {
+  online = readOnline(localStorageOrNull());
+  if (!online.code) { online.code = newRecoveryCode(); writeOnline(localStorageOrNull(), online); }
+  $('osToggle').onclick = toggleOnline;
+  $('osCopy').onclick = async () => { try { await navigator.clipboard.writeText(online.code); toast('Herstelcode gekopieerd'); } catch { getSelection()?.selectAllChildren($('osCode')); } };
+  setInterval(() => keepGameOnline(), 60000);
+  addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') keepGameOnline(true); });
+  renderOnline();
+}
+async function keepGameOnline(leaving = false) {
+  if (!online?.on || !playing || onlineBusy) return;
+  onlineBusy = true;
+  try {
+    const save = await currentSave();
+    if (save === onlineLast) return;
+    const r = await keepOnline(online.code, save, { keepalive: leaving });
+    onlineLast = save; onlineError = '';
+    Object.assign(online, { t: r.t, plek: r.plek, id: r.id });
+    writeOnline(localStorageOrNull(), online);
+    if (!rankingRows?.some(p => p.id === r.id)) rankingT = 0;      // show yourself in the ranking right away
+  } catch (e) {
+    console.warn('online bewaren:', e);
+    onlineError = e.status === 429 ? 'te vaak' : 'niet bereikbaar';
+  } finally { onlineBusy = false; renderOnline(); }
+}
+async function toggleOnline() {
+  online.on = !online.on;
+  writeOnline(localStorageOrNull(), online);
+  if (online.on) { onlineLast = ''; renderOnline(); await keepGameOnline(); return; }
+  try { await removeOnline(online.code); Object.assign(online, { t: 0, plek: 0 }); writeOnline(localStorageOrNull(), online); rankingT = 0; }
+  catch (e) { console.warn('online wissen:', e); toast('Wissen op de server lukte niet. Probeer het later nog eens.'); }
+  renderOnline();
+}
+function renderOnline() {
+  if (!online) return;
+  $('osToggle').textContent = 'Online bewaren: ' + (online.on ? 'aan' : 'uit');
+  $('osToggle').classList.toggle('on', online.on);
+  $('osCode').textContent = online.code;
+  $('osCodeRow').hidden = !online.on;
+  const when = online.t ? new Date(online.t).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' }) : '';
+  $('osStatus').textContent = !online.on ? 'Uit: je spel staat alleen op dit apparaat, en niet online of op de ranglijst.'
+    : onlineError ? `De server is ${onlineError === 'te vaak' ? 'even druk' : 'nu niet bereikbaar'}; je spel staat wel veilig op dit apparaat. We proberen het over een minuut opnieuw.`
+    : when ? `Je spel wordt elke minuut online bewaard. Laatst om ${when}${online.plek ? `, plek ${online.plek} op de ranglijst` : ''}.`
+    : 'Je spel wordt elke minuut online bewaard, met je naam en je hoogste saldo op de ranglijst.';
+}
+async function renderRanking(force = false) {
+  if (!force && Date.now() - rankingT < 30000) return;
+  rankingT = Date.now();
+  try { rankingRows = await ranking(); } catch (e) { console.warn('ranglijst:', e); if (!rankingRows) { $('allTimeNote').textContent = 'De ranglijst is nu niet te bereiken.'; return; } }
+  $('allTimeNote').textContent = rankingRows.length ? 'Het hoogste saldo dat iemand ooit online bewaarde.' : 'Nog niemand. Speel met online bewaren aan en sta als eerste bovenaan!';
+  $('allTimeRows').replaceChildren(...rankingRows.map((p, i) => {
+    const self = online?.on && p.id === online.id;
+    const row = document.createElement('div'); row.className = 'lbRow' + (self ? ' self' : '');
+    const rank = document.createElement('span'); rank.className = 'rank'; rank.textContent = `${i + 1}.`;
+    const dot = document.createElement('i'); dot.style.background = /^#[0-9a-f]{6}$/i.test(p.c) ? p.c : '#ccc';
+    const name = document.createElement('span'); name.className = 'lbName'; name.textContent = `${p.n}${self ? ' (jij)' : ''}`;
+    const cash = document.createElement('span'); cash.className = 'lbMoney'; cash.textContent = `€ ${Math.round(p.record).toLocaleString('nl-NL')}`;
+    row.append(rank, dot, name, cash); return row;
+  }));
+}
+
 // ------------------------------------------------------------------ samen spelen
 const MP_COLORS = ['#e8336b', '#1e8ad8', '#2fb35a', '#f2a71a', '#8a4fd8', '#e0602a', '#17b3a8', '#d8d040'];
 function renderLeaderboard() {
@@ -2154,7 +2236,7 @@ function setupMultiplayer() {
     if (n > joined) toast(n === 1 ? 'Er speelt iemand mee!' : `${n} spelers spelen mee`);
     joined = n;
   };
-  setInterval(() => { if ($('menu').classList.contains('show')) renderMultiplayer(); }, 1000);
+  setInterval(() => { if ($('menu').classList.contains('show')) { renderMultiplayer(); renderOnline(); renderRanking(); } }, 1000);
   renderMultiplayer();
 }
 
@@ -2424,5 +2506,6 @@ addEventListener('resize', () => {
 
 setupReleaseInfo();
 setupTransfer();
+setupOnline();
 const hot = window.claude?.hot;
 if (hot?.ready) hot.ready((d) => boot(d || {})); else boot(hot?.data || {});

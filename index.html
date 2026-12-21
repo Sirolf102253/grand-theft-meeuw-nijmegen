@@ -195,7 +195,7 @@ body.touch .kb{display:none}
 #clock{font:800 22px/1 'Barlow Condensed',system-ui,sans-serif;color:#fff;background:rgba(20,24,30,.55);border-radius:12px;padding:5px 11px 4px;margin-top:6px;display:inline-block;letter-spacing:.5px;text-shadow:none}
 #mpColors{display:flex;gap:8px;margin:10px 0}#mpColors button{width:30px;height:30px;min-height:0;border-radius:50%;padding:0;border:3px solid transparent}#mpColors button.on{border-color:#fff}
 #mpList{display:flex;flex-direction:column;gap:6px}#mpList .p{display:flex;align-items:center;gap:8px}#mpList .p i{width:12px;height:12px;border-radius:50%;flex:none}#mpList .p span{flex:1}#mpList .p button{min-height:32px;padding:0 10px}
-#mpLeaderboard{margin-top:14px;padding-top:10px;border-top:1px solid var(--line)}#mpLeaderboard h3{margin:0 0 8px}#mpLeaderboardRows,#hudLeaderboardRows{display:flex;flex-direction:column;gap:4px}.lbRow{display:flex;align-items:center;gap:7px;font-size:13px}.lbRow .rank{width:20px;color:var(--acc);font-weight:800}.lbRow i{width:9px;height:9px;border-radius:50%;flex:none}.lbRow .lbName{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lbRow .lbMoney{color:#8df07a;font-weight:700;white-space:nowrap}.lbRow.self{color:var(--acc)}#mpLeaderboard[hidden]{display:none}
+#mpLeaderboard{margin-top:14px;padding-top:10px;border-top:1px solid var(--line)}#mpLeaderboard h3{margin:0 0 8px}#mpLeaderboardRows,#hudLeaderboardRows{display:flex;flex-direction:column;gap:4px}.lbRow{display:flex;align-items:center;gap:7px;font-size:13px}.lbRow .rank{width:20px;color:var(--acc);font-weight:800}.lbRow i{width:9px;height:9px;border-radius:50%;flex:none}.lbRow .lbName{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lbRow .lbMoney{color:#8df07a;font-weight:700;white-space:nowrap}.lbRow.self{color:var(--acc)}#mpLeaderboard[hidden]{display:none}#allTimeRows{display:flex;flex-direction:column;gap:4px}#osCode{font:800 18px 'Barlow Condensed',system-ui;letter-spacing:.06em;color:var(--acc);user-select:all}#osCopy{min-height:30px;padding:0 10px;margin-left:6px}#osCodeRow[hidden]{display:none}
 #hudLeaderboard{position:fixed;left:12px;top:calc(max(10px,env(safe-area-inset-top)) + 145px);z-index:4;max-width:230px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel);backdrop-filter:blur(6px);pointer-events:none;display:none}#hudLeaderboard.show{display:block}#hudLeaderboard h3{font:800 15px 'Barlow Condensed',system-ui;margin:0 0 5px;color:var(--acc)}#hudLeaderboard .lbRow{font-size:11px}
 #mpHealth{display:none;align-items:center;gap:6px;margin-top:5px;color:#ff8d8d;font:700 13px Barlow,system-ui}#mpHealth.show{display:flex}#mpHealthBar{width:82px;height:7px;border-radius:5px;background:rgba(255,255,255,.2);overflow:hidden}#mpHealthFill{display:block;height:100%;width:100%;background:#e85d65;transition:width .15s}
 #mpDeath{position:fixed;inset:0;display:none;place-items:center;z-index:25;pointer-events:none;background:radial-gradient(rgba(70,0,0,.12),rgba(0,0,0,.62));text-align:center}#mpDeath.show{display:grid}#mpDeath b{font:800 clamp(40px,9vw,92px) 'Barlow Condensed',system-ui;color:#ff6b6b;text-shadow:0 3px 0 #300,0 0 30px #000}#mpDeath p{font:700 19px Barlow,system-ui;max-width:90vw;margin:8px auto;text-shadow:0 2px 5px #000}
@@ -330,6 +330,11 @@ body.touch .kb{display:none}
   <div id="mpList"></div>
   <p class="note" id="mpMapHint"></p>
   <div id="mpLeaderboard" hidden><h3>🏆 Leaderboard · totaal geld</h3><div id="mpLeaderboardRows"></div></div>
+  <h3>☁️ Online bewaren</h3>
+  <div class="grid"><button id="osToggle">Online bewaren: aan</button></div>
+  <p class="note" id="osStatus" role="status"></p>
+  <p class="note" id="osCodeRow">Herstelcode: <b id="osCode"></b> <button id="osCopy">Kopieer</button><br>Vul deze code op een ander apparaat in bij Spel overzetten. Wie de code heeft, kan je spel overnemen: houd hem voor jezelf.</p>
+  <div id="allTime"><h3>🏆 Rijkste meeuwen aller tijden</h3><p class="note" id="allTimeNote">Het hoogste saldo dat iemand ooit online bewaarde.</p><div id="allTimeRows"></div></div>
 </div></div>
 <div class="panel" id="jobs"><div class="card menu"><button class="close" aria-label="Sluiten">✕</button>
   <h2>Klussen</h2>
@@ -393,8 +398,9 @@ body.touch .kb{display:none}
     <p class="note" id="trOutStatus" role="status">Met een code moeten beide apparaten aan staan. Een link kun je naar jezelf appen of mailen.</p>
     <textarea id="trLinkText" readonly hidden aria-label="Link met je spel"></textarea>
     <h3>2. Op het apparaat waar je verder wilt</h3>
-    <div class="trRow"><input id="trInput" placeholder="Code of link" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Code of link"><button id="trGet">Haal op</button></div>
+    <div class="trRow"><input id="trInput" placeholder="Code, herstelcode of link" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Code, herstelcode of link"><button id="trGet">Haal op</button></div>
     <p class="note" id="trInStatus" role="status">Open hier hetzelfde spel, kies Spel overzetten en vul de code in.</p>
+    <p class="note">Staat online bewaren aan? Dan is de herstelcode uit het menu (bij Online bewaren) genoeg; het andere apparaat hoeft dan niet aan te staan.</p>
   </div>
   <div id="trConfirm" hidden>
     <p>Dit spel is gevonden:</p><p><b id="trFound"></b></p>
@@ -449,7 +455,7 @@ body.touch .kb{display:none}
 
 <div class="panel" id="changelog" role="dialog" aria-modal="true" aria-labelledby="changelogTitle"><div class="card menu"><button class="close" aria-label="Sluiten">✕</button>
   <h2 id="changelogTitle">Versie & changelog</h2>
-  <p class="note">Grand Theft Meeuw Nijmegen · <strong id="changelogVersion">Versie 1.10.0</strong></p>
+  <p class="note">Grand Theft Meeuw Nijmegen · <strong id="changelogVersion">Versie 1.11.0</strong></p>
   <div id="changelogContent"></div>
 </div></div>
 <div class="panel" id="newGameConfirm" role="dialog" aria-modal="true" aria-labelledby="newGameTitle"><div class="card menu">
@@ -551,7 +557,7 @@ body.touch .kb{display:none}
       <button id="installStart" type="button">📲 Op startscherm zetten</button>
       <button id="transferStart" type="button">📱➜💻 Spel overzetten</button>
     </div>
-    <div id="releaseInfo"><span id="gameVersion">Versie 1.10.0</span><button id="changelogBtn" type="button">Bekijk changelog</button></div>
+    <div id="releaseInfo"><span id="gameVersion">Versie 1.11.0</span><button id="changelogBtn" type="button">Bekijk changelog</button></div>
     <div id="picks"></div>
     <div id="src">Bronnen: AHN, 3D BAG, BRT TOP10NL, CBS, PDOK luchtfoto, © OpenStreetMap-bijdragers</div>
   </div>
