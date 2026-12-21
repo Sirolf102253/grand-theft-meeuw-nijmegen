@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.6.0 — 2026-12-21
+
+### Bendes op pad: klussen, patrouilles en invasies
+
+- Bendeleden geven klussen: praat met een lid (F of In/Uit) en praat nog een keer om de klus aan te nemen. De baas, de uitkijk en de fixer hebben elk ander werk: spullen halen, iets terugpikken bij een rivaal, stickers plakken, meelopen op patrouille of rivalen verjagen.
+- De uitkijk loopt met twee helpers patrouille door de eigen straten. Sta je op vijandige voet, dan komen ze achter je aan.
+- Af en toe valt een bende een andere binnen. Help de aanvallers, de verdedigers of niemand. Het gebied kan van eigenaar wisselen, en met een klus pak je het terug.
+- Goede vrienden betalen een vijfde meer. Ruzie maak je goed bij de baas met een krat bier van € 75.
+- Praten geeft nog hoogstens één keer per minuut reputatie; klussen leveren meer op.
+
 ## 1.5.0 — 2026-12-21
 
 ### Je spel mee naar een ander apparaat

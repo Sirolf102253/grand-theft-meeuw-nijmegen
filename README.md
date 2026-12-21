@@ -5,7 +5,7 @@ Een open-world browsergame van Nijmegen en omstreken, in de geest van GTA maar d
 - Gebied: 17 × 17 km, RD x 176000–193000 en y 422000–439000.
 - Techniek: Three.js r170 via een importmap, ES-modules zonder build-stap. De speler en auto gebruiken GLB-modellen uit Blender met een procedurele fallback. Alle geluid wordt met Web Audio gemaakt, er zijn geen geluidsbestanden.
 - Taal van het spel: Nederlands, met een vleugje Nimweegs.
-- Actuele release: **1.5.0**; zie [CHANGELOG.md](CHANGELOG.md) voor de wijzigingen.
+- Actuele release: **1.6.0**; zie [CHANGELOG.md](CHANGELOG.md) voor de wijzigingen.
 
 ## Inhoud
 
@@ -93,15 +93,21 @@ Je begint lopend. Voertuigen vind je, steel je of koop je:
 
 ### Bendes en safe houses
 
-De bendes **Rooie Dorp**, **Wolfskuil Bende** en **Kakkersbende Heilig Landstichting** hebben elk een gekleurd territorium, een eigen motto en drie benoemde NPC's. Jeffrey, Jerry en Rickey zijn onder meer in het Rooie Dorp te vinden. Loop dichtbij een lid en druk op **F** (of **In/Uit**) voor een dialoog. Praten geeft +2 reputatiepunten per gesprek (tot 100); een lid raken kost 12 punten. De schaal loopt van -100 tot 100 en wordt in `nijmegen3d.gangs` bewaard. Leden spawnen alleen in de buurt en verdwijnen weer als je ver weg bent, zodat ze de gewone voetgangerspopulatie niet opblazen.
+De bendes **Rooie Dorp**, **Wolfskuil Bende** en **Kakkersbende Heilig Landstichting** hebben elk een gekleurd territorium, een eigen motto en drie benoemde NPC's. Jeffrey, Jerry en Rickey zijn onder meer in het Rooie Dorp te vinden. Loop dichtbij een lid en druk op **F** (of **In/Uit**) voor een dialoog. Praten geeft +2 reputatiepunten, hoogstens één keer per minuut per lid (tot 100); een lid raken kost 12 punten. De schaal loopt van -100 tot 100 en wordt in `nijmegen3d.gangs` bewaard. Leden spawnen alleen in de buurt en verdwijnen weer als je ver weg bent, zodat ze de gewone voetgangerspopulatie niet opblazen.
 
 Daar komen drie fictieve wijkbendes bij: de **Dukenburgse Duivers** in **Dukenburg** (Sem, Moos en Yori), de **Lindenbergse Lintjes** bij **De Lindenberg** (Lotte, Bram en Noor) en de **Goffertse Grijpers** rond het **Goffertstadion** (Ties, Fien en Mo). Zo zijn er zes bendes met achttien benoemde leden in verschillende wijken. Nieuwe territoria krijgen automatisch een eigen marker, snel-reisplek, dialoog en afzonderlijk bewaarde reputatie.
+
+**Klussen.** Een lid biedt je bij een gesprek een klus aan; praat binnen 20 seconden nog een keer om hem aan te nemen. De **fixer** laat je spullen halen (€ 70), de **uitkijk** laat je stickers plakken (€ 80) of meelopen op patrouille (€ 90), en de **baas** laat je rivalen verjagen (€ 130) of iets terugpikken bij een andere bende (€ 160). Vanaf 25 reputatie krijg je een vijfde meer. Bij -25 of lager krijg je geen werk meer, tot je bij de baas voor € 75 een krat bier koopt.
+
+**Patrouilles.** De uitkijk loopt met twee helpers rondjes over het echte stratennet binnen het territorium. Loop je naar ze toe, dan blijven ze staan voor een praatje. Zijn ze vijandig, dan zitten ze achter je aan.
+
+**Invasies.** Om de zeven tot twaalf minuten (de eerste keer iets eerder) trekt een bende op naar een ander gebied, bij voorkeur waar jij bent. Vijf tegen vijf; wie je slaat, bepaalt wie je helpt. Minstens twee rake klappen voor de winnaar leveren € 100 en reputatie op. Winnen de aanvallers, dan houden ze het gebied een kwartier speeltijd bezet. Eerder terugpakken kan met een klus van een van de oorspronkelijke leden (€ 200). Gevechten waar je niet bij bent, worden met een kans van 40% door de aanvallers gewonnen.
 
 **Jelmers huis** en **Lijsterbesstraat 111** zijn safe houses. Jelmers huis is bewust een **fictieve locatie in de Wolfskuil**, omdat er geen adres voor die Jelmer is opgegeven; Lijsterbesstraat 111 gebruikt het opgegeven adres in Hengstdal. Met **F** bij de marker rust je, herstel je energie, wis je wantedsterren, sla je je voortgang op en stel je het safe house in als respawnpunt. Een multiplayer-respawn en een volgende browsersessie gebruiken die gegevens. Beide locaties staan als **Safe house** in **Ga naar**, bij de startlocaties en op de minimap en grote kaart; bendes staan er eveneens.
 
 ### Release-informatie
 
-Het openingsscherm toont **Versie 1.5.0**. De knop **Bekijk changelog** opent het releasepaneel, ook terwijl de wereld nog laadt; in het menu staat **Versie & changelog**. Dezelfde release-informatie staat in `js/release.js` en `CHANGELOG.md`.
+Het openingsscherm toont **Versie 1.6.0**. De knop **Bekijk changelog** opent het releasepaneel, ook terwijl de wereld nog laadt; in het menu staat **Versie & changelog**. Dezelfde release-informatie staat in `js/release.js` en `CHANGELOG.md`.
 
 ### RU-studie en gymnasium-geheimen
 
@@ -385,6 +391,8 @@ Alles in `js/`, zonder bundler:
 | `windmills.js` | de drie windturbines op de windmolen-POI's, met mast, gondel en automatisch draaiende wieken |
 | `game.js` | de spellaag: lopen (`Walker`), fiets, voetgangers en de Nuilert, verkeer, geparkeerde en dealerauto's, politie, treinen en bussen met echte stations en haltes, klussen, spuiterijen, kruisjes, badeend en meeuwen |
 | `gangData.js` | bendes, leden, territoria, safe houses, reputatie-helpers en opslagkeys |
+| `gangJobs.js` | bendeklussen, rivalen, beloningen, en wie een invasie wint (zonder browser te testen) |
+| `gangAction.js` | patrouilles, klussen en invasies in het spel, met naamloze helpers |
 | `gangs.js` | bende- en safe-house-markers, NPC-spawning, dialogen, reputatie, rusten, opslaan en respawnpunten |
 | `release.js` | het actuele versienummer en de changelog voor de openingspagina |
 | `vehicles.js` | auto (met schade), vliegtuig, boot, meeuw, traumaheli en politieheli |
@@ -410,7 +418,7 @@ Een paar dingen die handig zijn om te weten:
 - **Hoogte en natuurkunde.** `World.surfaceAt(x, z, yMax)` geeft het hoogste rijdbare oppervlak onder `yMax`. Dat is het terrein of een brugdek; waar decks overlappen wint het dek dat het dichtst bij je hoogte ligt. Extra vloeren, zoals de galerij van de Marikenstraat, voeg je toe met `World.addDeck`.
 - **BGT-ondergrond.** Binnen de gebieden uit `surf/index.json` tekent `buildRoads` geen wegstroken, stoepen en bermen voor wegen op maaiveldniveau. De BGT-vlakken (`buildSquares`) nemen het over, met stoepranden. De hartlijnen blijven voor verkeer, voetgangers en de markeringen op grote wegen.
 - **Doorgangen.** `WALKWAYS` in `world.js` maakt gebouwen begaanbaar langs een lijn (zoals de stationshal); de camera blijft daar binnen in de gang.
-- **Opslag.** Geld, records, wapens, klussen, instellingen en je naam staan in `localStorage` onder `nijmegen3d.*`. Upgrades (inclusief RU-skills), gekochte en actieve accessoires en verzamelitems staan samen in `nijmegen3d.shop`; gevonden gym-geheimen staan in `nijmegen3d.campus`. Bendereputatie staat in `nijmegen3d.gangs`, het actieve safe house in `nijmegen3d.safehouse` en de safe-house-resume in `nijmegen3d.resume`.
+- **Opslag.** Geld, records, wapens, klussen, instellingen en je naam staan in `localStorage` onder `nijmegen3d.*`. Upgrades (inclusief RU-skills), gekochte en actieve accessoires en verzamelitems staan samen in `nijmegen3d.shop`; gevonden gym-geheimen staan in `nijmegen3d.campus`. Bendereputatie staat in `nijmegen3d.gangs`, gedane bendeklussen en bezette gebieden in `nijmegen3d.bendewerk`, het actieve safe house in `nijmegen3d.safehouse` en de safe-house-resume in `nijmegen3d.resume`.
 
 ## Ontwikkelen en testen
 

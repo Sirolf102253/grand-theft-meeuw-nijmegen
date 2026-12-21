@@ -13,6 +13,7 @@ import { itemsForShop, nearestShop, SHOP_GROUPS } from './shops.js';
 import { Quests } from './quests.js';
 import { Multiplayer } from './multiplayer.js';
 import { GangSystem } from './gangs.js';
+import { GANG_WORK_KEY } from './gangJobs.js';
 import { GANGS, SAFE_HOUSES, RESUME_STORAGE_KEY, GANG_STORAGE_KEY, SAFE_HOUSE_STORAGE_KEY } from './gangData.js';
 import { GAME_VERSION, CHANGELOG } from './release.js';
 import { CampusSystem } from './campus.js';
@@ -655,7 +656,7 @@ function updateHud(dt) {
     const near = (parked && Math.hypot(vehicles.car.pos.x - fx, vehicles.car.pos.z - fz) < 5) || game.nearestTraffic(fx, fz, 6);
     const bike = (bikeParked && Math.hypot(vehicles.bike.pos.x - fx, vehicles.bike.pos.z - fz) < 3) || game.nearestCyclist(fx, fz, 4) || game.bikeRackNear(fx, fz, 6);
     if (safeHouse) hint = isTouch ? `In/Uit: rusten bij ${safeHouse.name}` : `F: rusten en opslaan bij ${safeHouse.name}`;
-    else if (member) hint = isTouch ? `In/Uit: praten met ${member.memberName}` : `F: praten met ${member.memberName} (${member.gang.name})`;
+    else if (member) hint = `${isTouch ? 'In/Uit' : 'F'}: ${gangs.action.hint(member) || `praten met ${member.memberName}${isTouch ? '' : ` (${member.gang.name})`}`}`;
     else if (campusHint) hint = campusHint;
     else if (horse) hint = isTouch ? 'In/Uit: paard berijden' : 'F: paard berijden';
     else if (near) hint = isTouch ? 'In/Uit: instappen' : 'F: instappen';
@@ -1295,7 +1296,7 @@ const SKIN_KEY = 'nijmegen3d.skins';
 const CHARACTER_KEY = 'nijmegen3d.character';
 const DEFAULT_CHARACTER = Object.freeze({ shirt: '#1e5aa8', pants: '#172b4d', skin: '#e0b08f', hair: '#2a1d14', hairStyle: 'kort' });
 const SHOP_KEY = 'nijmegen3d.shop';
-const PROGRESS_KEYS = ['nijmegen3d.money', 'nijmegen3d.best', 'nijmegen3d.quests', 'nijmegen3d.kruisjes', 'nijmegen3d.wapens', 'nijmegen3d.loot', SKIN_KEY, SHOP_KEY, RESUME_STORAGE_KEY, GANG_STORAGE_KEY, SAFE_HOUSE_STORAGE_KEY, CAMPUS_STORAGE_KEY];
+const PROGRESS_KEYS = ['nijmegen3d.money', 'nijmegen3d.best', 'nijmegen3d.quests', 'nijmegen3d.kruisjes', 'nijmegen3d.wapens', 'nijmegen3d.loot', SKIN_KEY, SHOP_KEY, RESUME_STORAGE_KEY, GANG_STORAGE_KEY, GANG_WORK_KEY, SAFE_HOUSE_STORAGE_KEY, CAMPUS_STORAGE_KEY];
 let hasExistingGame = false, needsIntro = false, introPlace = null, newGamePlaces = [];
 const localStorageOrNull = () => { try { return localStorage; } catch { return { getItem: () => null }; } };
 function storageGet(key) { try { return localStorage.getItem(key); } catch { return null; } }

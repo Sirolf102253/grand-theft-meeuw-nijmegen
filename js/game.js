@@ -1442,6 +1442,7 @@ export class Game {
     if (m.type === 'taxi') return this.updateTaxi(dt, player, d);
     if (m.type === 'fries') { this.beacon.visible = false; return this.updateFriesChallenge(dt, player); }
     if (m.type === 'quest') return this.quests?.update(dt, player, d);
+    if (m.type === 'bende') return this.gangs?.updateMission(dt, player, d);
     if (this.loot?.updateMission(dt, player, d)) return;
     m.text = m.stage === 'pickup' ? 'Haal het pakketje op' : `Bezorg in ${m.name}`;
     m.info = m.stage === 'deliver' ? `nog ${Math.floor(m.t / 60)}:${String(Math.floor(m.t % 60)).padStart(2, '0')} · € ${m.reward}` : '';
