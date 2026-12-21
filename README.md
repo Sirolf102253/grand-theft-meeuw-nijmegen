@@ -19,7 +19,8 @@ Een open-world browsergame van Nijmegen en omstreken, in de geest van GTA maar d
 9. [Code](#code)
 10. [Ontwikkelen en testen](#ontwikkelen-en-testen)
 11. [Uitrollen](#uitrollen)
-12. [Bekende beperkingen en ideeën](#bekende-beperkingen-en-ideeën)
+12. [Roadmap](#roadmap)
+13. [Bekende beperkingen en ideeën](#bekende-beperkingen-en-ideeën)
 
 ## Spelen
 
@@ -398,6 +399,11 @@ Een paar dingen die handig zijn om te weten:
 - **GitHub Pages:** de inhoud van `` wordt naar de repo `sirolf102253/grand-theft-meeuw-nijmegen` (branch `main`) gekopieerd.
 - **Artifact in Claude:** dezelfde bestanden. Het artifact declareert de `room`-capability als extra verbinding voor samen spelen.
 - **Vers verversen:** de service worker haalt HTML, JavaScript en modellen met `cache: 'no-store'` op, ruimt oude `gtm-shell`-caches op en ververst een bestaand venster eenmalig wanneer een nieuwe worker actief wordt. `meta.json` en `shops.json` worden bij het opstarten ook vers opgehaald. Een al openstaand Claude-artifact wordt niet automatisch door een GitHub Pages-deployment bijgewerkt; open voor de nieuwste release de GitHub Pages-versie.
+
+## Roadmap
+
+- **Meeuwpoepmechanic voor multiplayer (voorstel).** Als meeuw een gericht poep-projectiel uitwerpen om andere spelers te raken, met zichtbare trefferfeedback en gevalideerde multiplayer-hits. Dit is nog niet geïmplementeerd.
+- **Roadmap #22 — joinbaar persistent world (voorstel).** Een gedeelde wereld die spelers kunnen joinen en waarvan de world-state ook na het verlaten van een sessie behouden blijft. De huidige code ondersteunt al kamers met maximaal 12 spelers via peer-to-peer, de Claude-room en BroadcastChannel, maar heeft geen eigen server of persistente world-state. Hiervoor is nog een gezaghebbende backend en synchronisatie van wereld- en spelerstatus nodig; dit is dus nog niet werkend.
 
 ## Bekende beperkingen en ideeën
 
