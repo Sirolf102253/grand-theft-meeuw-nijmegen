@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.10.0 — 2026-12-21
+## 1.11.0 — 2026-12-21
 
 ### Een eigen server
 
@@ -8,6 +8,15 @@
 - Geld dat iemand laat vallen, blijft liggen als die speler weggaat. Wie later binnenkomt, ziet het ook.
 - Online bewaren: je spel gaat elke minuut naar de server, onder een herstelcode in het menu. Met die code speel je op een ander apparaat verder, ook als het eerste uit staat.
 - Rijkste meeuwen aller tijden: een ranglijst van het hoogste saldo dat ooit online bewaard is.
+
+## 1.10.0 — 2026-12-21
+
+### Dorpsfacties en ontgrendelbare fast travel
+
+- Zes nieuwe dorpsfacties: de Lentse Brugwachters, Oosterhoutse Knooppunters, Elsterse Appelaars, Beuningse Baksteencowboys, Wijchense Kasteelgeesten en Persingse Polderpiraten. Elk met drie leden, eigen klussen en rivallen.
+- Nieuwe spellen starten met alleen Jelmers huis en Lijsterbesstraat 111 als fast-travel- en startlocatie.
+- Ontdek plekken binnen 160 meter te voet of met een voertuig om ze blijvend te ontgrendelen. Ontgrendelingen gaan mee bij Spel overzetten.
+- De kaart teleporteert niet meer willekeurig; gebruik **Ga naar** voor ontgrendelde plekken. Bestaande spellen zonder reisprogressie krijgen eenmalig alle plekken.
 
 ## 1.9.0 — 2026-12-21
 

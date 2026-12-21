@@ -1,13 +1,22 @@
-export const GAME_VERSION = '1.10.0';
+export const GAME_VERSION = '1.11.0';
 
 export const CHANGELOG = [
   {
-    version: '1.10.0', date: '2026-12-21', title: 'Een eigen server',
+    version: '1.11.0', date: '2026-12-21', title: 'Een eigen server',
     changes: [
       'Samen spelen loopt nu ook via een eigen server. Vrienden vinden elkaar sneller, ook achter strenge wifi, en de server beslist wie geld op straat als eerste oppakt.',
       'Geld dat iemand laat vallen, blijft liggen als die speler weggaat. Wie later binnenkomt, ziet het ook.',
       'Online bewaren: je spel gaat elke minuut naar de server, onder een herstelcode in het menu. Met die code speel je op een ander apparaat verder, ook als het eerste uit staat.',
       'Rijkste meeuwen aller tijden: een ranglijst van het hoogste saldo dat ooit online bewaard is.',
+    ],
+  },
+  {
+    version: '1.10.0', date: '2026-12-21', title: 'Dorpsfacties en ontgrendelbare fast travel',
+    changes: [
+      'Zes nieuwe dorpsfacties: de Lentse Brugwachters, Oosterhoutse Knooppunters, Elsterse Appelaars, Beuningse Baksteencowboys, Wijchense Kasteelgeesten en Persingse Polderpiraten. Elk met drie leden, eigen klussen en rivallen.',
+      'Nieuwe spellen starten met alleen Jelmers huis en Lijsterbesstraat 111 als fast-travel- en startlocatie.',
+      'Ontdek plekken binnen 160 meter te voet of met een voertuig om ze blijvend te ontgrendelen. Ontgrendelingen gaan mee bij Spel overzetten.',
+      'De kaart teleporteert niet meer willekeurig; gebruik Ga naar voor ontgrendelde plekken. Bestaande spellen zonder reisprogressie krijgen eenmalig alle plekken.',
     ],
   },
   {

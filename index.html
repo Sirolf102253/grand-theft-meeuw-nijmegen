@@ -384,8 +384,8 @@ body.touch .kb{display:none}
   <div id="krantNews"></div>
   <div class="krantCols"><section><h4>Het weer</h4><p id="krantWeather"></p><h4>Feiten &amp; records</h4><ul id="krantFacts"></ul></section><section><h4>Kleintjes</h4><div id="krantAds"></div></section></div>
 </div></div>
-<div class="panel" id="goto"><div class="card"><button class="close" aria-label="Sluiten">✕</button><h2>Ga naar</h2><div id="gotoList"></div></div></div>
-<div class="panel" id="map"><div class="card"><button class="close" aria-label="Sluiten">✕</button><h2>Kaart</h2><p style="margin:-6px 0 8px;opacity:.8">Zoom in om alle winkels en cafés te zien. Sleep om te schuiven, tik ergens om erheen te gaan.</p>
+<div class="panel" id="goto"><div class="card"><button class="close" aria-label="Sluiten">✕</button><h2>Ga naar</h2><p id="gotoHint" class="hint"></p><div id="gotoList"></div></div></div>
+<div class="panel" id="map"><div class="card"><button class="close" aria-label="Sluiten">✕</button><h2>Kaart</h2><p style="margin:-6px 0 8px;opacity:.8">Zoom in om alle winkels en cafés te zien. Sleep om te schuiven. Reis via Ga naar naar een ontgrendelde plek.</p>
   <div id="mapBar"><input id="mapSearch" type="search" placeholder="Zoek een winkel: Kruidvat, bakker, fietsenmaker…" autocomplete="off"><select id="mapFilter" aria-label="Filter winkels"><option value="all">Alle winkels</option><option value="buyable">Met assortiment</option><option value="food">Eten &amp; drinken</option><option value="sport">Sport &amp; fiets</option><option value="auto">Auto &amp; service</option><option value="style">Kleding &amp; accessoires</option><option value="collect">Verzamelen</option><option value="weapons">Wapens &amp; feest</option></select><button id="mapIn" aria-label="Inzoomen">+</button><button id="mapOut" aria-label="Uitzoomen">−</button><button id="mapHere">⌖ Hier</button><button id="mapAll">Alles</button><span id="mapScale"></span></div>
   <div id="mapResults"></div>
   <div id="mapWrap"><canvas id="mapCanvas"></canvas></div></div></div>
@@ -455,7 +455,7 @@ body.touch .kb{display:none}
 
 <div class="panel" id="changelog" role="dialog" aria-modal="true" aria-labelledby="changelogTitle"><div class="card menu"><button class="close" aria-label="Sluiten">✕</button>
   <h2 id="changelogTitle">Versie & changelog</h2>
-  <p class="note">Grand Theft Meeuw Nijmegen · <strong id="changelogVersion">Versie 1.10.0</strong></p>
+  <p class="note">Grand Theft Meeuw Nijmegen · <strong id="changelogVersion">Versie 1.11.0</strong></p>
   <div id="changelogContent"></div>
 </div></div>
 <div class="panel" id="newGameConfirm" role="dialog" aria-modal="true" aria-labelledby="newGameTitle"><div class="card menu">
@@ -485,7 +485,7 @@ body.touch .kb{display:none}
   </section>
   <label class="sel">Startlocatie <select id="newGamePlace"></select></label>
   <button id="beginNewGame" class="big on">Start met mijn character</button>
-  <p class="hint">Je begint lopend bij het Valkhof of op je gekozen plek. Met <kbd>H</kbd> of via het menu open je de besturing.</p>
+  <p class="hint">Je begint lopend bij een safe house of op een ontgrendelde plek. Met <kbd>H</kbd> of via het menu open je de besturing.</p>
 </div></div>
 
 <div id="noGL"><div><h2 style="font:800 34px 'Barlow Condensed',system-ui">Geen 3D beschikbaar</h2><p>Deze browser kan geen WebGL tonen. Probeer een recente Chrome, Edge, Firefox of Safari, of zet hardwareversnelling aan.</p></div></div>
@@ -557,7 +557,7 @@ body.touch .kb{display:none}
       <button id="installStart" type="button">📲 Op startscherm zetten</button>
       <button id="transferStart" type="button">📱➜💻 Spel overzetten</button>
     </div>
-    <div id="releaseInfo"><span id="gameVersion">Versie 1.10.0</span><button id="changelogBtn" type="button">Bekijk changelog</button></div>
+    <div id="releaseInfo"><span id="gameVersion">Versie 1.11.0</span><button id="changelogBtn" type="button">Bekijk changelog</button></div>
     <div id="picks"></div>
     <div id="src">Bronnen: AHN, 3D BAG, BRT TOP10NL, CBS, PDOK luchtfoto, © OpenStreetMap-bijdragers</div>
   </div>

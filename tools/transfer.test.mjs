@@ -4,13 +4,14 @@ import { packSave, unpackSave, applySave, readPlace, readSave, describeSave, new
 import { ONLINE_KEY } from '../js/online.js';
 
 const store = (o = {}) => { const m = new Map(Object.entries(o)); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k), keys: () => [...m.keys()].sort() }; };
-const phone = () => store({ nijmegen3d: '{"clock":21.5,"quality":0.6,"sound":false,"skin":"nec"}', 'nijmegen3d.intro': 'seen', 'nijmegen3d.money': '1234', 'nijmegen3d.wapens': '["gladius","discodel"]', 'nijmegen3d.quests': '["huulbessem"]', 'nijmegen3d.safehouse': 'jelmer', 'nijmegen3d.mp': '{"name":"Zoë ✚"}', ander: 'blijft hier' });
+const phone = () => store({ nijmegen3d: '{"clock":21.5,"quality":0.6,"sound":false,"skin":"nec"}', 'nijmegen3d.intro': 'seen', 'nijmegen3d.money': '1234', 'nijmegen3d.wapens': '["gladius","discodel"]', 'nijmegen3d.quests': '["huulbessem"]', 'nijmegen3d.safehouse': 'jelmer', 'nijmegen3d.reizen': '["safe-house-jelmers-huis","valkhof"]', 'nijmegen3d.mp': '{"name":"Zoë ✚"}', ander: 'blijft hier' });
 
 test('a game moves whole from phone to pc', async () => {
   const text = await packSave(phone(), { x: 12080, z: 10180, h: 1 }), pc = store({ nijmegen3d: '{"quality":1}', 'nijmegen3d.money': '5', 'nijmegen3d.loot': '{"oud":1}', los: 'x' });
   const save = await unpackSave('https://voorbeeld.nl/spel/#spel=' + text);
   applySave(pc, save);
   assert.equal(pc.getItem('nijmegen3d.money'), '1234'); assert.equal(pc.getItem('nijmegen3d.wapens'), '["gladius","discodel"]'); assert.equal(pc.getItem('nijmegen3d.safehouse'), 'jelmer');
+  assert.deepEqual(JSON.parse(pc.getItem('nijmegen3d.reizen')), ['safe-house-jelmers-huis', 'valkhof']);
   assert.equal(JSON.parse(pc.getItem('nijmegen3d.mp')).name, 'Zoë ✚');
   assert.equal(pc.getItem('nijmegen3d.loot'), null, 'nothing of the old game stays behind'); assert.equal(pc.getItem('los'), 'x'); assert.equal(pc.getItem('ander'), null);
   assert.deepEqual(JSON.parse(pc.getItem('nijmegen3d')), { clock: 21.5, skin: 'nec', quality: 1 }, 'picture and sound belong to the device');

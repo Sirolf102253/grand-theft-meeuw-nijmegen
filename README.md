@@ -5,7 +5,7 @@ Een open-world browsergame van Nijmegen en omstreken, in de geest van GTA maar d
 - Gebied: 17 × 17 km, RD x 176000–193000 en y 422000–439000.
 - Techniek: Three.js r170 via een importmap, ES-modules zonder build-stap. De speler en auto gebruiken GLB-modellen uit Blender met een procedurele fallback. Alle geluid wordt met Web Audio gemaakt, er zijn geen geluidsbestanden.
 - Taal van het spel: Nederlands, met een vleugje Nimweegs.
-- Actuele release: **1.10.0**; zie [CHANGELOG.md](CHANGELOG.md) voor de wijzigingen.
+- Actuele release: **1.11.0**; zie [CHANGELOG.md](CHANGELOG.md) voor de wijzigingen.
 
 ## Inhoud
 
@@ -39,7 +39,7 @@ python3 -m http.server 8000
 
 Op een telefoon zet je het spel op je startscherm met de knop **📲 Op startscherm zetten** op het openingsscherm of in het menu. In Chrome en op Android vraagt de browser het dan zelf; op iPhone en iPad legt het spel uit hoe het via Delen werkt. Het spel start daarna schermvullend, met een eigen icoon. `manifest.webmanifest`, de iconen en de service worker (`sw.js`, die code altijd eerst vers ophaalt) staan naast `index.html`.
 
-Het introscherm laat je in het centrum beginnen, of op een van de plekken onder "Of begin bij". Nieuwe spelers krijgen eerst de korte intro over de beet van een radioactieve meeuw. Bestaande spelers kunnen met **Doorgaan** verder spelen. Via **Nieuwe game**, op het title screen of in het menu, wis je na bevestiging je geld, gekochte skins, wapens, upgrades (inclusief RU-skills), accessoires, verzamelitems, klussen, kruisjes, friet, records, bendereputatie, safe houses en gevonden gym-geheimen; je instellingen, multiplayerinstellingen en je zelfgemaakte character blijven bewaard. In de intro maak je met **Maak je character** je eigen shirt, broek, huidskleur, haarkleur en kapsel, met een live voorbeeld. De standaardoutfit is **Nijmeegs blauw**. Met **Startlocatie** kies je waar je lopend begint: standaard bij het Valkhof, op een van de bekende plekken in Nijmegen en omstreken, of op een verrassingslocatie.
+Het introscherm laat je bij een safe house beginnen, of op een ontgrendelde plek onder "Of begin bij". Nieuwe spelers krijgen eerst de korte intro over de beet van een radioactieve meeuw. Bestaande spelers kunnen met **Doorgaan** verder spelen. Via **Nieuwe game**, op het title screen of in het menu, wis je na bevestiging je geld, gekochte skins, wapens, upgrades (inclusief RU-skills), accessoires, verzamelitems, klussen, kruisjes, friet, records, bendereputatie, safe houses en gevonden gym-geheimen; je instellingen, multiplayerinstellingen en je zelfgemaakte character blijven bewaard. In de intro maak je met **Maak je character** je eigen shirt, broek, huidskleur, haarkleur en kapsel, met een live voorbeeld. De standaardoutfit is **Nijmeegs blauw**. Met **Startlocatie** kies je waar je lopend begint: standaard bij een safe house, op een ontgrendelde plek of op een verrassingslocatie binnen je ontgrendelde plekken.
 
 ### Je spel overzetten naar een ander apparaat
 
@@ -72,7 +72,7 @@ Slepen is rondkijken, scrollen of knijpen is zoomen.
 
 **Camera.** C wisselt tussen achtervolgen, dichtbij, hoog overzicht en eerste persoon. In eerste persoon zie je je knuist of wapen rechtsonder. In voertuigen zit je achter het stuur of in de cockpit. Met een wapen verschijnt een **vizier**, dat rood kleurt als je iemand raakt. Met een pistool, het frikandelkanon of de discodel schuift de achtervolgcamera over je rechterschouder, met het vizier voor je uit.
 
-**Kaart.** M, of tik op de minimap. Zoom in met scrollen, knijpen of de knoppen + en −; ⌖ Hier zoomt in op waar je bent, Alles toont het hele gebied. Sleep om te schuiven, tik ergens om erheen te springen. Ingezoomd staan alle ruim 2000 winkels, cafés en restaurants uit OpenStreetMap met een icoon op de kaart, en met hun naam waar die past; de klassieke cafés in geel. Met het zoekveld vind je een winkel op naam of soort ("Kruidvat", "bakker", "fietsenmaker"): de dichtstbijzijnde eerst, met de afstand.
+**Kaart.** M, of tik op de minimap. Zoom in met scrollen, knijpen of de knoppen + en −; ⌖ Hier zoomt in op waar je bent, Alles toont het hele gebied. Sleep om te schuiven. Reizen doe je via **Ga naar** naar een ontgrendelde plek. Ingezoomd staan alle ruim 2000 winkels, cafés en restaurants uit OpenStreetMap met een icoon op de kaart, en met hun naam waar die past; de klassieke cafés in geel. Met het zoekveld vind je een winkel op naam of soort ("Kruidvat", "bakker", "fietsenmaker"): de dichtstbijzijnde eerst, met de afstand.
 
 ## Gameplay
 
@@ -95,7 +95,7 @@ Je begint lopend. Voertuigen vind je, steel je of koop je:
 
 De bendes **Rooie Dorp**, **Wolfskuil Bende** en **Kakkersbende Heilig Landstichting** hebben elk een gekleurd territorium, een eigen motto en drie benoemde NPC's. Jeffrey, Jerry en Rickey zijn onder meer in het Rooie Dorp te vinden. Loop dichtbij een lid en druk op **F** (of **In/Uit**) voor een dialoog. Praten geeft +2 reputatiepunten, hoogstens één keer per minuut per lid (tot 100); een lid raken kost 12 punten. De schaal loopt van -100 tot 100 en wordt in `nijmegen3d.gangs` bewaard. Leden spawnen alleen in de buurt en verdwijnen weer als je ver weg bent, zodat ze de gewone voetgangerspopulatie niet opblazen.
 
-Daar komen drie fictieve wijkbendes bij: de **Dukenburgse Duivers** in **Dukenburg** (Sem, Moos en Yori), de **Lindenbergse Lintjes** bij **De Lindenberg** (Lotte, Bram en Noor) en de **Goffertse Grijpers** rond het **Goffertstadion** (Ties, Fien en Mo). Zo zijn er zes bendes met achttien benoemde leden in verschillende wijken. Nieuwe territoria krijgen automatisch een eigen marker, snel-reisplek, dialoog en afzonderlijk bewaarde reputatie.
+Daar komen negen fictieve wijk- en dorpsbendes bij. Naast de **Dukenburgse Duivers**, **Lindenbergse Lintjes** en **Goffertse Grijpers** zijn dat de **Lentse Brugwachters**, **Oosterhoutse Knooppunters**, **Elsterse Appelaars**, **Beuningse Baksteencowboys**, **Wijchense Kasteelgeesten** en **Persingse Polderpiraten**. Zo zijn er twaalf bendes met 36 benoemde leden in Nijmeegse wijken en omliggende dorpen. Nieuwe territoria krijgen automatisch een eigen marker, dialoog en afzonderlijk bewaarde reputatie; hun fast-travelplek ontgrendel je door het gebied te bezoeken.
 
 **Klussen.** Een lid biedt je bij een gesprek een klus aan; praat binnen 20 seconden nog een keer om hem aan te nemen. De **fixer** laat je spullen halen (€ 70), de **uitkijk** laat je stickers plakken (€ 80) of meelopen op patrouille (€ 90), en de **baas** laat je rivalen verjagen (€ 130) of iets terugpikken bij een andere bende (€ 160). Vanaf 25 reputatie krijg je een vijfde meer. Bij -25 of lager krijg je geen werk meer, tot je bij de baas voor € 75 een krat bier koopt.
 
@@ -104,6 +104,8 @@ Daar komen drie fictieve wijkbendes bij: de **Dukenburgse Duivers** in **Dukenbu
 **Invasies.** Om de zeven tot twaalf minuten (de eerste keer iets eerder) trekt een bende op naar een ander gebied, bij voorkeur waar jij bent. Vijf tegen vijf; wie je slaat, bepaalt wie je helpt. Minstens twee rake klappen voor de winnaar leveren € 100 en reputatie op. Winnen de aanvallers, dan houden ze het gebied een kwartier speeltijd bezet. Eerder terugpakken kan met een klus van een van de oorspronkelijke leden (€ 200). Gevechten waar je niet bij bent, worden met een kans van 40% door de aanvallers gewonnen.
 
 **Jelmers huis** en **Lijsterbesstraat 111** zijn safe houses. Jelmers huis is bewust een **fictieve locatie in de Wolfskuil**, omdat er geen adres voor die Jelmer is opgegeven; Lijsterbesstraat 111 gebruikt het opgegeven adres in Hengstdal. Met **F** bij de marker rust je, herstel je energie, wis je wantedsterren, sla je je voortgang op en stel je het safe house in als respawnpunt. Een multiplayer-respawn en een volgende browsersessie gebruiken die gegevens. Beide locaties staan als **Safe house** in **Ga naar**, bij de startlocaties en op de minimap en grote kaart; bendes staan er eveneens.
+
+**Fast travel ontgrendelen.** Een nieuwe game start met alleen de twee safe houses in **Ga naar** en bij de startlocaties. Kom binnen 160 meter van een andere plek te voet of met een voertuig; dan wordt die plek blijvend ontgrendeld als fast-travel- en startlocatie, tot je een nieuwe game start. De voortgang staat in `nijmegen3d.reizen` en gaat mee met **Spel overzetten**. Bestaande spellen zonder deze sleutel krijgen bij de update eenmalig alle plekken. De kaart heeft geen willekeurige teleport meer; **Ga naar** bij een medespeler blijft wel werken.
 
 ### Radio, krant, stunts en boetes
 
@@ -132,7 +134,7 @@ Op elke even speldag, in vaste volgorde: **Dag van Gladiolen**, **Arnhem op bezo
 
 ### Release-informatie
 
-Het openingsscherm toont **Versie 1.10.0**. De knop **Bekijk changelog** opent het releasepaneel, ook terwijl de wereld nog laadt; in het menu staat **Versie & changelog**. Dezelfde release-informatie staat in `js/release.js` en `CHANGELOG.md`.
+Het openingsscherm toont **Versie 1.11.0**. De knop **Bekijk changelog** opent het releasepaneel, ook terwijl de wereld nog laadt; in het menu staat **Versie & changelog**. Dezelfde release-informatie staat in `js/release.js` en `CHANGELOG.md`.
 
 ### RU-studie en gymnasium-geheimen
 
@@ -419,6 +421,7 @@ Alles in `js/`, zonder bundler:
 | `windmills.js` | de drie windturbines op de windmolen-POI's, met mast, gondel en automatisch draaiende wieken |
 | `game.js` | de spellaag: lopen (`Walker`), fiets, voetgangers en de Nuilert, verkeer, geparkeerde en dealerauto's, politie, treinen en bussen met echte stations en haltes, klussen, spuiterijen, kruisjes, badeend en meeuwen |
 | `gangData.js` | bendes, leden, territoria, safe houses, reputatie-helpers en opslagkeys |
+| `travelData.js` | plaats-ID's, ontdekkingsafstand en het filteren en valideren van ontgrendelde reisplekken |
 | `extras.js` | radio-knop, krant, schansen, flitspalen, boa, parkeren en pimpen |
 | `extrasData.js` | zenders, krantenkoppen, schansen, boetes en prijzen (zonder browser te testen) |
 | `sides.js`, `sidesData.js` | café, darts, kapper, panden, valkenier en geheimen; gegevens zonder browser te testen |
@@ -453,13 +456,13 @@ Een paar dingen die handig zijn om te weten:
 - **Hoogte en natuurkunde.** `World.surfaceAt(x, z, yMax)` geeft het hoogste rijdbare oppervlak onder `yMax`. Dat is het terrein of een brugdek; waar decks overlappen wint het dek dat het dichtst bij je hoogte ligt. Extra vloeren, zoals de galerij van de Marikenstraat, voeg je toe met `World.addDeck`.
 - **BGT-ondergrond.** Binnen de gebieden uit `surf/index.json` tekent `buildRoads` geen wegstroken, stoepen en bermen voor wegen op maaiveldniveau. De BGT-vlakken (`buildSquares`) nemen het over, met stoepranden. De hartlijnen blijven voor verkeer, voetgangers en de markeringen op grote wegen.
 - **Doorgangen.** `WALKWAYS` in `world.js` maakt gebouwen begaanbaar langs een lijn (zoals de stationshal); de camera blijft daar binnen in de gang.
-- **Opslag.** Geld, records, wapens, klussen, instellingen en je naam staan in `localStorage` onder `nijmegen3d.*`. Upgrades (inclusief RU-skills), gekochte en actieve accessoires en verzamelitems staan samen in `nijmegen3d.shop`; gevonden gym-geheimen staan in `nijmegen3d.campus`. Bendereputatie staat in `nijmegen3d.gangs`, gedane bendeklussen en bezette gebieden in `nijmegen3d.bendewerk`, dagteller, radiozender, krant, stunts, pimpwerk, afgeronde gebeurtenissen, panden, kapsel en geheimen in `nijmegen3d.extras`, het actieve safe house in `nijmegen3d.safehouse` en de safe-house-resume in `nijmegen3d.resume`. De herstelcode van online bewaren staat in `nijmegen3d.online`; die hoort bij het apparaat en gaat niet mee met een code of link van Spel overzetten.
+- **Opslag.** Geld, records, wapens, klussen, instellingen en je naam staan in `localStorage` onder `nijmegen3d.*`. Upgrades (inclusief RU-skills), gekochte en actieve accessoires en verzamelitems staan samen in `nijmegen3d.shop`; gevonden gym-geheimen staan in `nijmegen3d.campus`. Bendereputatie staat in `nijmegen3d.gangs`, gedane bendeklussen en bezette gebieden in `nijmegen3d.bendewerk`, dagteller, radiozender, krant, stunts, pimpwerk, afgeronde gebeurtenissen, panden, kapsel en geheimen in `nijmegen3d.extras`, het actieve safe house in `nijmegen3d.safehouse`, de safe-house-resume in `nijmegen3d.resume` en ontgrendelde reisplekken in `nijmegen3d.reizen`. De herstelcode van online bewaren staat in `nijmegen3d.online`; die hoort bij het apparaat en gaat niet mee met een code of link van Spel overzetten.
 
 ## Ontwikkelen en testen
 
 - Lokaal serveren met `python3 -m http.server` in de hoofdmap.
 - Testen gaat met Playwright en Chromium (SwiftShader). `window.nijmegen` geeft toegang tot `teleport`, `setMode`, `world`, `game`, `gangs`, `campus`, `veh`, `renderer` en meer.
-- De bruggenerator, Rode Dorp-winkels, bende-data, safe houses, reputatie, release-data en campus-data test je zonder extra packages met `node --test tools/*.test.mjs`.
+- De bruggenerator, Rode Dorp-winkels, bende-data, safe houses, reputatie, reisprogressie, release-data en campus-data test je zonder extra packages met `node --test tools/*.test.mjs`.
 - Genereer de speler- en automodellen opnieuw met Blender 4.2 of nieuwer: `blender -b -P tools/create_models.py`. Het script schrijft `assets/models/player.glb` en `assets/models/car.glb`; Blender is alleen voor het genereren nodig, niet om te spelen.
 - De startknop pulseert; klik hem in tests met `{ force: true }`.
 - De serverregels (codes, kamers, drops, saves lezen) test je met `node --test tools/server.test.mjs`.
