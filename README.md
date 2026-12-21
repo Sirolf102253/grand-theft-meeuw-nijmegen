@@ -19,7 +19,8 @@ Een open-world browsergame van Nijmegen en omstreken, in de geest van GTA maar d
 9. [Code](#code)
 10. [Ontwikkelen en testen](#ontwikkelen-en-testen)
 11. [Uitrollen](#uitrollen)
-12. [Bekende beperkingen en ideeën](#bekende-beperkingen-en-ideeën)
+12. [Roadmap](#roadmap)
+13. [Bekende beperkingen en ideeën](#bekende-beperkingen-en-ideeën)
 
 ## Spelen
 
@@ -53,7 +54,7 @@ Het introscherm laat je in het centrum beginnen, of op een van de plekken onder 
 | Meeuw | Spatie flappen, sturen als het vliegtuig, landen op daken kan; vliegen verbruikt energie en rust herstelt die | joystick, Snel, Flap |
 | Slaan en wapens | G slaan of het wapen gebruiken, X wisselen | Slaan, tik op het wapen |
 | Eerste persoon | C tot "Eerste persoon", klik voor muisbesturing (Esc laat los), W/S lopen, A/D zijwaarts | sleep om rond te kijken |
-| Overal | F instappen, stelen, kopen of uitstappen; I of Rugzak: inventory; 4 of de knop Meeuw: meeuw worden en terug; J klussen; M kaart; N naar het volgende dagdeel; B weer; C camera; R terugzetten; T toeter (te voet: mannenstem “Hé, jong!”); V geluid; H hulp; Esc menu | knoppen bovenin en rechts |
+| Overal | F instappen, stelen, kopen, studeren, gym-geheimen onderzoeken of uitstappen; I of Rugzak: inventory; 4 of de knop Meeuw: meeuw worden en terug; J klussen; M kaart; N naar het volgende dagdeel; B weer; C camera; R terugzetten; T toeter (te voet: mannenstem “Hé, jong!”); V geluid; H hulp; Esc menu | knoppen bovenin en rechts |
 
 Slepen is rondkijken, scrollen of knijpen is zoomen.
 
@@ -79,6 +80,20 @@ Je begint lopend. Voertuigen vind je, steel je of koop je:
 - **Zonnekarretje.** Op de Lange Hezelstraat rijdt een kleine zonnetrein met een voorwagen, twee wagonnetjes en blauwe zonnepanelen langzaam heen en weer. Het is geïnspireerd op de historische zonne-pendel voor de Oude Stad en is te vinden via **Ga naar** en het ☀️-icoon op de minimap.
 - **Windmolens.** Op de drie windmolen-POI's uit de kaartdata staan nu herkenbare windturbines met een betonnen voet, een 34 meter hoge mast, gondel en drie draaiende wieken van 12 meter. Je vindt ze bij Beuningen, Persingen/Scherpenhuizen en Valburg/Homoet; de wieken draaien automatisch mee met de game-loop.
 - **Meeuw.** Je kunt een meeuw worden met de knop Meeuw of toets 4. Vliegen verbruikt de meeuwenergiemeter; flappen en versnellen kosten extra. Op de grond en tijdens het lopen laadt de meter weer op. Bij 0% forceert de meeuw een landing en moet je tot minimaal 25% rusten voordat je weer kunt vertrekken.
+
+### RU-studie en gymnasium-geheimen
+
+Bij de **Radboud Universiteit** staat een 🎓 studiepui bij het Erasmusgebouw. Met **F** of **In/Uit** open je **Studie & skills** en koop je drie eenmalige colleges. De RU-pui staat ook in **Ga naar**, op de minimap en op de grote kaart.
+
+| College | Prijs | Permanent effect |
+|---|---:|---|
+| Studentenconditie | € 120 | 10% sneller lopen en rennen; stapelt met sportschoenen. |
+| Focus & planning | € 160 | Nieuwe energie-items uit eten en drinken werken 25% langer. |
+| Meeuwkunde | € 220 | Maximaal 25 extra meeuwenergie en 25% sneller opladen tijdens rust. |
+
+De skills worden als upgrades in `nijmegen3d.shop` bewaard en blijven na een reload actief. Een nieuwe game wist ze weer.
+
+Rond het **Stedelijk Gymnasium** — de school aan de Kronenburgersingel, niet een fitnessgym — zijn drie easter eggs verstopt: de oude **steen bij de entree**, de **eerste fiets** in de stalling en het papier bij de **laatste fiets**. Loop dichtbij en gebruik **F** om ze te onderzoeken. Elke vondst geeft een eigen verhaal, een eenmalige geldbeloning en een verzamelitem; opnieuw interacteren geeft geen dubbele beloning. De geheimen staan bewust niet als iconen op de kaart. Het gymnasium zelf is wel als snel reisdoel toegevoegd. Gevonden geheimen worden in `nijmegen3d.campus` bewaard en een nieuwe game wist ook deze voortgang.
 
 ### Klussen (J)
 
@@ -341,6 +356,8 @@ Alles in `js/`, zonder bundler:
 | `main.js` | opstarten en laden, renderer, lucht en dag/nacht, weer, besturing (toetsenbord en touch), camera (ook eerste persoon, met wapen in beeld en vizier), HUD, minimap en kaart, menu's, inventory en lootverkoop, plekken (`PLACES`), aanlegplaatsen, vliegveld, helipad, arrestatie |
 | `world.js` | terreinraster, tegels streamen, gebouwen met de gevelshader en contactschaduw, bomen, wegen, bruggen en decks, water, gedeelde winkelgeometrie en vrije-toegangsqueries, winkelpuien en terrassen, BGT-ondergrond met stoepranden, natuurkunde-queries (`surfaceAt`, `holdDeck`, `passable`, `roadNear`) |
 | `landmarks.js` | de handgemaakte gebouwen en hun zones |
+| `campusData.js` | RU-studiepui, skilldefinities, gedeelde gymnasiumlayout en easter-egg-data |
+| `campus.js` | studie- en gymmarkers, nabijheidsdetectie, eenmalige vondsten en campusopslag |
 | `windmills.js` | de drie windturbines op de windmolen-POI's, met mast, gondel en automatisch draaiende wieken |
 | `game.js` | de spellaag: lopen (`Walker`), fiets, voetgangers en de Nuilert, verkeer, geparkeerde en dealerauto's, politie, treinen en bussen met echte stations en haltes, klussen, spuiterijen, kruisjes, badeend en meeuwen |
 | `vehicles.js` | auto (met schade), vliegtuig, boot, meeuw, traumaheli en politieheli |
@@ -365,13 +382,13 @@ Een paar dingen die handig zijn om te weten:
 - **Hoogte en natuurkunde.** `World.surfaceAt(x, z, yMax)` geeft het hoogste rijdbare oppervlak onder `yMax`. Dat is het terrein of een brugdek; waar decks overlappen wint het dek dat het dichtst bij je hoogte ligt. Extra vloeren, zoals de galerij van de Marikenstraat, voeg je toe met `World.addDeck`.
 - **BGT-ondergrond.** Binnen de gebieden uit `surf/index.json` tekent `buildRoads` geen wegstroken, stoepen en bermen voor wegen op maaiveldniveau. De BGT-vlakken (`buildSquares`) nemen het over, met stoepranden. De hartlijnen blijven voor verkeer, voetgangers en de markeringen op grote wegen.
 - **Doorgangen.** `WALKWAYS` in `world.js` maakt gebouwen begaanbaar langs een lijn (zoals de stationshal); de camera blijft daar binnen in de gang.
-- **Opslag.** Geld, records, wapens, klussen, instellingen en je naam staan in `localStorage` onder `nijmegen3d.*`. Upgrades, gekochte en actieve accessoires en verzamelitems staan samen in `nijmegen3d.shop`.
+- **Opslag.** Geld, records, wapens, klussen, instellingen en je naam staan in `localStorage` onder `nijmegen3d.*`. Upgrades (inclusief RU-skills), gekochte en actieve accessoires en verzamelitems staan samen in `nijmegen3d.shop`; gevonden gym-geheimen staan in `nijmegen3d.campus`.
 
 ## Ontwikkelen en testen
 
 - Lokaal serveren met `python3 -m http.server` in ``.
-- Testen gaat met Playwright en Chromium (SwiftShader). `window.nijmegen` geeft toegang tot `teleport`, `setMode`, `world`, `game`, `veh`, `renderer` en meer.
-- De bruggenerator en de Rode Dorp-winkels test je zonder extra packages met `node --test tools/*.test.mjs`.
+- Testen gaat met Playwright en Chromium (SwiftShader). `window.nijmegen` geeft toegang tot `teleport`, `setMode`, `world`, `game`, `campus`, `veh`, `renderer` en meer.
+- De bruggenerator, Rode Dorp-winkels en campus-data test je zonder extra packages met `node --test tools/*.test.mjs`.
 - Genereer de speler- en automodellen opnieuw met Blender 4.2 of nieuwer: `blender -b -P tools/create_models.py`. Het script schrijft `assets/models/player.glb` en `assets/models/car.glb`; Blender is alleen voor het genereren nodig, niet om te spelen.
 - De startknop pulseert; klik hem in tests met `{ force: true }`.
 - Multiplayer test je met twee aparte browsercontexten (peer-to-peer over internet, binnen ongeveer 10 seconden verbonden), of met twee pagina's in één context (BroadcastChannel). `window.nijmegen.mp` en `window.nijmegen.weapons` zijn beschikbaar voor tests.
@@ -382,6 +399,11 @@ Een paar dingen die handig zijn om te weten:
 - **GitHub Pages:** de inhoud van `` wordt naar de repo `sirolf102253/grand-theft-meeuw-nijmegen` (branch `main`) gekopieerd.
 - **Artifact in Claude:** dezelfde bestanden. Het artifact declareert de `room`-capability als extra verbinding voor samen spelen.
 - **Vers verversen:** de service worker haalt HTML, JavaScript en modellen met `cache: 'no-store'` op, ruimt oude `gtm-shell`-caches op en ververst een bestaand venster eenmalig wanneer een nieuwe worker actief wordt. `meta.json` en `shops.json` worden bij het opstarten ook vers opgehaald. Een al openstaand Claude-artifact wordt niet automatisch door een GitHub Pages-deployment bijgewerkt; open voor de nieuwste release de GitHub Pages-versie.
+
+## Roadmap
+
+- **Meeuwpoepmechanic voor multiplayer (voorstel).** Als meeuw een gericht poep-projectiel uitwerpen om andere spelers te raken, met zichtbare trefferfeedback en gevalideerde multiplayer-hits. Dit is nog niet geïmplementeerd.
+- **Roadmap #22 — joinbaar persistent world (voorstel).** Een gedeelde wereld die spelers kunnen joinen en waarvan de world-state ook na het verlaten van een sessie behouden blijft. De huidige code ondersteunt al kamers met maximaal 12 spelers via peer-to-peer, de Claude-room en BroadcastChannel, maar heeft geen eigen server of persistente world-state. Hiervoor is nog een gezaghebbende backend en synchronisatie van wereld- en spelerstatus nodig; dit is dus nog niet werkend.
 
 ## Bekende beperkingen en ideeën
 

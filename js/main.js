@@ -12,7 +12,9 @@ import { Loot, LOOT_ITEMS } from './loot.js';
 import { itemsForShop, nearestShop, SHOP_GROUPS } from './shops.js';
 import { Quests } from './quests.js';
 import { Multiplayer } from './multiplayer.js';
-let weapons = null, quests = null, mp = null, loot = null;
+import { CampusSystem } from './campus.js';
+import { CAMPUS_STORAGE_KEY, RU_STUDY, GYM_LAYOUT } from './campusData.js';
+let weapons = null, quests = null, mp = null, loot = null, campus = null;
 import { Effects } from './effects.js';
 let effects;
 let windmills = null;
@@ -74,6 +76,7 @@ const HORSE_SPOTS = [
 const PLACES = [
   ['Waalbrug', 12470, 10035], ['Valkhof', 12290, 10075], ['Stevenskerk', 11765, 10112], ['Grote Markt', 11813, 10135], ['Station Nijmegen', 11058, 10596],
   ['De Oversteek', 10333, 9354], ['Spiegelwaal', 11296, 9181, 'boat'], ['Goffertpark', 9870, 12417], ['Radboud Campus', 11943, 13182],
+  ['RU — Studie & skills', RU_STUDY.x, RU_STUDY.z, 'foot'], ['Stedelijk Gymnasium', GYM_LAYOUT.entrance.x, GYM_LAYOUT.entrance.z, 'foot'],
   ['Rode Dorp (Esdoornplein)', RODE_DORP.x, RODE_DORP.z, 'foot'],
   ['Manege Brakkenstein', MANEGE.x, MANEGE.z, 'foot'],
   ['Zonnekarretje (Hezelstraat)', 11555, 10067.4, 'foot'],
@@ -633,13 +636,15 @@ function updateHud(dt) {
   else if (mode === 'bike' && Math.abs(veh.speed) < 2) hint = isTouch ? 'In/Uit: afstappen' : 'F: afstappen';
   else if (mode === 'foot') {
     const fx = veh.pos.x, fz = veh.pos.z;
+    const campusHint = campus?.hintAt(fx, fz, veh.pos.y, isTouch ? 'In/Uit' : 'F');
     const horse = nearestHorse(fx, fz, 4);
     const near = (parked && Math.hypot(vehicles.car.pos.x - fx, vehicles.car.pos.z - fz) < 5) || game.nearestTraffic(fx, fz, 6);
     const bike = (bikeParked && Math.hypot(vehicles.bike.pos.x - fx, vehicles.bike.pos.z - fz) < 3) || game.nearestCyclist(fx, fz, 4) || game.bikeRackNear(fx, fz, 6);
-    if (horse) hint = isTouch ? 'In/Uit: paard berijden' : 'F: paard berijden';
+    if (campusHint) hint = campusHint;
+    else if (horse) hint = isTouch ? 'In/Uit: paard berijden' : 'F: paard berijden';
     else if (near) hint = isTouch ? 'In/Uit: instappen' : 'F: instappen';
     else if (bike) hint = isTouch ? 'In/Uit: fiets pakken' : 'F: fiets pakken';
-    if (!near && !bike && !horse) {
+    if (!hint && !near && !bike && !horse) {
       const key = isTouch ? 'In/Uit' : 'F';
       const pc = game.nearestParked(fx, fz, 3.5);
       if (pc) hint = pc.dealer ? (game.money >= pc.price ? `${key}: kopen voor € ${pc.price}` : `€ ${pc.price} (te duur) · ${key}: stelen`) : `${key}: auto openbreken`;
@@ -648,7 +653,7 @@ function updateHud(dt) {
       else if (heliNear(fx, fz)) hint = heliShow.position.y - terrain.heightAt(fx, fz) > 6 ? `${key}: met de lift naar de traumaheli` : `${key}: in de heli`;
     }
     const ov = game.transitNear(fx, fz, 6);
-    if (ov) hint = isTouch ? `In/Uit: instappen in de ${ov.kind === 'train' ? 'trein' : 'bus'}` : `F: instappen in de ${ov.kind === 'train' ? 'trein' : 'bus'}`;
+    if (ov && !hint) hint = isTouch ? `In/Uit: instappen in de ${ov.kind === 'train' ? 'trein' : 'bus'}` : `F: instappen in de ${ov.kind === 'train' ? 'trein' : 'bus'}`;
   } else if (mode === 'boat') {
     hint = Math.abs(veh.speed) < 3 ? (isTouch ? 'In/Uit: aan wal' : 'F: aan wal') : '';
   } else if (mode === 'bird') {
@@ -700,6 +705,7 @@ function drawMinimap() {
   for (const q of quests?.dots(veh.pos.x, veh.pos.z, viewM * 0.7) || []) icons.push({ x: q.x, z: q.z, i: '❗' });
   for (const q of game?.transitDots(veh.pos.x, veh.pos.z, viewM * 0.7) || []) icons.push({ x: q.x, z: q.z, n: q.n, i: q.kind === 'train' ? '🚆' : '🚌' });
   for (const q of loot?.dots(veh.pos.x, veh.pos.z, viewM * 0.7) || []) icons.push(q);
+  for (const q of campus?.dots(veh.pos.x, veh.pos.z, viewM * 0.7) || []) icons.push(q);
   for (const q of mp?.dropDots() || []) icons.push(q);
   icons.push({ x: MANEGE.x, z: MANEGE.z, i: '🐴' });
   icons.push({ x: 11555, z: 10067.4, i: '☀️' });
@@ -837,6 +843,12 @@ function drawMap() {
     if (x >= 0 && y >= 0 && x <= W && y <= W) mapCtx.fillText('🚌', x, y);
   }
   for (const c of favCafes) if (span > 900 && shopMatchesMapFilter(c)) label('🍺 ' + c.n, X(c.x), Z(c.z), `700 ${12 * dpr}px Barlow, system-ui`, '#ffd400');
+  for (const q of campus?.mapDots() || []) {
+    const x = X(q.x), y = Z(q.z);
+    if (x < 0 || y < 0 || x > W || y > W) continue;
+    mapCtx.fillStyle = q.color; mapCtx.beginPath(); mapCtx.arc(x, y, 6 * dpr, 0, 7); mapCtx.fill();
+    if (span <= 5000) label(`${q.i} ${q.n}`, x, y - 12 * dpr, `700 ${11 * dpr}px Barlow, system-ui`, q.color);
+  }
   // a shop picked in the search: a yellow ring
   if (mapView.mark) {
     mapCtx.strokeStyle = '#ffd400'; mapCtx.lineWidth = 3 * dpr;
@@ -1060,6 +1072,8 @@ function toggleEnter() {
   }
   if (mode === 'foot') {
     const fx = foot.pos.x, fz = foot.pos.z;
+    const campusInteraction = campus?.nearestInteraction(fx, fz, foot.pos.y);
+    if (campusInteraction) { campus.interact(campusInteraction); return; }
     const horse = nearestHorse(fx, fz, 4);
     if (horse) { mountHorse(horse); return; }
     const ov = game.transitNear(fx, fz, 6);
@@ -1259,7 +1273,7 @@ const SKIN_KEY = 'nijmegen3d.skins';
 const CHARACTER_KEY = 'nijmegen3d.character';
 const DEFAULT_CHARACTER = Object.freeze({ shirt: '#1e5aa8', pants: '#172b4d', skin: '#e0b08f', hair: '#2a1d14', hairStyle: 'kort' });
 const SHOP_KEY = 'nijmegen3d.shop';
-const PROGRESS_KEYS = ['nijmegen3d.money', 'nijmegen3d.best', 'nijmegen3d.quests', 'nijmegen3d.kruisjes', 'nijmegen3d.wapens', 'nijmegen3d.loot', SKIN_KEY, SHOP_KEY];
+const PROGRESS_KEYS = ['nijmegen3d.money', 'nijmegen3d.best', 'nijmegen3d.quests', 'nijmegen3d.kruisjes', 'nijmegen3d.wapens', 'nijmegen3d.loot', SKIN_KEY, SHOP_KEY, CAMPUS_STORAGE_KEY];
 let hasExistingGame = false, needsIntro = false, introPlace = null, newGamePlaces = [];
 function storageGet(key) { try { return localStorage.getItem(key); } catch { return null; } }
 function storageSet(key, value) { try { localStorage.setItem(key, value); } catch {} }
@@ -1338,8 +1352,14 @@ function saveShopInventory() {
 }
 function syncPlayerEffects() {
   if (!game || !vehicles.foot || !vehicles.bike) return;
-  vehicles.foot.speedMultiplier = (ownedUpgrades.has('sports_shoes') ? 1.12 : 1) * (game.energyT > 0 ? 1.2 : 1);
+  const condition = ownedUpgrades.has('ru_conditie') ? 1.10 : 1;
+  vehicles.foot.speedMultiplier = condition * (ownedUpgrades.has('sports_shoes') ? 1.12 : 1) * (game.energyT > 0 ? 1.2 : 1);
   vehicles.bike.electricUpgrade = ownedUpgrades.has('ebike');
+  if (vehicles.bird) {
+    vehicles.bird.maxEnergy = 100 + (ownedUpgrades.has('ru_meeuw') ? 25 : 0);
+    vehicles.bird.energy = Math.min(vehicles.bird.energy, vehicles.bird.maxEnergy);
+    vehicles.bird.energyRegenMultiplier = ownedUpgrades.has('ru_meeuw') ? 1.25 : 1;
+  }
 }
 function syncAccessories() {
   if (!vehicles.foot || !vehicles.bike) return;
@@ -1410,7 +1430,7 @@ function itemStatus(item) {
   let text = `€ ${item.price}`, disabled = false;
   if (item.kind === 'skin' && owned) text = active ? 'Actief · geselecteerd' : 'In bezit · tik om te kiezen';
   else if (item.kind === 'weapon' && owned) text = active ? 'Actief · uitgerust' : 'In bezit · tik om uit te rusten';
-  else if (item.kind === 'upgrade' && owned) { text = 'In bezit · actief'; disabled = true; }
+  else if (item.kind === 'upgrade' && owned) { text = item.group === 'study' ? 'Studie afgerond · actief' : 'In bezit · actief'; disabled = true; }
   else if (item.kind === 'accessory' && owned) text = active ? 'Actief · tik om af te zetten' : 'In bezit · tik om te dragen';
   else if (item.kind === 'collectible' && owned) { text = 'In bezit · in je verzameling'; disabled = true; }
   else if (item.kind === 'energy' && active) text += ` · Actief: nog ${Math.ceil(game.energyT)} s`;
@@ -1451,8 +1471,16 @@ function renderShop() {
     return button;
   }) : [Object.assign(document.createElement('span'), { textContent: 'Geen items gevonden' })]));
 }
+function openStudyShop() {
+  currentShop = RU_STUDY.shop; shopQuery = ''; shopFilter = 'all';
+  $('shopSearch').value = '';
+  renderShop();
+  openPanel('shop');
+}
 function openNearbyShop() {
   if (mode !== 'foot') return false;
+  const interaction = campus?.nearestInteraction(veh.pos.x, veh.pos.z, veh.pos.y);
+  if (interaction?.kind === 'study') { openStudyShop(); return true; }
   const shop = nearestShop(world, veh.pos.x, veh.pos.z);
   if (!shop) return false;
   currentShop = shop; shopQuery = ''; shopFilter = 'all';
@@ -1480,7 +1508,7 @@ function buyShopItem(item) {
     toast(owned ? `${item.name} uitgerust` : `${item.name} gekocht en uitgerust voor € ${item.price}`);
   } else if (item.kind === 'upgrade') {
     ownedUpgrades.add(item.id); saveShopInventory(); syncPlayerEffects(); syncModeUI();
-    toast(`${item.name} gekocht en direct actief`);
+    toast(item.group === 'study' ? `${item.name} afgerond: je skill is direct actief` : `${item.name} gekocht en direct actief`);
   } else if (item.kind === 'accessory') {
     ownedAccessories.add(item.id);
     if (activeAccessories.has(item.id)) activeAccessories.delete(item.id); else activeAccessories.add(item.id);
@@ -1491,7 +1519,8 @@ function buyShopItem(item) {
     if (item.id === 'smartphone') renderMultiplayer();
     toast(`${item.name} toegevoegd aan je verzameling`);
   } else if (item.kind === 'energy') {
-    game.energyT = Math.min(180, game.energyT + item.duration); syncPlayerEffects();
+    const duration = item.duration * (ownedUpgrades.has('ru_focus') ? 1.25 : 1);
+    game.energyT = Math.min(180, game.energyT + duration); syncPlayerEffects();
     toast(`${item.name}: nog ${Math.ceil(game.energyT)} seconden energie`);
   } else if (item.kind === 'repair') {
     vehicles.car.repair();
@@ -1650,7 +1679,7 @@ function resetProgress() {
   game.reset();
   game.money = 0; game.fries = 0; game.busts = 0; game.friesBoost = false;
   game.saveMoney(); game.resetCrosses();
-  loot?.reset(); weapons.reset(); quests.reset(); syncWeapon();
+  loot?.reset(); weapons.reset(); quests.reset(); campus?.resetProgress(); syncWeapon();
   ownedSkins = new Set(['standaard', 'nec']);
   if (storageGet(CHARACTER_KEY)) ownedSkins.add('custom');
   saveSkins();
@@ -1974,6 +2003,17 @@ async function boot(saved) {
     weapons = new Weapons(game, scene, { ...sound, tone: (...a) => sound.tone(...a), burst: (...a) => sound.burst(...a), ding: () => sound.ding(), crash: (v) => sound.crash(v), tambourine: (v) => sound.tambourine?.(v) }, { toast, touch: isTouch });
     loot = new Loot(game, scene, sound, weapons, { toast, touch: isTouch, syncWeapon }); game.loot = loot;
     quests = new Quests(game, scene, sound, { toast, touch: isTouch }); game.quests = quests;
+    campus = new CampusSystem(game, scene, sound, {
+      onStudy: () => openStudyShop(),
+      onEgg: (egg, first) => {
+        if (first) {
+          game.money += egg.reward || 0; game.saveMoney();
+          if (egg.collectible) { ownedCollectibles.add(egg.collectible); saveShopInventory(); }
+        }
+        toast(`${egg.icon} ${egg.name}: ${egg.text}${first ? ` · Beloning: € ${egg.reward} + verzamelitem` : ' · Al eerder gevonden'}`, 7);
+        if (egg.id === 'gym_bell') { sound.bell?.(); sound.gull?.(); } else sound.ding();
+      },
+    });
     loadShopInventory();
     mp = new Multiplayer(scene, {
       toast,
@@ -2071,7 +2111,7 @@ async function boot(saved) {
       startPlaying();
     };
     window.claude?.hot?.snapshot?.(() => ({ mode, x: veh.pos.x, z: veh.pos.z, h: veh.heading, time: timeName }));
-    window.nijmegen = { teleport, setMode, setSkin, applyTime, get veh() { return veh; }, get vehicles() { return vehicles; }, get horses() { return horses; }, get activeHorseSpot() { return activeHorseSpot; }, get skin() { return skin; }, get customCharacter() { return customCharacter; }, cam, get game() { return game; }, get weapons() { return weapons; }, get loot() { return loot; }, get mp() { return mp; }, get windmills() { return windmills; }, get world() { return world; }, scene, camera, THREE, renderer };
+    window.nijmegen = { teleport, setMode, setSkin, applyTime, get veh() { return veh; }, get vehicles() { return vehicles; }, get horses() { return horses; }, get activeHorseSpot() { return activeHorseSpot; }, get skin() { return skin; }, get customCharacter() { return customCharacter; }, cam, get game() { return game; }, get weapons() { return weapons; }, get loot() { return loot; }, get campus() { return campus; }, get mp() { return mp; }, get windmills() { return windmills; }, get world() { return world; }, scene, camera, THREE, renderer };
     requestAnimationFrame(loop);
   } catch (e) {
     console.error(e);
@@ -2085,7 +2125,7 @@ function loop(now) {
   last = now;
   readInput();
   const locallyDead = !!mp?.dead;
-  if (!paused && !locallyDead) { syncPlayerEffects(); veh.update(dt, input); vehicles.bird.updateEnergy(dt, mode === 'bird', input); game.update(dt, veh, mode); weapons.update(dt, veh, mode); loot.update(dt, veh, mode); quests.tick(dt, veh, mode); updateLandmarks(dt); updateRodeDorp(dt, veh.pos); windmills?.update(dt); effects.update(dt); }
+  if (!paused && !locallyDead) { syncPlayerEffects(); veh.update(dt, input); vehicles.bird.updateEnergy(dt, mode === 'bird', input); game.update(dt, veh, mode); campus?.update(dt, veh); weapons.update(dt, veh, mode); loot.update(dt, veh, mode); quests.tick(dt, veh, mode); updateLandmarks(dt); updateRodeDorp(dt, veh.pos); windmills?.update(dt); effects.update(dt); }
   mp?.update(dt, veh, mode);
   if (!paused) { heliT -= dt; if (heliT < 0) { heliT = 1; updateHelipad(); } }
   if (!paused) { tickClock(dt); tickWeather(dt); }
