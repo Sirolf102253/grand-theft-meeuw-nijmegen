@@ -16,6 +16,7 @@ import { GangSystem } from './gangs.js';
 import { GANGS, SAFE_HOUSES, RESUME_STORAGE_KEY, GANG_STORAGE_KEY, SAFE_HOUSE_STORAGE_KEY } from './gangData.js';
 import { GAME_VERSION, CHANGELOG } from './release.js';
 import { CampusSystem } from './campus.js';
+import { packSave, unpackSave, applySave, readPlace, readSave, describeSave, newCode, cleanCode, isSave, offer, fetchSave, PLACE_KEY } from './transfer.js';
 import { CAMPUS_STORAGE_KEY, RU_STUDY, GYM_LAYOUT } from './campusData.js';
 let weapons = null, quests = null, mp = null, loot = null, gangs = null, campus = null;
 import { Effects } from './effects.js';
@@ -1296,6 +1297,7 @@ const DEFAULT_CHARACTER = Object.freeze({ shirt: '#1e5aa8', pants: '#172b4d', sk
 const SHOP_KEY = 'nijmegen3d.shop';
 const PROGRESS_KEYS = ['nijmegen3d.money', 'nijmegen3d.best', 'nijmegen3d.quests', 'nijmegen3d.kruisjes', 'nijmegen3d.wapens', 'nijmegen3d.loot', SKIN_KEY, SHOP_KEY, RESUME_STORAGE_KEY, GANG_STORAGE_KEY, SAFE_HOUSE_STORAGE_KEY, CAMPUS_STORAGE_KEY];
 let hasExistingGame = false, needsIntro = false, introPlace = null, newGamePlaces = [];
+const localStorageOrNull = () => { try { return localStorage; } catch { return { getItem: () => null }; } };
 function storageGet(key) { try { return localStorage.getItem(key); } catch { return null; } }
 function storageSet(key, value) { try { localStorage.setItem(key, value); } catch {} }
 function storageRemove(key) { try { localStorage.removeItem(key); } catch {} }
@@ -1707,7 +1709,7 @@ function resetProgress() {
   ownedUpgrades = new Set(); ownedAccessories = new Set(); activeAccessories = new Set(); ownedCollectibles = new Set();
   saveShopInventory(); syncPlayerEffects(); syncAccessories();
   if (!ownedSkins.has(skin)) setSkin('standaard');
-  storageRemove('nijmegen3d.best');
+  storageRemove('nijmegen3d.best'); storageRemove(PLACE_KEY);
   parked = false; bikeParked = false; pendingPlace = null;
   vehicles.car.repair();
   vehicles.bird.o.cruise = 13;
@@ -1718,6 +1720,7 @@ function resetProgress() {
   cam.mode = 0; cam.zoom = 1; cam.yaw = 0; cam.pitch = 0.16; cam.fpPitch = 0; cam.dragT = 0; cam.init = false;
 }
 function startPlaying(message) {
+  playing = true; storageRemove(PLACE_KEY);
   sound.start();
   if (raining) setTimeout(() => sound.rain?.(1), 300);
   $('loader').classList.add('gone');
@@ -1788,9 +1791,121 @@ function confirmNewGame() {
 }
 
 let paused = false;
-function closePanels() { document.querySelectorAll('.panel.show').forEach(p => p.classList.remove('show')); paused = false; }
-function openPanel(id) { closePanels(); $(id).classList.add('show'); paused = ['menu', 'newGameConfirm', 'intro', 'shop', 'inventory', 'changelog'].includes(id); }
+function closePanels() { stopTransfer(); document.querySelectorAll('.panel.show').forEach(p => p.classList.remove('show')); paused = false; }
+function openPanel(id) { closePanels(); $(id).classList.add('show'); paused = ['menu', 'newGameConfirm', 'intro', 'shop', 'inventory', 'changelog', 'transfer'].includes(id); }
 function toggleMenu() { if ($('menu').classList.contains('show')) closePanels(); else openPanel('menu'); }
+
+// ------------------------------------------------------------------ your game to another device
+let playing = false, transferOffer = null, transferAbort = null, transferFound = null, transferRun = 0;
+function stopTransfer() {
+  transferRun++;
+  transferOffer?.close(); transferOffer = null;
+  transferAbort?.abort(); transferAbort = null; transferFound = null;
+}
+function openTransfer(text = '') {
+  openPanel('transfer');
+  $('trChoose').hidden = false; $('trConfirm').hidden = true; $('trCode').hidden = true; $('trLinkText').hidden = true;
+  $('trOutStatus').textContent = 'Met een code moeten beide apparaten aan staan. Een link kun je naar jezelf appen of mailen.';
+  $('trInStatus').textContent = 'Open hier hetzelfde spel, kies Spel overzetten en vul de code in.';
+  $('trInput').value = ''; $('trGet').disabled = false;
+  if (text) showTransferred(text);
+}
+// everything there is to save, as it is this moment
+function currentSave() {
+  let place = null;
+  if (playing && veh) {
+    game.saveMoney(); weapons.save(); loot.save(); quests.save(); saveSkins(); saveShopInventory(); saveSettings(); mp?.save();
+    const p = veh.pos;
+    if (Number.isFinite(p.x) && (['foot', 'bike', 'horse', 'car'].includes(mode) || terrain.waterAt(p.x, p.z) === 0)) place = { x: Math.round(p.x * 10) / 10, z: Math.round(p.z * 10) / 10, h: Math.round(veh.heading * 100) / 100 };
+  }
+  return packSave(localStorage, place);
+}
+function nothingToSend() {
+  if (playing || hasStoredGame({})) return false;
+  $('trOutStatus').textContent = 'Op dit apparaat staat nog geen spel. Doe dit op het apparaat waar je al speelt.';
+  return true;
+}
+async function transferByCode() {
+  if (nothingToSend()) return;
+  stopTransfer();
+  const run = transferRun, code = newCode();
+  $('trLinkText').hidden = true; $('trCode').hidden = true; $('trOutStatus').textContent = 'Code maken…';
+  try {
+    const o = await offer(code, currentSave, () => { $('trCode').hidden = true; $('trOutStatus').textContent = 'Gelukt! Je spel staat op het andere apparaat. Speel daar verder.'; sound.ding(); });
+    if (run !== transferRun) { o.close(); return; }
+    transferOffer = o;
+    $('trCodeText').textContent = code; $('trCode').hidden = false;
+    $('trOutStatus').textContent = 'Vul deze code in op het andere apparaat. Laat dit scherm zolang open.';
+  } catch (e) {
+    console.warn('overzetten:', e);
+    if (run === transferRun) $('trOutStatus').textContent = 'Een code werkt hier niet. Gebruik Deel een link.';
+  }
+}
+async function transferByLink() {
+  if (nothingToSend()) return;
+  stopTransfer();
+  $('trCode').hidden = true;
+  // inside Claude there is no address of our own to link to: then it is just the text to paste
+  const own = !window.claude && /^https?:$/.test(location.protocol);
+  const link = (own ? location.origin + location.pathname + '#spel=' : '') + await currentSave();
+  const box = $('trLinkText'); box.value = link; box.hidden = false;
+  const how = own ? 'Open de link op het andere apparaat.' : 'Plak de tekst op het andere apparaat bij stap 2.';
+  $('trOutStatus').textContent = how + ' Wie deze heeft, kan je spel overnemen: stuur hem alleen naar jezelf.';
+  if (isTouch && navigator.share) { try { await navigator.share({ title: 'Mijn spel', text: link }); return; } catch (e) { if (e?.name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(link); $('trOutStatus').textContent = 'Gekopieerd. ' + $('trOutStatus').textContent; } catch { box.focus(); box.select(); }
+}
+async function transferGet() {
+  const text = $('trInput').value.trim(), st = $('trInStatus');
+  if (isSave(text)) { showTransferred(text); return; }
+  const code = cleanCode(text);
+  if (!code) { st.textContent = 'Dat is geen goede code. Hij heeft acht tekens, zoals ABCD-2345.'; return; }
+  stopTransfer(); $('trCode').hidden = true;
+  const run = transferRun; transferAbort = new AbortController();
+  $('trGet').disabled = true; st.textContent = 'Zoeken naar het andere apparaat… dit duurt soms een halve minuut.';
+  try {
+    const got = await fetchSave(code, transferAbort.signal);
+    if (run === transferRun) await showTransferred(got);
+  } catch (e) {
+    console.warn('overzetten:', e);
+    if (run === transferRun) st.textContent = 'Niet gevonden. Staat het andere apparaat nog open op de code? Lukt het niet, gebruik daar dan Deel een link.';
+  }
+  if (run === transferRun) $('trGet').disabled = false;
+}
+async function showTransferred(text) {
+  const run = transferRun;
+  try {
+    const found = await unpackSave(text);
+    if (run !== transferRun) return;
+    transferFound = found;
+  } catch { $('trInStatus').textContent = 'Dit spel is niet goed overgekomen. Kopieer de hele link nog eens.'; return; }
+  $('trFound').textContent = describeSave(transferFound.k);
+  $('trHere').textContent = playing || hasStoredGame({}) ? `Let op: het spel dat nu op dit apparaat staat (${describeSave(readSave(localStorage))}) wordt vervangen.` : '';
+  $('trChoose').hidden = true; $('trConfirm').hidden = false;
+  $('trApply').focus();
+}
+function transferApply() {
+  if (!transferFound) return;
+  try { applySave(localStorage, transferFound); } catch (e) { console.warn('overzetten:', e); toast('Deze browser kan niets bewaren. Speel je privé of incognito?'); return; }
+  location.reload();
+}
+function setupTransfer() {
+  $('transferBtn').onclick = $('transferStart').onclick = () => openTransfer();
+  $('trCodeBtn').onclick = transferByCode;
+  $('trLinkBtn').onclick = transferByLink;
+  $('trGet').onclick = transferGet;
+  $('trInput').onkeydown = (e) => { if (e.key === 'Enter') transferGet(); };
+  $('trApply').onclick = transferApply;
+  $('trCancel').onclick = $('transfer').querySelector('.close').onclick = closePanels;
+  // opened with a link: take the save out of the address bar and ask
+  const fromLink = () => {
+    if (!location.hash.startsWith('#spel=')) return;
+    const text = location.hash;
+    history.replaceState(null, '', location.pathname + location.search);
+    openTransfer(text);
+  };
+  addEventListener('hashchange', fromLink);
+  fromLink();
+}
 
 // ------------------------------------------------------------------ on the home screen
 let installEvt = null;
@@ -2000,6 +2115,8 @@ async function boot(saved) {
     const hasSavedPosition = Number.isFinite(saved.x) && Number.isFinite(saved.z);
     if (validHouse && validResume && !hasSavedPosition) saved = { ...resume, ...saved, x: resume.x, z: resume.z };
   } catch {}
+  const place = readPlace(localStorageOrNull());
+  if (place && !Number.isFinite(saved.x)) saved = { ...saved, ...place };     // brought from another device
   const status = $('status'), bar = $('bar');
   hasExistingGame = hasStoredGame(saved);
   const introState = storageGet(INTRO_KEY);
@@ -2241,5 +2358,6 @@ addEventListener('resize', () => {
 });
 
 setupReleaseInfo();
+setupTransfer();
 const hot = window.claude?.hot;
 if (hot?.ready) hot.ready((d) => boot(d || {})); else boot(hot?.data || {});

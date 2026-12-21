@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.5.0 — 2026-12-21
+
+### Je spel mee naar een ander apparaat
+
+- Met **Spel overzetten**, op het startscherm en in het menu, speel je op je pc verder met het spel van je telefoon, of andersom.
+- Kies een korte **code** als beide apparaten open staan, of stuur jezelf een **link**.
+- Geld, wapens, loot, outfits, klussen, records, bendereputatie en je plek gaan mee. Beeldkwaliteit en geluid blijven per apparaat.
+
 ## 1.3.0 — 2026-12-21
 
 ### Meer bendes in Nijmegen-wijken

@@ -41,6 +41,15 @@ Op een telefoon zet je het spel op je startscherm met de knop **📲 Op startsch
 
 Het introscherm laat je in het centrum beginnen, of op een van de plekken onder "Of begin bij". Nieuwe spelers krijgen eerst de korte intro over de beet van een radioactieve meeuw. Bestaande spelers kunnen met **Doorgaan** verder spelen. Via **Nieuwe game**, op het title screen of in het menu, wis je na bevestiging je geld, gekochte skins, wapens, upgrades (inclusief RU-skills), accessoires, verzamelitems, klussen, kruisjes, friet, records, bendereputatie, safe houses en gevonden gym-geheimen; je instellingen, multiplayerinstellingen en je zelfgemaakte character blijven bewaard. In de intro maak je met **Maak je character** je eigen shirt, broek, huidskleur, haarkleur en kapsel, met een live voorbeeld. De standaardoutfit is **Nijmeegs blauw**. Met **Startlocatie** kies je waar je lopend begint: standaard bij het Valkhof, op een van de bekende plekken in Nijmegen en omstreken, of op een verrassingslocatie.
 
+### Je spel overzetten naar een ander apparaat
+
+Je voortgang staat in de browser waarin je speelt (`localStorage`). Met **Spel overzetten**, op het startscherm en in het menu, neem je hem mee, bijvoorbeeld van je telefoon naar je pc:
+
+- **Code:** kies op je telefoon **Maak een code** en vul die op je pc in. Beide apparaten moeten open staan. Het spel gaat versleuteld en rechtstreeks van browser naar browser; openbare relays brengen de twee alleen met elkaar in contact. Op sommige netwerken lukt dat niet, gebruik dan de link.
+- **Link:** **Deel een link** maakt een link waar je hele spel in zit, achter het `#`, zodat hij niet naar de webserver gaat. Wie de link heeft, kan je spel overnemen, dus stuur hem alleen naar jezelf.
+
+Voordat er iets wordt vervangen, zie je welk spel is gevonden en welk spel er al staat. Het is een kopie op dat moment: daarna lopen de apparaten niet gelijk. Een klus waar je mee bezig bent en je sterren gaan niet mee; beeldkwaliteit en geluid blijven per apparaat. De code staat in `transfer.js`.
+
 ## Besturing
 
 | | Toetsenbord | Telefoon |
@@ -370,6 +379,7 @@ Alles in `js/`, zonder bundler:
 | `world.js` | terreinraster, tegels streamen, gebouwen met de gevelshader en contactschaduw, bomen, wegen, bruggen en decks, water, gedeelde winkelgeometrie en vrije-toegangsqueries, winkelpuien en terrassen, BGT-ondergrond met stoepranden, natuurkunde-queries (`surfaceAt`, `holdDeck`, `passable`, `roadNear`) |
 | `landmarks.js` | de handgemaakte gebouwen en hun zones |
 | `campusData.js` | RU-studiepui, skilldefinities, gedeelde gymnasiumlayout en easter-egg-data |
+| `transfer.js` | spel overzetten naar een ander apparaat: inpakken, controleren, code en link |
 | `campus.js` | studie- en gymmarkers, nabijheidsdetectie, eenmalige vondsten en campusopslag |
 | `windmills.js` | de drie windturbines op de windmolen-POI's, met mast, gondel en automatisch draaiende wieken |
 | `game.js` | de spellaag: lopen (`Walker`), fiets, voetgangers en de Nuilert, verkeer, geparkeerde en dealerauto's, politie, treinen en bussen met echte stations en haltes, klussen, spuiterijen, kruisjes, badeend en meeuwen |
@@ -403,7 +413,7 @@ Een paar dingen die handig zijn om te weten:
 
 ## Ontwikkelen en testen
 
-- Lokaal serveren met `python3 -m http.server` in ``.
+- Lokaal serveren met `python3 -m http.server` in de hoofdmap.
 - Testen gaat met Playwright en Chromium (SwiftShader). `window.nijmegen` geeft toegang tot `teleport`, `setMode`, `world`, `game`, `gangs`, `campus`, `veh`, `renderer` en meer.
 - De bruggenerator, Rode Dorp-winkels, bende-data, safe houses, reputatie, release-data en campus-data test je zonder extra packages met `node --test tools/*.test.mjs`.
 - Genereer de speler- en automodellen opnieuw met Blender 4.2 of nieuwer: `blender -b -P tools/create_models.py`. Het script schrijft `assets/models/player.glb` en `assets/models/car.glb`; Blender is alleen voor het genereren nodig, niet om te spelen.
