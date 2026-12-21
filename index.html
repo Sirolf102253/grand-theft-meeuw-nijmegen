@@ -106,7 +106,10 @@ label.file input{position:absolute;width:1px;height:1px;opacity:0}
 .stop{margin-top:10px;width:100%}
 .danger{background:var(--red);border-color:var(--red)}
 #newGameConfirm,#intro{z-index:40}
-#install{z-index:50}
+#install,#transfer{z-index:50}
+#transfer p{line-height:1.5}#transfer [hidden]{display:none}#trCode{margin:12px 0 4px;text-align:center}#trCodeText{font:800 clamp(38px,11vw,56px) 'Barlow Condensed',system-ui;letter-spacing:.06em;color:var(--acc);user-select:all}
+.trRow{display:flex;gap:8px}.trRow input{flex:1;min-width:0;min-height:46px;font-size:18px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.08);color:inherit}.trRow button{min-height:46px}
+#trLinkText{width:100%;height:70px;box-sizing:border-box;font:12px monospace;background:rgba(255,255,255,.08);color:inherit;border:1px solid var(--line);border-radius:10px;padding:8px}
 #newGameConfirm .card,#intro .card{max-width:560px}
 #newGameConfirm p,#intro p{font-size:17px;line-height:1.55}
 #intro .kicker{color:var(--acc);font-weight:800;text-transform:uppercase;letter-spacing:1px;margin-bottom:8px}
@@ -155,7 +158,7 @@ body.touch .kb{display:none}
 #status{font-size:14px;opacity:.85;margin:8px 0 14px;color:#fff}
 #start{background:var(--acc);color:#111;border:0;font:800 24px 'Barlow Condensed',system-ui;min-height:54px;padding:0 40px;border-radius:12px;box-shadow:0 6px 0 #a88900}
 #startActions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
-#newGame,#installStart{background:rgba(14,20,28,.75);font:800 18px 'Barlow Condensed',system-ui;min-height:54px}
+#newGame,#installStart,#transferStart{background:rgba(14,20,28,.75);font:800 18px 'Barlow Condensed',system-ui;min-height:54px}
 #newGame[hidden]{display:none}
 #picks{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;max-width:760px}
 @media (max-width:700px){#picks{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}#picks button{flex:none}#picks::before{display:none}}
@@ -281,6 +284,7 @@ body.touch .kb{display:none}
     <button id="changelogMenu">Versie & changelog</button>
     <button id="inventoryBtn">🎒 Inventory (I)</button>
     <button id="installBtn">📲 Op startscherm zetten</button>
+    <button id="transferBtn">📱➜💻 Spel overzetten</button>
     <button id="soundBtn">Geluid: aan</button>
     <button id="skinBtn">Skin: Nijmeegs blauw</button>
     <button id="musicBtn">Muziek: uit</button>
@@ -346,6 +350,24 @@ body.touch .kb{display:none}
   <div id="mapBar"><input id="mapSearch" type="search" placeholder="Zoek een winkel: Kruidvat, bakker, fietsenmaker…" autocomplete="off"><select id="mapFilter" aria-label="Filter winkels"><option value="all">Alle winkels</option><option value="buyable">Met assortiment</option><option value="food">Eten &amp; drinken</option><option value="sport">Sport &amp; fiets</option><option value="auto">Auto &amp; service</option><option value="style">Kleding &amp; accessoires</option><option value="collect">Verzamelen</option><option value="weapons">Wapens &amp; feest</option></select><button id="mapIn" aria-label="Inzoomen">+</button><button id="mapOut" aria-label="Uitzoomen">−</button><button id="mapHere">⌖ Hier</button><button id="mapAll">Alles</button><span id="mapScale"></span></div>
   <div id="mapResults"></div>
   <div id="mapWrap"><canvas id="mapCanvas"></canvas></div></div></div>
+<div class="panel" id="transfer" role="dialog" aria-modal="true" aria-labelledby="transferTitle"><div class="card menu"><button class="close" aria-label="Sluiten">✕</button><h2 id="transferTitle">Spel overzetten</h2>
+  <div id="trChoose">
+    <p>Speel op je pc verder met het spel van je telefoon, of andersom. Je geld, wapens, outfits, klussen, records en je plek gaan mee.</p>
+    <h3>1. Op het apparaat met je spel</h3>
+    <div class="grid"><button id="trCodeBtn" class="on">Maak een code</button><button id="trLinkBtn">Deel een link</button></div>
+    <div id="trCode" hidden><b id="trCodeText"></b></div>
+    <p class="note" id="trOutStatus" role="status">Met een code moeten beide apparaten aan staan. Een link kun je naar jezelf appen of mailen.</p>
+    <textarea id="trLinkText" readonly hidden aria-label="Link met je spel"></textarea>
+    <h3>2. Op het apparaat waar je verder wilt</h3>
+    <div class="trRow"><input id="trInput" placeholder="Code of link" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Code of link"><button id="trGet">Haal op</button></div>
+    <p class="note" id="trInStatus" role="status">Open hier hetzelfde spel, kies Spel overzetten en vul de code in.</p>
+  </div>
+  <div id="trConfirm" hidden>
+    <p>Dit spel is gevonden:</p><p><b id="trFound"></b></p>
+    <p id="trHere"></p>
+    <div class="grid"><button id="trApply" class="on">Hier verder spelen</button><button id="trCancel">Toch niet</button></div>
+  </div>
+</div></div>
 <div class="panel" id="install"><div class="card menu"><button class="close" aria-label="Sluiten">✕</button><h2>Op je startscherm</h2>
   <p>Zet Grand Theft Meeuw als app op je telefoon: dan start het schermvullend met een eigen icoon.</p>
   <h3>iPhone en iPad (Safari)</h3>
@@ -387,7 +409,7 @@ body.touch .kb{display:none}
 
 <div class="panel" id="changelog" role="dialog" aria-modal="true" aria-labelledby="changelogTitle"><div class="card menu"><button class="close" aria-label="Sluiten">✕</button>
   <h2 id="changelogTitle">Versie & changelog</h2>
-  <p class="note">Grand Theft Meeuw Nijmegen · <strong id="changelogVersion">Versie 1.4.0</strong></p>
+  <p class="note">Grand Theft Meeuw Nijmegen · <strong id="changelogVersion">Versie 1.5.0</strong></p>
   <div id="changelogContent"></div>
 </div></div>
 <div class="panel" id="newGameConfirm" role="dialog" aria-modal="true" aria-labelledby="newGameTitle"><div class="card menu">
@@ -487,8 +509,9 @@ body.touch .kb{display:none}
       <button id="start" disabled>Even geduld</button>
       <button id="newGame" type="button" disabled hidden>Nieuwe game</button>
       <button id="installStart" type="button">📲 Op startscherm zetten</button>
+      <button id="transferStart" type="button">📱➜💻 Spel overzetten</button>
     </div>
-    <div id="releaseInfo"><span id="gameVersion">Versie 1.4.0</span><button id="changelogBtn" type="button">Bekijk changelog</button></div>
+    <div id="releaseInfo"><span id="gameVersion">Versie 1.5.0</span><button id="changelogBtn" type="button">Bekijk changelog</button></div>
     <div id="picks"></div>
     <div id="src">Bronnen: AHN, 3D BAG, BRT TOP10NL, CBS, PDOK luchtfoto, © OpenStreetMap-bijdragers</div>
   </div>

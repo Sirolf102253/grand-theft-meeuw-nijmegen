@@ -35,18 +35,20 @@ test('Schaamhaarjoint has its own model, grip and slapstick hit text', () => {
   assert.match(source, /this\.cur === 'schaamhaarjoint' \? pick\(\['Hatsjie!/);
 });
 
-test('release 1.4.0 is wired into the opening screen, changelog and cache', () => {
-  assert.equal(GAME_VERSION, '1.4.0');
+test('release 1.4.0 is preserved in the current 1.5.0 changelog and cache', () => {
+  assert.equal(GAME_VERSION, '1.5.0');
   assert.equal(CHANGELOG[0].version, GAME_VERSION);
-  assert.ok(CHANGELOG[0].title.includes('Schaamhaarjoint'));
-  assert.ok(CHANGELOG[0].changes.some(change => change.includes('Kruittoren')));
-  assert.ok(CHANGELOG[0].changes.some(change => change.includes('niet uit lootkisten')));
+  const release = CHANGELOG.find(entry => entry.version === '1.4.0');
+  assert.ok(release);
+  assert.ok(release.title.includes('Schaamhaarjoint'));
+  assert.ok(release.changes.some(change => change.includes('Kruittoren')));
+  assert.ok(release.changes.some(change => change.includes('niet uit lootkisten')));
   const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  assert.ok(html.includes('Versie 1.4.0'));
+  assert.ok(html.includes('Versie 1.5.0'));
   assert.ok(html.includes('zeldzame Schaamhaarjoint in het Kronenburgerpark'));
   const markdown = fs.readFileSync(new URL('../CHANGELOG.md', import.meta.url), 'utf8');
   assert.ok(markdown.includes('## 1.4.0'));
   assert.ok(markdown.includes('Schaamhaarjoint'));
   const worker = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(worker, /const CACHE = 'gtm-shell-v5'/);
+  assert.match(worker, /const CACHE = 'gtm-shell-v6'/);
 });

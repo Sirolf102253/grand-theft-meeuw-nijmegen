@@ -1,6 +1,14 @@
-export const GAME_VERSION = '1.4.0';
+export const GAME_VERSION = '1.5.0';
 
 export const CHANGELOG = [
+  {
+    version: '1.5.0', date: '2026-12-21', title: 'Je spel mee naar een ander apparaat',
+    changes: [
+      'Met Spel overzetten, op het startscherm en in het menu, speel je op je pc verder met het spel van je telefoon, of andersom.',
+      'Kies een korte code als beide apparaten open staan, of stuur jezelf een link.',
+      'Geld, wapens, loot, outfits, klussen, records, bendereputatie en je plek gaan mee. Beeldkwaliteit en geluid blijven per apparaat.',
+    ],
+  },
   {
     version: '1.4.0', date: '2026-12-21', title: 'Schaamhaarjoint in het Kronenburgerpark',
     changes: [
