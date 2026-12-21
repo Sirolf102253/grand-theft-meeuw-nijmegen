@@ -1,6 +1,13 @@
-export const GAME_VERSION = '1.7.0';
+export const GAME_VERSION = '1.7.1';
 
 export const CHANGELOG = [
+  {
+    version: '1.7.1', date: '2026-12-21', title: 'Groene rook voor de Schaamhaarjoint',
+    changes: [
+      'Wie door de Schaamhaarjoint wordt geraakt, wordt vier seconden felgroen en rent weg in plaats van neer te gaan.',
+      'De oorspronkelijke kleuren van het personage keren daarna automatisch terug.',
+    ],
+  },
   {
     version: '1.7.0', date: '2026-12-21', title: 'Radio, krant, stunts en boetes',
     changes: [

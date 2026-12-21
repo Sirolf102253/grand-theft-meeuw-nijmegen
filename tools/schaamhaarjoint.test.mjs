@@ -35,8 +35,25 @@ test('Schaamhaarjoint has its own model, grip and slapstick hit text', () => {
   assert.match(source, /this\.cur === 'schaamhaarjoint' \? pick\(\['Hatsjie!/);
 });
 
-test('release 1.4.0 is preserved in the changelog', () => {
+test('Schaamhaarjoint turns hit peds green and makes them flee without knocking them down', () => {
+  const effect = source.split("if (this.cur === 'schaamhaarjoint' && p.state !== 'down') {")[1]?.split('} else this.knock')[0];
+  assert.ok(effect);
+  assert.match(effect, /p\.state = 'flee'; p\.t = JOINT_EFFECT_TIME; p\.chase = false/);
+  assert.match(effect, /setPersonGreen\(p\.mesh, true\); this\.greened\.set\(p, JOINT_EFFECT_TIME\)/);
+  assert.ok(!effect.includes('this.knock('));
+  assert.match(source, /clone\.vertexColors = false/);
+  assert.match(source, /clone\.color\.set\(JOINT_GREEN\)/);
+  assert.match(source, /o\.material = o\.userData\.jointOriginalMaterial/);
+  assert.match(source, /for \(const \[p, remaining\] of this\.greened\)/);
+});
+
+test('release history is preserved in the current 1.7.1 changelog and cache', () => {
+  assert.equal(GAME_VERSION, '1.7.1');
   assert.equal(CHANGELOG[0].version, GAME_VERSION);
+  assert.ok(CHANGELOG[0].title.includes('Groene rook'));
+  assert.ok(CHANGELOG[0].changes.some(change => change.includes('felgroen') && change.includes('rent weg')));
+  assert.ok(CHANGELOG.some(entry => entry.version === '1.7.0'));
+  assert.ok(CHANGELOG.some(entry => entry.version === '1.6.0'));
   const release = CHANGELOG.find(entry => entry.version === '1.4.0');
   assert.ok(release);
   assert.ok(release.title.includes('Schaamhaarjoint'));
@@ -49,5 +66,5 @@ test('release 1.4.0 is preserved in the changelog', () => {
   assert.ok(markdown.includes('## 1.4.0'));
   assert.ok(markdown.includes('Schaamhaarjoint'));
   const worker = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(worker, /const CACHE = 'gtm-shell-v\d+'/);
+  assert.match(worker, /const CACHE = 'gtm-shell-v9'/);
 });
