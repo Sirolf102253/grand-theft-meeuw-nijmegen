@@ -48,6 +48,51 @@ export const GANGS = [
       'De Kakkersbende accepteert alleen contant en goede manieren.',
     ],
   },
+  {
+    id: 'dukenburg', name: 'Dukenburgse Duivers', short: 'DUK', icon: '🟠',
+    color: '#e67e22', accent: '#fff3cd', x: 7118, z: 13434, entryX: 7118, entryZ: 13434, radius: 190,
+    motto: 'Dukenburg blijft ons dorps.',
+    members: [
+      { name: 'Sem', role: 'baas', offset: [-4, 0], shirt: '#e67e22', trousers: '#20242c' },
+      { name: 'Moos', role: 'uitkijk', offset: [4, 2], shirt: '#f2a71a', trousers: '#172b4d' },
+      { name: 'Yori', role: 'fixer', offset: [0, 6], shirt: '#d35400', trousers: '#2d3440' },
+    ],
+    lines: [
+      'Dukenburg is groot, maar ons plein is nog groter.',
+      'Die duif op het winkelcentrum werkt voor ons.',
+      'Parkeergarage waar? Wij kennen elke uitgang.',
+    ],
+  },
+  {
+    id: 'lindenberg', name: 'Lindenbergse Lintjes', short: 'LIN', icon: '🌸',
+    color: '#d63384', accent: '#ffd400', x: 12150, z: 10140, entryX: 12150, entryZ: 10140, radius: 160,
+    motto: 'Elke trede krijgt een lintje.',
+    members: [
+      { name: 'Lotte', role: 'baas', offset: [-4, 0], shirt: '#d63384', trousers: '#20242c' },
+      { name: 'Bram', role: 'uitkijk', offset: [4, 2], shirt: '#e84393', trousers: '#172b4d' },
+      { name: 'Noor', role: 'fixer', offset: [0, 6], shirt: '#b83280', trousers: '#2d3440' },
+    ],
+    lines: [
+      'De Lindenberg heeft veel trappen. Wij kennen alle shortcuts.',
+      'Zonder lintje kom je niet op het dak.',
+      'Bram heeft de muziek geregeld. Jij regelt de snacks.',
+    ],
+  },
+  {
+    id: 'goffert', name: 'Goffertse Grijpers', short: 'GOF', icon: '🟢',
+    color: '#138a72', accent: '#f2d14b', x: 9925, z: 12985, entryX: 9925, entryZ: 12985, radius: 220,
+    motto: 'Groen gras, gele kaarten, eigen regels.',
+    members: [
+      { name: 'Ties', role: 'baas', offset: [-4, 0], shirt: '#138a72', trousers: '#20242c' },
+      { name: 'Fien', role: 'uitkijk', offset: [4, 2], shirt: '#16a085', trousers: '#172b4d' },
+      { name: 'Mo', role: 'fixer', offset: [0, 6], shirt: '#0e6655', trousers: '#2d3440' },
+    ],
+    lines: [
+      'Op het veld wordt gevoetbald. Daarbuiten wordt gegrist.',
+      'NEC speelt vandaag. Jij kunt de friet halen.',
+      'Die honkbalknuppel blijft uit het strafschopgebied.',
+    ],
+  },
 ];
 
 export const SAFE_HOUSES = [

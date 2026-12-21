@@ -1,6 +1,14 @@
-export const GAME_VERSION = '1.2.0';
+export const GAME_VERSION = '1.3.0';
 
 export const CHANGELOG = [
+  {
+    version: '1.3.0', date: '2026-12-21', title: 'Meer bendes in Nijmegen-wijken',
+    changes: [
+      'De Dukenburgse Duivers krijgen een eigen territorium en drie leden in Dukenburg.',
+      'De Lindenbergse Lintjes verschijnen met drie leden en eigen dialogen bij De Lindenberg.',
+      'De Goffertse Grijpers krijgen een territorium rond het Goffertstadion, met marker, snel reizen en persistente reputatie.',
+    ],
+  },
   {
     version: '1.2.0', date: '2026-12-21', title: 'Meeuwpoep voor multiplayer',
     changes: [

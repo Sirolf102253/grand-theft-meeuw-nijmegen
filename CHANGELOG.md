@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.0 — 2026-12-21
+
+### Meer bendes in Nijmegen-wijken
+
+- De **Dukenburgse Duivers** krijgen een eigen territorium en drie leden in **Dukenburg**.
+- De **Lindenbergse Lintjes** verschijnen met drie leden en eigen dialogen bij **De Lindenberg**.
+- De **Goffertse Grijpers** krijgen een territorium rond het **Goffertstadion**, met marker, snel reizen en persistente reputatie.
+
 ## 1.2.0 — 2026-12-21
 
 ### Meeuwpoep voor multiplayer

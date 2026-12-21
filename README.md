@@ -5,7 +5,7 @@ Een open-world browsergame van Nijmegen en omstreken, in de geest van GTA maar d
 - Gebied: 17 × 17 km, RD x 176000–193000 en y 422000–439000.
 - Techniek: Three.js r170 via een importmap, ES-modules zonder build-stap. De speler en auto gebruiken GLB-modellen uit Blender met een procedurele fallback. Alle geluid wordt met Web Audio gemaakt, er zijn geen geluidsbestanden.
 - Taal van het spel: Nederlands, met een vleugje Nimweegs.
-- Actuele release: **1.2.0**; zie [CHANGELOG.md](CHANGELOG.md) voor de wijzigingen.
+- Actuele release: **1.3.0**; zie [CHANGELOG.md](CHANGELOG.md) voor de wijzigingen.
 
 ## Inhoud
 
@@ -86,11 +86,13 @@ Je begint lopend. Voertuigen vind je, steel je of koop je:
 
 De bendes **Rooie Dorp**, **Wolfskuil Bende** en **Kakkersbende Heilig Landstichting** hebben elk een gekleurd territorium, een eigen motto en drie benoemde NPC's. Jeffrey, Jerry en Rickey zijn onder meer in het Rooie Dorp te vinden. Loop dichtbij een lid en druk op **F** (of **In/Uit**) voor een dialoog. Praten geeft +2 reputatiepunten per gesprek (tot 100); een lid raken kost 12 punten. De schaal loopt van -100 tot 100 en wordt in `nijmegen3d.gangs` bewaard. Leden spawnen alleen in de buurt en verdwijnen weer als je ver weg bent, zodat ze de gewone voetgangerspopulatie niet opblazen.
 
+Daar komen drie fictieve wijkbendes bij: de **Dukenburgse Duivers** in **Dukenburg** (Sem, Moos en Yori), de **Lindenbergse Lintjes** bij **De Lindenberg** (Lotte, Bram en Noor) en de **Goffertse Grijpers** rond het **Goffertstadion** (Ties, Fien en Mo). Zo zijn er zes bendes met achttien benoemde leden in verschillende wijken. Nieuwe territoria krijgen automatisch een eigen marker, snel-reisplek, dialoog en afzonderlijk bewaarde reputatie.
+
 **Jelmers huis** en **Lijsterbesstraat 111** zijn safe houses. Jelmers huis is bewust een **fictieve locatie in de Wolfskuil**, omdat er geen adres voor die Jelmer is opgegeven; Lijsterbesstraat 111 gebruikt het opgegeven adres in Hengstdal. Met **F** bij de marker rust je, herstel je energie, wis je wantedsterren, sla je je voortgang op en stel je het safe house in als respawnpunt. Een multiplayer-respawn en een volgende browsersessie gebruiken die gegevens. Beide locaties staan als **Safe house** in **Ga naar**, bij de startlocaties en op de minimap en grote kaart; bendes staan er eveneens.
 
 ### Release-informatie
 
-Het openingsscherm toont **Versie 1.2.0**. De knop **Bekijk changelog** opent het releasepaneel, ook terwijl de wereld nog laadt; in het menu staat **Versie & changelog**. Dezelfde release-informatie staat in `js/release.js` en `CHANGELOG.md`.
+Het openingsscherm toont **Versie 1.3.0**. De knop **Bekijk changelog** opent het releasepaneel, ook terwijl de wereld nog laadt; in het menu staat **Versie & changelog**. Dezelfde release-informatie staat in `js/release.js` en `CHANGELOG.md`.
 
 ### RU-studie en gymnasium-geheimen
 
