@@ -69,15 +69,23 @@ test('the requested Jeffrey, Jerry and Rickey names are present', () => {
   for (const name of ['Jeffrey', 'Jerry', 'Rickey']) assert.ok(names.includes(name), name);
 });
 
-test('safe houses include the requested address and label Jelmer as fictional', () => {
-  assert.deepEqual(SAFE_HOUSES.map(house => house.id), ['jelmer', 'lijsterbesstraat-111']);
-  const jelmer = SAFE_HOUSES.find(house => house.id === 'jelmer');
-  const lijsterbes = SAFE_HOUSES.find(house => house.id === 'lijsterbesstraat-111');
-  assert.equal(jelmer.fictional, true);
-  assert.equal(lijsterbes.address, 'Lijsterbesstraat 111, Nijmegen');
-  assert.ok(Math.abs(lijsterbes.x - 13912.74) < 0.001);
-  assert.ok(Math.abs(lijsterbes.z - 11871.52) < 0.001);
-  for (const house of SAFE_HOUSES) assert.ok([house.x, house.z, house.radius].every(Number.isFinite));
+test('safe houses use real addresses and validated street entrances', () => {
+  assert.deepEqual(SAFE_HOUSES.map(house => house.id), ['jelmer', 'lijsterbesstraat-111', 'berg-en-dalseweg-196', 'platolaan-494', 'henriette-roland-holstlaan-50']);
+  const expected = new Map([
+    ['jelmer', ['Frankrijkstraat 1, 6663MB Lent', 11839.782, 7633.798, 11834.008, 7603.005]],
+    ['lijsterbesstraat-111', ['Lijsterbesstraat 111, Nijmegen', 13912.61, 11858.68, 13912.74, 11871.52]],
+    ['berg-en-dalseweg-196', ['Berg en Dalseweg 196, 6522CD Nijmegen', 13254.314, 11268.245, 13274.4, 11255]],
+    ['platolaan-494', ['Platolaan 494, 6525KG Nijmegen', 12178.875, 13028.014, 12180.568, 13013.794]],
+    ['henriette-roland-holstlaan-50', ['Henriëtte Roland Holstlaan 50, 6662LC Elst', 10627.395, 2801.787, 10621.31, 2815.718]],
+  ]);
+  for (const [id, [address, houseX, houseZ, x, z]] of expected) {
+    const house = SAFE_HOUSES.find(candidate => candidate.id === id);
+    assert.ok(house, id);
+    assert.equal(house.address, address);
+    for (const [key, value] of Object.entries({ houseX, houseZ, x, z })) assert.ok(Math.abs(house[key] - value) < 0.001, `${id} ${key}`);
+    assert.ok([house.x, house.z, house.radius].every(Number.isFinite));
+  }
+  assert.equal(SAFE_HOUSES.find(house => house.id === 'jelmer').fictional, undefined);
 });
 
 test('reputation is clamped and has clear labels', () => {
@@ -94,6 +102,11 @@ test('release version and changelog describe current and previous feature releas
   assert.equal(CHANGELOG[0].version, GAME_VERSION);
   assert.ok(CHANGELOG[0].title.length > 0);
   assert.ok(CHANGELOG[0].changes.length > 0);
+  const addressRelease = CHANGELOG.find(entry => entry.version === '1.12.0');
+  assert.ok(addressRelease);
+  for (const text of ['Frankrijkstraat 1', 'Berg en Dalseweg 196', 'Platolaan 494', 'Henriëtte Roland Holstlaan 50']) {
+    assert.ok(addressRelease.changes.some(change => change.includes(text)), text);
+  }
   const gangRelease = CHANGELOG.find(entry => entry.version === '1.3.0');
   assert.ok(gangRelease?.title.toLowerCase().includes('bendes'));
   for (const text of ['Dukenburg', 'Lindenberg', 'Goffert']) assert.ok(gangRelease.changes.some(change => change.includes(text)), text);

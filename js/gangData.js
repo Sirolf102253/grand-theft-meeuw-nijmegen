@@ -187,13 +187,29 @@ export const GANGS = [
 
 export const SAFE_HOUSES = [
   {
-    id: 'jelmer', name: 'Jelmers huis', x: 10079.95, z: 11265.02, entryH: 0, radius: 5.5,
-    color: '#58d68d', description: 'Fictieve safe house in de Wolfskuil', fictional: true,
+    id: 'jelmer', name: 'Jelmers huis', x: 11834.008, z: 7603.005, entryH: 0,
+    houseX: 11839.782, houseZ: 7633.798, radius: 5.5, color: '#58d68d',
+    description: 'Safe house aan de Frankrijkstraat in Lent', address: 'Frankrijkstraat 1, 6663MB Lent',
   },
   {
     id: 'lijsterbesstraat-111', name: 'Lijsterbesstraat 111', x: 13912.74, z: 11871.52, entryH: 0,
     houseX: 13912.61, houseZ: 11858.68, radius: 5.5, color: '#58d68d',
     description: 'Safe house aan de Lijsterbesstraat in Hengstdal', address: 'Lijsterbesstraat 111, Nijmegen',
+  },
+  {
+    id: 'berg-en-dalseweg-196', name: 'Berg en Dalseweg 196', x: 13274.4, z: 11255, entryH: 0,
+    houseX: 13254.314, houseZ: 11268.245, radius: 5.5, color: '#58d68d',
+    description: 'Safe house aan de Berg en Dalseweg in Nijmegen-Oost', address: 'Berg en Dalseweg 196, 6522CD Nijmegen',
+  },
+  {
+    id: 'platolaan-494', name: 'Platolaan 494', x: 12180.568, z: 13013.794, entryH: 0,
+    houseX: 12178.875, houseZ: 13028.014, radius: 5.5, color: '#58d68d',
+    description: 'Safe house aan de Platolaan in Heijendaal', address: 'Platolaan 494, 6525KG Nijmegen',
+  },
+  {
+    id: 'henriette-roland-holstlaan-50', name: 'Henriëtte Roland Holstlaan 50', x: 10621.31, z: 2815.718, entryH: 0,
+    houseX: 10627.395, houseZ: 2801.787, radius: 5.5, color: '#58d68d',
+    description: 'Safe house aan de Henriëtte Roland Holstlaan in Elst', address: 'Henriëtte Roland Holstlaan 50, 6662LC Elst',
   },
 ];
 
