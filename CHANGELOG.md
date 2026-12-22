@@ -8,6 +8,14 @@
 - Drie extra safe houses en startlocaties: **Berg en Dalseweg 196** in Nijmegen, **Platolaan 494** in Nijmegen en **Henriëtte Roland Holstlaan 50** in Elst.
 - Alle vijf safe houses zijn direct beschikbaar als fast-travel- en startlocatie. Adrespunten komen uit PDOK; entrees zijn op de juiste straat in de TOP10NL-data geplaatst.
 
+## 1.11.1 — 2026-12-22
+
+### Online bewaren zegt wat er mis is
+
+- Kan je spel even niet online bewaard worden, dan zegt het menu nu waarom: offline, een drukke server, of een server die vanaf dit apparaat niet te bereiken is (bijvoorbeeld door een adblocker).
+- Na zo'n fout probeert het spel het na 15 seconden opnieuw, en meteen als je terugkomt in de app of weer online bent.
+- Wegklikken op je telefoon geeft geen valse foutmelding meer als het laatste bewaren onderweg wordt afgebroken.
+
 ## 1.11.0 — 2026-12-21
 
 ### Een eigen server
