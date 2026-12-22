@@ -149,7 +149,7 @@ body.touch #stick{display:block;position:fixed;left:max(18px,env(safe-area-inset
 #knob{position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;background:rgba(255,255,255,.75);box-shadow:0 2px 10px rgba(0,0,0,.4);pointer-events:none}
 body.touch #tbtns{display:flex;flex-direction:column;gap:12px;position:fixed;right:max(16px,env(safe-area-inset-right));bottom:calc(max(16px,env(safe-area-inset-bottom)) + 90px);z-index:5}
 #tbtns button{width:78px;height:78px;border-radius:50%;font-size:15px;touch-action:none}
-#tbtns button[hidden],#voiceHud[hidden]{display:none}#voiceHud{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px 14px;font-weight:600;font-size:14px;z-index:5;pointer-events:none;max-width:60vw;text-align:center}#tbtns #bTalk{font-size:22px}#tbtns #bTalk.on{background:#c8102e}
+#voiceHud[hidden]{display:none}#bTalk{display:none}body.touch #bTalk:not([hidden]){display:block;position:fixed;left:calc(max(16px,env(safe-area-inset-left)) + 146px);bottom:calc(max(16px,env(safe-area-inset-bottom)) + 100px);width:58px;height:58px;padding:0;border-radius:50%;font-size:22px;touch-action:none;z-index:5}#bTalk.on{background:#c8102e}body.touch #voiceHud{bottom:calc(max(16px,env(safe-area-inset-bottom)) + 168px)}#voiceHud{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px 14px;font-weight:600;font-size:14px;z-index:5;pointer-events:none;max-width:60vw;text-align:center}
 #tbtns button.small{width:58px;height:58px;font-size:13px;align-self:flex-end}
 body.touch #gauge{right:auto;left:50%;transform:translateX(-50%);text-align:center;bottom:max(12px,env(safe-area-inset-bottom))}
 body.touch #speed{font-size:44px}
@@ -288,7 +288,8 @@ body.touch .kb{display:none}
 
 <div id="stick"><div id="knob"></div></div>
 <div id="voiceHud" hidden></div>
-<div id="tbtns"><button id="bTalk" class="small" hidden aria-label="Praten: ingedrukt houden">🎙️</button><button id="bPunch" class="small">Slaan</button><button id="bEnter" class="small">Uit</button><button id="bInventory" class="small">Rugzak</button><button id="bHorn" class="small" title="Nijmeegse mannenstem: “Hé, jong!”">Toeter</button><button id="bExtra" class="small"></button><button id="bBoost">Turbo</button><button id="bAction">Rem</button></div>
+<button id="bTalk" hidden aria-label="Praten: ingedrukt houden">🎙️</button>
+<div id="tbtns"><button id="bPunch" class="small">Slaan</button><button id="bEnter" class="small">Uit</button><button id="bInventory" class="small">Rugzak</button><button id="bHorn" class="small" title="Nijmeegse mannenstem: “Hé, jong!”">Toeter</button><button id="bExtra" class="small"></button><button id="bBoost">Turbo</button><button id="bAction">Rem</button></div>
 
 <div class="panel" id="menu"><div class="card menu">
   <h2>Menu</h2>
