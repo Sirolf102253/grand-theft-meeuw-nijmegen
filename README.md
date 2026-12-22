@@ -5,7 +5,7 @@ Een open-world browsergame van Nijmegen en omstreken, in de geest van GTA maar d
 - Gebied: 17 × 17 km, RD x 176000–193000 en y 422000–439000.
 - Techniek: Three.js r170 via een importmap, ES-modules zonder build-stap. De speler en auto gebruiken GLB-modellen uit Blender met een procedurele fallback. Alle geluid wordt met Web Audio gemaakt, er zijn geen geluidsbestanden.
 - Taal van het spel: Nederlands, met een vleugje Nimweegs.
-- Actuele release: **1.11.0**; zie [CHANGELOG.md](CHANGELOG.md) voor de wijzigingen.
+- Actuele release: **1.12.0**; zie [CHANGELOG.md](CHANGELOG.md) voor de wijzigingen.
 
 ## Inhoud
 
@@ -103,9 +103,9 @@ Daar komen negen fictieve wijk- en dorpsbendes bij. Naast de **Dukenburgse Duive
 
 **Invasies.** Om de zeven tot twaalf minuten (de eerste keer iets eerder) trekt een bende op naar een ander gebied, bij voorkeur waar jij bent. Vijf tegen vijf; wie je slaat, bepaalt wie je helpt. Minstens twee rake klappen voor de winnaar leveren € 100 en reputatie op. Winnen de aanvallers, dan houden ze het gebied een kwartier speeltijd bezet. Eerder terugpakken kan met een klus van een van de oorspronkelijke leden (€ 200). Gevechten waar je niet bij bent, worden met een kans van 40% door de aanvallers gewonnen.
 
-**Jelmers huis** en **Lijsterbesstraat 111** zijn safe houses. Jelmers huis is bewust een **fictieve locatie in de Wolfskuil**, omdat er geen adres voor die Jelmer is opgegeven; Lijsterbesstraat 111 gebruikt het opgegeven adres in Hengstdal. Met **F** bij de marker rust je, herstel je energie, wis je wantedsterren, sla je je voortgang op en stel je het safe house in als respawnpunt. Een multiplayer-respawn en een volgende browsersessie gebruiken die gegevens. Beide locaties staan als **Safe house** in **Ga naar**, bij de startlocaties en op de minimap en grote kaart; bendes staan er eveneens.
+**Jelmers huis** staat aan **Frankrijkstraat 1 in Lent**. Daarnaast zijn **Lijsterbesstraat 111**, **Berg en Dalseweg 196**, **Platolaan 494** en **Henriëtte Roland Holstlaan 50 in Elst** safe houses. De adrespunten komen uit PDOK; de entrees liggen op de bijbehorende straat in de TOP10NL-data. Met **F** bij de marker rust je, herstel je energie, wis je wantedsterren, sla je je voortgang op en stel je het safe house in als respawnpunt. Een multiplayer-respawn en een volgende browsersessie gebruiken die gegevens. Alle vijf locaties staan als **Safe house** in **Ga naar**, bij de startlocaties en op de minimap en grote kaart; bendes staan er eveneens.
 
-**Fast travel ontgrendelen.** Een nieuwe game start met alleen de twee safe houses in **Ga naar** en bij de startlocaties. Kom binnen 160 meter van een andere plek te voet of met een voertuig; dan wordt die plek blijvend ontgrendeld als fast-travel- en startlocatie, tot je een nieuwe game start. De voortgang staat in `nijmegen3d.reizen` en gaat mee met **Spel overzetten**. Bestaande spellen zonder deze sleutel krijgen bij de update eenmalig alle plekken. De kaart heeft geen willekeurige teleport meer; **Ga naar** bij een medespeler blijft wel werken.
+**Fast travel ontgrendelen.** Een nieuwe game start met alleen de vijf safe houses in **Ga naar** en bij de startlocaties. Kom binnen 160 meter van een andere plek te voet of met een voertuig; dan wordt die plek blijvend ontgrendeld als fast-travel- en startlocatie, tot je een nieuwe game start. De voortgang staat in `nijmegen3d.reizen` en gaat mee met **Spel overzetten**. Bestaande spellen zonder deze sleutel krijgen bij de update eenmalig alle plekken. De kaart heeft geen willekeurige teleport meer; **Ga naar** bij een medespeler blijft wel werken.
 
 ### Radio, krant, stunts en boetes
 
@@ -134,7 +134,7 @@ Op elke even speldag, in vaste volgorde: **Dag van Gladiolen**, **Arnhem op bezo
 
 ### Release-informatie
 
-Het openingsscherm toont **Versie 1.11.0**. De knop **Bekijk changelog** opent het releasepaneel, ook terwijl de wereld nog laadt; in het menu staat **Versie & changelog**. Dezelfde release-informatie staat in `js/release.js` en `CHANGELOG.md`.
+Het openingsscherm toont **Versie 1.12.0**. De knop **Bekijk changelog** opent het releasepaneel, ook terwijl de wereld nog laadt; in het menu staat **Versie & changelog**. Dezelfde release-informatie staat in `js/release.js` en `CHANGELOG.md`.
 
 ### RU-studie en gymnasium-geheimen
 

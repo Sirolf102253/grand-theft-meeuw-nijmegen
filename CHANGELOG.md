@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.12.0 — 2026-12-22
+
+### Echte adressen voor safe houses
+
+- Jelmers huis verhuist van de fictieve locatie in de Wolfskuil naar **Frankrijkstraat 1 in Lent**.
+- Drie extra safe houses en startlocaties: **Berg en Dalseweg 196** in Nijmegen, **Platolaan 494** in Nijmegen en **Henriëtte Roland Holstlaan 50** in Elst.
+- Alle vijf safe houses zijn direct beschikbaar als fast-travel- en startlocatie. Adrespunten komen uit PDOK; entrees zijn op de juiste straat in de TOP10NL-data geplaatst.
+
 ## 1.11.0 — 2026-12-21
 
 ### Een eigen server

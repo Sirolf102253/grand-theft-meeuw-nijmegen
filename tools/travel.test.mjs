@@ -2,15 +2,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { DISCOVERY_RADIUS, placeId, readTravelUnlocks, availableTravelPlaces, discoverTravelPlace } from '../js/travelData.js';
+import { SAFE_HOUSES } from '../js/gangData.js';
 
+const SAFE_PLACES = SAFE_HOUSES.map(house => [`Safe house: ${house.name}`, house.x, house.z, 'foot', 'safehouse']);
 const PLACES = [
   ['Valkhof', 12290, 10075],
   ['Café Jos', 12843, 11380, 'foot'],
   ['Bende: Lentse Brugwachters', 11768, 8050, 'foot'],
-  ['Safe house: Jelmers huis', 10079.95, 11265.02, 'foot', 'safehouse'],
-  ['Safe house: Lijsterbesstraat 111', 13912.74, 11871.52, 'foot', 'safehouse'],
+  ...SAFE_PLACES,
 ];
-const safeNames = ['Safe house: Jelmers huis', 'Safe house: Lijsterbesstraat 111'];
+const safeNames = SAFE_PLACES.map(place => place[0]);
 const names = (places) => places.map(place => place[0]);
 
 test('place ids are stable, readable and unique', () => {
@@ -21,6 +22,7 @@ test('place ids are stable, readable and unique', () => {
 
 test('a new game starts with only safe houses as travel and start places', () => {
   const unlocked = readTravelUnlocks(null, PLACES, false);
+  assert.equal(safeNames.length, 5);
   assert.deepEqual(names(availableTravelPlaces(PLACES, unlocked)), safeNames);
 });
 
