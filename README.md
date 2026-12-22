@@ -5,7 +5,7 @@ Een open-world browsergame van Nijmegen en omstreken, in de geest van GTA maar d
 - Gebied: 17 × 17 km, RD x 176000–193000 en y 422000–439000.
 - Techniek: Three.js r170 via een importmap, ES-modules zonder build-stap. De speler en auto gebruiken GLB-modellen uit Blender met een procedurele fallback. Alle geluid wordt met Web Audio gemaakt, er zijn geen geluidsbestanden.
 - Taal van het spel: Nederlands, met een vleugje Nimweegs.
-- Actuele release: **1.11.1**; zie [CHANGELOG.md](CHANGELOG.md) voor de wijzigingen.
+- Actuele release: **1.11.2**; zie [CHANGELOG.md](CHANGELOG.md) voor de wijzigingen.
 
 ## Inhoud
 
@@ -134,7 +134,7 @@ Op elke even speldag, in vaste volgorde: **Dag van Gladiolen**, **Arnhem op bezo
 
 ### Release-informatie
 
-Het openingsscherm toont **Versie 1.11.1**. De knop **Bekijk changelog** opent het releasepaneel, ook terwijl de wereld nog laadt; in het menu staat **Versie & changelog**. Dezelfde release-informatie staat in `js/release.js` en `CHANGELOG.md`.
+Het openingsscherm toont **Versie 1.11.2**. De knop **Bekijk changelog** opent het releasepaneel, ook terwijl de wereld nog laadt; in het menu staat **Versie & changelog**. Dezelfde release-informatie staat in `js/release.js` en `CHANGELOG.md`.
 
 ### RU-studie en gymnasium-geheimen
 
@@ -273,6 +273,8 @@ De sterren kwijtraken kan in een spuiterij: rij langzaam naar binnen (🔧 op de
 ## Nijmegen in het spel
 
 Gebouwen komen uit de 3D BAG en krijgen een gevelshader met ramen, deuren, winkelpuien en baksteen. Voor bekende plekken is er een eigen stijl of een handgemaakt model.
+
+**Lent:** binnen de Lent-polygon uit `meta.json` krijgen geschikte gebouwen vaker dakkapellen en schoorstenen, meer dakinstallaties en zonnepanelen. Panelen op schuine daken volgen de dakhelling en staan tegenover de dakkapel. `js/lentDetails.js` bevat de zone- en paneelhelpers; andere wijken behouden de bestaande detailkwaliteit.
 
 **Handgemaakte landmarks** (`js/landmarks.js`):
 
@@ -414,6 +416,7 @@ Alles in `js/`, zonder bundler:
 |---|---|
 | `main.js` | opstarten en laden, renderer, lucht en dag/nacht, weer, besturing (toetsenbord en touch), camera (ook eerste persoon, met wapen in beeld en vizier), HUD, minimap en kaart, menu's, inventory en lootverkoop, plekken (`PLACES`), aanlegplaatsen, vliegveld, helipad, arrestatie |
 | `world.js` | terreinraster, tegels streamen, gebouwen met de gevelshader en contactschaduw, bomen, wegen, bruggen en decks, water, gedeelde winkelgeometrie en vrije-toegangsqueries, winkelpuien en terrassen, BGT-ondergrond met stoepranden, natuurkunde-queries (`surfaceAt`, `holdDeck`, `passable`, `roadNear`) |
+| `lentDetails.js` | Lent-zone, detailkansen en pure helpers voor zonnepanelen op schuine daken |
 | `landmarks.js` | de handgemaakte gebouwen en hun zones |
 | `campusData.js` | RU-studiepui, skilldefinities, gedeelde gymnasiumlayout en easter-egg-data |
 | `transfer.js` | spel overzetten naar een ander apparaat: inpakken, controleren, code en link |
@@ -462,7 +465,7 @@ Een paar dingen die handig zijn om te weten:
 
 - Lokaal serveren met `python3 -m http.server` in de hoofdmap.
 - Testen gaat met Playwright en Chromium (SwiftShader). `window.nijmegen` geeft toegang tot `teleport`, `setMode`, `world`, `game`, `gangs`, `campus`, `veh`, `renderer` en meer.
-- De bruggenerator, Rode Dorp-winkels, bende-data, safe houses, reputatie, reisprogressie, release-data en campus-data test je zonder extra packages met `node --test tools/*.test.mjs`.
+- De bruggenerator, Rode Dorp-winkels, bende-data, safe houses, reputatie, reisprogressie, Lent-details, release-data en campus-data test je zonder extra packages met `node --test tools/*.test.mjs`.
 - Genereer de speler- en automodellen opnieuw met Blender 4.2 of nieuwer: `blender -b -P tools/create_models.py`. Het script schrijft `assets/models/player.glb` en `assets/models/car.glb`; Blender is alleen voor het genereren nodig, niet om te spelen.
 - De startknop pulseert; klik hem in tests met `{ force: true }`.
 - De serverregels (codes, kamers, drops, saves lezen) test je met `node --test tools/server.test.mjs`.

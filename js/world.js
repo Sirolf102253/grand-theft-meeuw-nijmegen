@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { buildLandmarks, inLandmark } from './landmarks.js';
 import { buildProps } from './props.js';
+import { areaContains, pitchedPanelCorners, LENT_DETAIL } from './lentDetails.js';
 
 export const SIZE = 17000;
 export const TILE = 1000;
@@ -915,6 +916,7 @@ export class World {
     this.scene = scene;
     this.terrain = terrain;
     this.meta = meta;
+    this.lentArea = meta.areas?.find(area => area.n === 'Lent') || null;
     this.base = base;
     this.tiles = [];
     this.archZones = [];
@@ -1438,6 +1440,7 @@ export class World {
       const area = (b.maxx - b.minx) * (b.maxz - b.minz);
       let kind, pal;
       const bcx = (b.minx + b.maxx) / 2, bcz = (b.minz + b.maxz) / 2;
+      const lent = areaContains(this.lentArea, bcx, bcz);
       const zone = STYLE_ZONES.find(zn => (zn.line ? nearLine(zn.line, bcx, bcz) < zn.d : bcx > zn.x0 && bcx < zn.x1 && bcz > zn.z0 && bcz < zn.z1) && height > zn.hMin && height < zn.hMax);
       if (zone?.sculpt) this.roofFigures(b, extraMeshes);
       if (zone) { kind = zone.kind; pal = [zone.color]; }
@@ -1508,7 +1511,7 @@ export class World {
           let uu = 0;
           for (let q = 0; q < 4; q++) uu = pushWall(P2[q][0], P2[q][1], P2[(q + 1) % 4][0], P2[(q + 1) % 4][1], y0, y1, y1, uu, gnd, k + Math.min(99, y1 - gnd) / 100, seed, c);
         };
-        if (hash(seed + 9) < 0.45 && rl > 4.5 && half > 2.6 && r - e > 1.8) {
+        if (hash(seed + 9) < (lent ? LENT_DETAIL.dormerChance : 0.45) && rl > 4.5 && half > 2.6 && r - e > 1.8) {
           const Ex = (A1[0] + A2[0]) / 2 - Cx, Ez = (A1[2] + A2[2]) / 2 - Cz, El = Math.hypot(Ex, Ez) || 1, nx = Ex / El, nz = Ez / El;
           const wD = Math.min(3.2, rl * 0.45), Fx = Cx + nx * El * 0.6, Fz = Cz + nz * El * 0.6;
           const y0 = r - (r - e) * 0.6, yT = Math.min(y0 + 1.5, r - 0.15);
@@ -1518,9 +1521,27 @@ export class World {
             pushRoof([pts[0][0] + nx * 0.15, yT, pts[0][1] + nz * 0.15], [pts[1][0] + nx * 0.15, yT, pts[1][1] + nz * 0.15], [pts[2][0], yT, pts[2][1]], [pts[3][0], yT, pts[3][1]], [rx, rz], El * 0.6, m01);
           }
         }
-        if (hash(seed + 11) < 0.5 && rl > 4) {
+        if (hash(seed + 11) < (lent ? LENT_DETAIL.chimneyChance : 0.5) && rl > 4) {
           const cx = Cx + rx * rl * 0.3, cz = Cz + rz * rl * 0.3, sx = -rz * 0.35, sz = rx * 0.35;
           box([[cx - rx * 0.35 - sx, cz - rz * 0.35 - sz], [cx + rx * 0.35 - sx, cz + rz * 0.35 - sz], [cx + rx * 0.35 + sx, cz + rz * 0.35 + sz], [cx - rx * 0.35 + sx, cz - rz * 0.35 + sz]], r - 1.0, r + 1.1, r - 1.0, 4);
+        }
+        if (lent && hash(seed + 31) < LENT_DETAIL.pitchedSolarChance && rl > 5 && half > 2.6 && r - e > 1.5) {
+          const Ex = (A3[0] + A0[0]) / 2 - Cx;
+          const Ez = (A3[2] + A0[2]) / 2 - Cz;
+          const El = Math.hypot(Ex, Ez) || 1, nx = Ex / El, nz = Ez / El;
+          const slopeLength = Math.hypot(El, r - e), dt = 0.55 / slopeLength;
+          const rows = this.lite ? 1 : 2, count = Math.min(this.lite ? 2 : 4, Math.max(1, Math.floor(rl / 3)));
+          flatCol.set('#1f2c48'); flatUV = false;
+          for (let row = 0; row < rows; row++) {
+            const t = 0.38 + row * 0.28;
+            for (let k = 0; k < count; k++) {
+              const along = (k - (count - 1) / 2) * 2;
+              if (Math.abs(along) > rl / 2 - 1) continue;
+              const corners = pitchedPanelCorners({ cx: Cx, cz: Cz, rx, rz, nx, nz, el: El, rise: r - e, ridge: r, along, t, dt });
+              quadUp(...corners);
+            }
+          }
+          flatUV = true;
         }
       } else {
         const top = b.eave;
@@ -1559,7 +1580,7 @@ export class World {
         const area = (b.maxx - b.minx) * (b.maxz - b.minz);
         if (kind !== 3 && kind !== 0 && area > 120 && top - b.ground > 5) {
           const ring = b.rings[0];
-          const n = Math.min(this.lite ? 3 : 7, Math.floor(area / 160));
+          const n = Math.min(this.lite ? (lent ? 4 : 3) : Math.floor(7 * (lent ? 1.35 : 1)), Math.floor(area / (lent ? 120 : 160)));
           for (let k = 0; k < n; k++) {
             const px = b.minx + hash(seed + k * 3.1) * (b.maxx - b.minx), pz = b.minz + hash(seed + k * 5.7) * (b.maxz - b.minz);
             if (!pointInBuilding(b, px, pz) || edgeDist(ring, px, pz) < 2.2) continue;
@@ -1574,12 +1595,12 @@ export class World {
             flatCol.set(cl || '#55575c'); flatUV = false;
             quadUp([pts[0][0], y1, pts[0][1]], [pts[1][0], y1, pts[1][1]], [pts[2][0], y1, pts[2][1]], [pts[3][0], y1, pts[3][1]]);
           }
-          if (hash(seed + 21) < 0.4 && area > 200) {
+          if (hash(seed + 21) < (lent ? LENT_DETAIL.solarChance : 0.4) && area > (lent ? 160 : 200)) {
             // rows of solar panels tilted to the south (+z)
             flatCol.set('#1f2c48'); flatUV = false;
             let count = 0;
-            for (let z = b.minz + 2; z < b.maxz - 2 && count < (this.lite ? 24 : 70); z += 2.3) {
-              for (let x = b.minx + 2; x < b.maxx - 2.6 && count < (this.lite ? 24 : 70); x += 1.8) {
+            for (let z = b.minz + 2; z < b.maxz - 2 && count < (this.lite ? (lent ? 32 : 24) : (lent ? 100 : 70)); z += 2.3) {
+              for (let x = b.minx + 2; x < b.maxx - 2.6 && count < (this.lite ? (lent ? 32 : 24) : (lent ? 100 : 70)); x += 1.8) {
                 if (!pointInBuilding(b, x + 0.8, z + 0.5) || edgeDist(ring, x + 0.8, z + 0.5) < 1.4 || edgeDist(ring, x, z) < 1 || edgeDist(ring, x + 1.6, z + 1) < 1) continue;
                 quadUp([x, top + 0.62, z], [x + 1.6, top + 0.62, z], [x + 1.6, top + 0.3, z + 1.0], [x, top + 0.3, z + 1.0]);
                 count++;
