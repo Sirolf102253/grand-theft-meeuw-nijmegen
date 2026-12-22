@@ -11,6 +11,7 @@ import { Weapons, weaponForHand, swingPose, WEAPONS } from './weapons.js';
 import { Loot, LOOT_ITEMS } from './loot.js';
 import { Voice } from './voice.js';
 import { hideSpecks } from './scatter.js';
+import { searchTime } from './policeData.js';
 import { itemsForShop, nearestShop, SHOP_GROUPS } from './shops.js';
 import { WELVAART_FILE, areaKey, TIERS, tier, localPrice, priceNote, heatFactor, tipFactor, describe } from './welvaartData.js';
 import { Quests } from './quests.js';
@@ -678,6 +679,9 @@ function updateHud(dt) {
   $('collection').textContent = ownedCollectibles.size ? `◆ ${ownedCollectibles.size} verzamelitem${ownedCollectibles.size === 1 ? '' : 's'}` : '';
   $('lootSummary').textContent = loot?.count ? `👜 ${loot.count} loot · € ${loot.value} · ${isTouch ? 'Rugzak' : 'I'}` : '';
   $('stars').textContent = game.stars ? '★'.repeat(game.stars) + '☆'.repeat(5 - game.stars) : '';
+  // on foot: are they holding you, do they see you, or are you almost rid of them?
+  const chase = !game.stars || mode !== 'foot' ? '' : game.officers.holding ? '✋ Ze hebben je! Ruk je los of sla' : game.hunted ? '👁️ Gezien' : !game.met ? '🚓 Politie onderweg' : `🔍 Uit het zicht · nog ${Math.max(0, Math.ceil(searchTime(game.stars) - game.lostT))} s`;
+  if ($('chase').textContent !== chase) { $('chase').textContent = chase; $('chase').classList.toggle('held', chase.startsWith('✋')); }
   const m = game.mission;
   $('mission').classList.toggle('show', !!m);
   if (m) {
@@ -790,6 +794,7 @@ function drawMinimap() {
     mctx.restore();
   }
   for (const c of game?.police || []) dot(c.pos.x, c.pos.z, Math.floor(performance.now() / 250) % 2 ? '#3060ff' : '#ff3030', 6);
+  for (const p of game?.officers.list || []) dot(p.pos.x, p.pos.z, '#4f8cff', 4);
   for (const o of mp?.dots() || []) { dot(o.x, o.z, '#ffffff', 8); dot(o.x, o.z, o.c, 6); }
   mctx.restore();
   if (game?.mission) {

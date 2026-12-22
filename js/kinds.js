@@ -174,7 +174,7 @@ export class Kinds {
   }
   customers() {
     const p = this.ctx.veh().pos;
-    return this.game.peds.filter(o => o.type !== 'bike' && o.state !== 'down' && !o.gangMember && Math.hypot(o.pos.x - p.x, o.pos.z - p.z) < 18 && this.x.t - (this.sold.get(o) ?? -1e3) > 90);
+    return this.game.peds.filter(o => o.type !== 'bike' && o.state !== 'down' && !o.gangMember && !o.cop && Math.hypot(o.pos.x - p.x, o.pos.z - p.z) < 18 && this.x.t - (this.sold.get(o) ?? -1e3) > 90);
   }
   sellIce() {
     const price = icePrice(this.ctx.weather(), this.x.events?.today === 'vorst'), list = this.customers();

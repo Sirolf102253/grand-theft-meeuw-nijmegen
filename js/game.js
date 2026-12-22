@@ -2,6 +2,8 @@
 // police with a wanted level, and courier jobs that pay.
 import * as THREE from 'three';
 import { roomAtShop } from './pedsData.js';
+import { FootPolice } from './police.js';
+import { HOLD, OUT, searchTime } from './policeData.js';
 import { pushOut, passable, pointInBuilding, SIZE, FAV_CAFES } from './world.js';
 import { policeHeliMesh } from './vehicles.js';
 
@@ -655,6 +657,7 @@ export class Game {
     this.ends = new Map(); this.roads = [];
     this.graphT = 0;
     this.stars = 0; this.heat = 0; this.lostT = 0; this.bustT = 0;
+    this.officers = new FootPolice(this);
     this.money = 0;
     this.parked = []; this.parkT = 0; this.maxParked = api.touch ? 8 : 14;
     this.dealerCars = new Map();
@@ -908,7 +911,7 @@ export class Game {
       for (const s of W.shopsByTile.get(j * 17 + i) || []) if (Math.hypot(s[0] - px, s[1] - pz) < 160) list.push(s);
     }
     // no crowds: a few people at a time, spread over the shops there are
-    const standing = this.peds.filter(p => p.idle && !p.gangMember);
+    const standing = this.peds.filter(p => p.idle && !p.gangMember && !p.cop);
     const open = list.filter(s => roomAtShop(s, standing));
     if (!open.length) return null;
     const horeca = open.filter(s => HORECA.has(s[6]));
@@ -935,13 +938,13 @@ export class Game {
   }
   updatePeds(dt, player, playerMode) {
     const px = player.pos.x, pz = player.pos.z;
-    while (this.peds.filter(p => p.type !== 'bike' && !p.idle && !p.gangMember).length < this.maxPeds && this.roads.length) if (!this.spawnPed(px, pz)) break;
+    while (this.peds.filter(p => p.type !== 'bike' && !p.idle && !p.gangMember && !p.cop).length < this.maxPeds && this.roads.length) if (!this.spawnPed(px, pz)) break;
     this.idleT = (this.idleT || 0) - dt;
-    if (this.idleT <= 0) { this.idleT = 0.25; if (this.peds.filter(p => p.idle && !p.gangMember).length < this.maxIdle) this.spawnIdle(px, pz); }
+    if (this.idleT <= 0) { this.idleT = 0.25; if (this.peds.filter(p => p.idle && !p.gangMember && !p.cop).length < this.maxIdle) this.spawnIdle(px, pz); }
     if (this.peds.filter(p => p.type === 'bike').length < this.maxBikes && this.roads.some(r => r.kind === 4)) this.spawnPed(px, pz, true);
     const threats = playerMode === 'car' || playerMode === 'bike' || playerMode === 'horse' ? [player, ...this.cars] : this.cars;
     for (const p of [...this.peds]) {
-      if (p.gangMember) continue;
+      if (p.gangMember || p.cop) continue;
       if (Math.hypot(p.pos.x - px, p.pos.z - pz) > (p.idle ? 220 : 260)) { this.scene.remove(p.mesh); this.peds.splice(this.peds.indexOf(p), 1); continue; }
       if (p.hopT > 0) p.hopT -= dt;
       const pd = Math.hypot(p.pos.x - px, p.pos.z - pz);
@@ -1100,14 +1103,20 @@ export class Game {
     if (this.stars > before) this.api.toast(this.stars === 1 ? 'De politie is gebeld!' : 'Meer politie op je hielen!');
   }
   updatePolice(dt, player, playerMode) {
-    const px = player.pos.x, pz = player.pos.z;
+    const px = player.pos.x, pz = player.pos.z, onFoot = playerMode === 'foot', O = this.officers;
+    this.playerX = px; this.playerZ = pz;
     const want = this.stars === 0 ? 0 : Math.min(5, this.stars + 1);
     if (this.police.length < want && this.roads.length) this.spawnCar(px, pz, true);
     let seen = false, close = false, nearest = Infinity;
     this.sirenT += dt;
     for (const c of [...this.police]) {
       const dx = px - c.pos.x, dz = pz - c.pos.z, d = Math.hypot(dx, dz);
-      if (this.stars === 0) {
+      if (c.out > 0) {
+        // parked, with the doors open: its officers are out
+        c.speed = 0; c.outT = (c.outT || 0) + dt;
+        if (this.stars > 0 && d < (onFoot ? 60 : 160) && (!onFoot || O.sees(c.pos, player.pos, 60))) seen = true;
+        if (!onFoot && this.stars > 0 && c.outT > 6 && d > 60) for (const p of [...O.list]) if (p.car === c) O.remove(p);     // no time to wait
+      } else if (this.stars === 0) {
         // drive back into traffic and disappear
         this.driveOnRoad(c, dt, player);
         if (d > 400) this.removeCar(c);
@@ -1116,8 +1125,10 @@ export class Game {
         const h = Math.atan2(dx, dz);
         let dh = h - c.heading; dh = Math.atan2(Math.sin(dh), Math.cos(dh));
         c.heading += clamp(dh, -2.2 * dt, 2.2 * dt);
-        const target = d < 9 ? Math.max(0, Math.abs(player.speed) - 1) : 26 + this.stars * 2;
-        c.speed += clamp(target - c.speed, -12 * dt, 7 * dt);
+        c.outT = 0;
+        // after someone on foot: stop at some distance and get out, also when there is no way through for a car
+        const target = onFoot ? Math.min(26 + this.stars * 2, Math.sqrt(16 * Math.max(0, d - 15))) : d < 9 ? Math.max(0, Math.abs(player.speed) - 1) : 26 + this.stars * 2;
+        c.speed += clamp(target - c.speed, -(onFoot ? 18 : 12) * dt, 7 * dt);
         c.pos.x += Math.sin(c.heading) * c.speed * dt; c.pos.z += Math.cos(c.heading) * c.speed * dt;
         for (const b of this.world.buildingsNear(c.pos.x, c.pos.z, tmp)) {
           const po = pushOut(b, c.pos.x, c.pos.z, 2);
@@ -1125,7 +1136,16 @@ export class Game {
         }
         c.pos.y = this.world.surfaceAt(c.pos.x, c.pos.z, c.pos.y + 1.5);
         if (d > 500) { c.pos.set(px - Math.sin(player.heading) * 250, 0, pz - Math.cos(player.heading) * 250); c.pos.y = this.world.surfaceAt(c.pos.x, c.pos.z, 1e4); }
-        if (d < 160) seen = true;
+        c.tryT = (c.tryT || 0) + dt;
+        if (c.tryT > 2) { c.stuck = c.lastD !== undefined && c.lastD - d < 5; c.lastD = d; c.tryT = 0; }
+        if (onFoot && O.room() > 0 && (d < OUT && c.speed < 8 || c.stuck && d < 70)) { O.getOut(c); c.speed = 0; c.stuck = false; }
+        else if (onFoot && c.stuck && d > 70 && !O.sees(c.pos, player.pos, 120)) {
+          // no way through: drive round, and turn up in a street nearer by where you are not looking
+          const at = this.randomRoadPoint(px, pz, 45, 110, [0, 1, 2, 3]);
+          if (at && !O.sees(at.q, player.pos, 120)) { c.pos.set(at.q.x, at.q.y, at.q.z); c.speed = 0; c.heading = Math.atan2(px - at.q.x, pz - at.q.z); c.lastD = undefined; }
+          c.stuck = false;
+        }
+        if (onFoot ? O.sees(c.pos, player.pos, 60) : d < 160) seen = true;
         if (d < 7) close = true;
         if (d < nearest) nearest = d;
         // ramming: the police push your car about and dent it
@@ -1160,14 +1180,20 @@ export class Game {
       if (!away && dd < 300) seen = true;
       if (away && dd > 700) { this.scene.remove(c); this.scene.remove(this.copterLight.target); this.copter = null; }
     }
+    if (seen && onFoot) O.report(player);
+    O.update(dt, player, playerMode);
+    if (O.seen) seen = true;
+    this.hunted = this.stars > 0 && seen;
+    this.met = this.stars > 0 && (this.met || seen);
     if (this.stars > 0) {
       this.sound.siren?.(dt, this.police.length ? Math.min(...this.police.map(c => Math.hypot(c.pos.x - px, c.pos.z - pz))) : 999);
       if (seen) this.lostT = 0; else this.lostT += dt;
-      if (this.lostT > 14) { this.heat = 0; this.stars = 0; this.api.toast('Je bent ontsnapt!'); this.sound.ding(); }
-      // stopped next to a police car, or caught on foot by an officer who runs faster than you
-      const caught = (close && Math.abs(player.speed) < 2.5) || (playerMode === 'foot' && nearest < 3.5) || (playerMode === 'bike' && nearest < 3 && Math.abs(player.speed) < 6);
+      if (this.lostT > (onFoot ? searchTime(this.stars, this.met) : 14)) { this.heat = 0; this.stars = 0; this.api.toast('Je bent ontsnapt!'); this.sound.ding(); }
+      // stopped next to a police car, or held by an officer; their grip slows you down, but you can pull loose
+      if (O.holding) player.speed *= Math.exp(-1.6 * Math.min(2, O.holding) * dt);
+      const caught = O.holding > 0 || (!onFoot && close && Math.abs(player.speed) < 2.5) || (playerMode === 'bike' && nearest < 3 && Math.abs(player.speed) < 6);
       if (caught) this.bustT += dt; else this.bustT = Math.max(0, this.bustT - dt);
-      if (this.bustT > (playerMode === 'foot' ? 1.2 : 2.2)) {
+      if (this.bustT > (onFoot ? HOLD : 2.2)) {
         const stars = this.stars;
         const fine = Math.round(Math.min(this.money, 75 * stars + this.money * 0.2));
         this.money -= fine; this.saveMoney();
@@ -1907,6 +1933,7 @@ export class Game {
     for (const bus of this.buses || []) this.scene.remove(bus.mesh);
     this.buses = []; this.ride = null;
     for (const c of [...this.cars, ...this.police]) this.removeCar(c);
+    this.officers.reset();
     for (const p of this.peds) this.scene.remove(p.mesh);
     this.peds = [];
     for (const c of [...this.parked]) this.removeParked(c);

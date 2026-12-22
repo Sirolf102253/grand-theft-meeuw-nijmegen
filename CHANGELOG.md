@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.14.0 — 2026-12-22
+
+### Agenten te voet
+
+- Achtervolgingen te voet: agenten stappen uit hun auto en rennen achter je aan, om gebouwen heen en via de weg die jij nam.
+- Agenten zien niet meer door muren. Uit het zicht zoeken ze rond de plek waar ze je het laatst zagen. Onder de sterren staat of ze je zien en hoelang je nog verborgen moet blijven.
+- Je bent pas opgepakt als een agent je echt vasthoudt. Ruk je los of sla. Vanaf twee sterren duiken ze ook naar je: spring op tijd weg.
+
 ## 1.13.1 — 2026-12-22
 
 ### Vlotter, en geen drommen voor winkels

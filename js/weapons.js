@@ -315,7 +315,7 @@ export class Weapons {
       }
       this.sound.burst?.('highpass', 2500, 300, 0.22, 1.0); this.sound.tone?.('square', 160, 50, 0.1, 0.4);
       this.flash(player, fx, fz);
-      for (const p of g.peds) if (p.state !== 'down' && Math.hypot(p.pos.x - player.pos.x, p.pos.z - player.pos.z) < 30 && p !== best) { p.state = 'flee'; p.t = 4; }
+      for (const p of g.peds) if (p.state !== 'down' && Math.hypot(p.pos.x - player.pos.x, p.pos.z - player.pos.z) < 30 && p !== best && !p.cop) { p.state = 'flee'; p.t = 4; }
       if (best) {
         const dx = best.pos.x - player.pos.x, dz = best.pos.z - player.pos.z, d = Math.hypot(dx, dz) || 1;
         this.knock(best, dx / d, dz / d, 0.7, pick(['Geraakt!', 'Au! Mijn been!', 'Iemand schiet!']));

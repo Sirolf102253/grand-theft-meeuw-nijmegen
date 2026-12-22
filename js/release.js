@@ -1,6 +1,14 @@
-export const GAME_VERSION = '1.13.1';
+export const GAME_VERSION = '1.14.0';
 
 export const CHANGELOG = [
+  {
+    version: '1.14.0', date: '2026-12-22', title: 'Agenten te voet',
+    changes: [
+      'Achtervolgingen te voet: agenten stappen uit hun auto en rennen achter je aan, om gebouwen heen en via de weg die jij nam.',
+      'Agenten zien niet meer door muren. Uit het zicht zoeken ze rond de plek waar ze je het laatst zagen. Onder de sterren staat of ze je zien en hoelang je nog verborgen moet blijven.',
+      'Je bent pas opgepakt als een agent je echt vasthoudt. Ruk je los of sla. Vanaf twee sterren duiken ze ook naar je: spring op tijd weg.',
+    ],
+  },
   {
     version: '1.13.1', date: '2026-12-22', title: 'Vlotter, en geen drommen voor winkels',
     changes: [
