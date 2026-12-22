@@ -264,7 +264,7 @@ export class Multiplayer {
   players() {
     return [...this.remote.entries()].map(([id, r]) => {
       const o = this.others.get(id);
-      return { id, x: o?.group.position.x ?? r.st.x, y: o?.group.position.y ?? r.st.y, z: o?.group.position.z ?? r.st.z, n: r.st.n, c: r.st.c, money: r.st.money, hp: r.st.hp, dead: r.st.dead, m: r.st.m };
+      return { id, x: o?.group.position.x ?? r.st.x, y: o?.group.position.y ?? r.st.y, z: o?.group.position.z ?? r.st.z, n: r.st.n, c: r.st.c, money: r.st.money, hp: r.st.hp, dead: r.st.dead, m: r.st.m, voice: r.st.voice };
     });
   }
   leaderboard() {
@@ -637,15 +637,16 @@ export class Multiplayer {
     if (d.type === 'poop') { this.receivePoop(d); return; }
     if (d.type === 'poopHit') { this.receivePoopHit(d); return; }
     if (d.type === 'poopAck') { this.receivePoopAck(d); return; }
+    if (d.type === 'rtc') { if (d.target === this.id) this.api.onSignal?.(d); return; }     // voice chat, see voice.js
     if (d.type) return;
     const x = num(d.x, -500, 17500), y = num(d.y, -50, 2000), z = num(d.z, -500, 17500);
     if (x === null || y === null || z === null) return;
     const isNew = !this.remote.has(d.id);
     if (isNew && this.remote.size >= MAX_PLAYERS) return;
     const previous = this.remote.get(d.id);
-    const st = { x, y, z, h: num(d.h, -1e3, 1e3) ?? 0, m: MODES.includes(d.m) ? d.m : 'foot', k: typeof d.k === 'string' && Object.hasOwn(KINDS, d.k) && KINDS[d.k].base === d.m ? d.k : null, s: num(d.s, 0, 400) ?? 0, n: clean(d.n) || 'Speler', c: COLORS.includes(d.c) ? d.c : '#cccccc', money: typeof d.money === 'number' ? money(d.money) : previous?.st.money ?? 0, hp: typeof d.hp === 'number' ? num(d.hp, 0, MAX_HEALTH) ?? MAX_HEALTH : previous?.st.hp ?? MAX_HEALTH, dead: typeof d.dead === 'boolean' ? d.dead : previous?.st.dead ?? false };
+    const st = { x, y, z, h: num(d.h, -1e3, 1e3) ?? 0, m: MODES.includes(d.m) ? d.m : 'foot', k: typeof d.k === 'string' && Object.hasOwn(KINDS, d.k) && KINDS[d.k].base === d.m ? d.k : null, s: num(d.s, 0, 400) ?? 0, n: clean(d.n) || 'Speler', c: COLORS.includes(d.c) ? d.c : '#cccccc', money: typeof d.money === 'number' ? money(d.money) : previous?.st.money ?? 0, hp: typeof d.hp === 'number' ? num(d.hp, 0, MAX_HEALTH) ?? MAX_HEALTH : previous?.st.hp ?? MAX_HEALTH, dead: typeof d.dead === 'boolean' ? d.dead : previous?.st.dead ?? false, voice: d.v === 1 };
     this.remote.set(d.id, { st, t: performance.now(), via });
-    if (isNew || !previous || previous.st.money !== st.money || previous.st.hp !== st.hp || previous.st.dead !== st.dead || previous.st.n !== st.n || previous.st.c !== st.c) this.onChange?.();
+    if (isNew || !previous || previous.st.money !== st.money || previous.st.hp !== st.hp || previous.st.dead !== st.dead || previous.st.n !== st.n || previous.st.c !== st.c || previous.st.voice !== st.voice) this.onChange?.();
   }
 
   drop(id) {
@@ -657,7 +658,7 @@ export class Multiplayer {
   sendState(veh = this.player(), mode = this.mode()) {
     if (!veh?.pos) return;
     const p = veh.pos;
-    this.sendAll({ id: this.id, x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10, z: Math.round(p.z * 10) / 10, h: Math.round((veh.heading || 0) * 100) / 100, m: mode, ...(veh.kind ? { k: veh.kind.id } : {}), s: Math.round(Math.abs(veh.speed || 0)), n: this.name, c: this.color, money: this.getMoney(), hp: Math.round(this.health), dead: this.dead });
+    this.sendAll({ id: this.id, x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10, z: Math.round(p.z * 10) / 10, h: Math.round((veh.heading || 0) * 100) / 100, m: mode, ...(veh.kind ? { k: veh.kind.id } : {}), s: Math.round(Math.abs(veh.speed || 0)), n: this.name, c: this.color, money: this.getMoney(), hp: Math.round(this.health), dead: this.dead, ...(this.api.voiceOn?.() ? { v: 1 } : {}) });
   }
   updateDrops(dt) {
     const now = performance.now(), p = this.player()?.pos, mode = this.mode();

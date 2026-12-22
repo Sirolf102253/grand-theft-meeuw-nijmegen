@@ -35,6 +35,7 @@ test('every key the game writes is taken along', async () => {
   const { readdirSync, readFileSync } = await import('node:fs'), dir = new URL('../js/', import.meta.url), used = new Set();
   for (const f of readdirSync(dir)) for (const m of readFileSync(new URL(f, dir), 'utf8').matchAll(/'(nijmegen3d(?:\.[a-z]+)?)'/g)) used.add(m[1]);
   used.delete(PLACE_KEY);
+  used.delete('nijmegen3d.voice');      // the microphone belongs to the device as well
   used.delete(ONLINE_KEY);      // the recovery code belongs to the device: a copied game must not write over the online one
   assert.deepEqual([...used].sort(), [...SAVE_KEYS].sort());
 });

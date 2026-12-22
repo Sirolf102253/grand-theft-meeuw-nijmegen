@@ -214,7 +214,7 @@ const ROOM = [0.3, 0.6, 0.6, 0.5, 1, 1.7, 0.7, 0.3, 0.3];       // half the size
 export function buildStreetWealth(world, t, meshes) {
   if (!world.welvaartAt || !t.data?.roads) return;
   const G = streetGeometries(), per = G.map(() => []), grid = buildingGrid(t.data.buildings), streets = roadGrid(t.data.roads), placed = [];
-  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), one = new THREE.Vector3(1, 1, 1), p = new THREE.Vector3();
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), one = new THREE.Vector3(1, 1, 1), big = new THREE.Vector3(1.7, 1.7, 1.7), p = new THREE.Vector3();
   const step = world.lite ? 14 : 9, cache = new Map();
   const scoreAt = (x, z) => { const k = Math.floor(x / 60) * 1000 + Math.floor(z / 60); if (!cache.has(k)) cache.set(k, world.welvaartAt(x, z)); return cache.get(k); };
   for (const r of t.data.roads) {
@@ -242,7 +242,7 @@ export function buildStreetWealth(world, t, meshes) {
         // face the street; hedges and sofas run along it; loose things lie at any angle
         let h = Math.atan2(uz * side, -ux * side);
         if (type === 0 || type === 1 || type === 2) h = spotRandom(cx, cz, 4) * 6.28;
-        e.set(0, h, 0); q.setFromEuler(e); p.set(x, y, z); m.compose(p, q, one);
+        e.set(0, h, 0); q.setFromEuler(e); p.set(x, y, z); m.compose(p, q, type === 0 ? big : one);
         per[type].push(m.clone());
       }
       carry = ((carry - len) % step + step) % step;
