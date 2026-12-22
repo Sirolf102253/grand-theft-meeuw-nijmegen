@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { buildLandmarks, inLandmark } from './landmarks.js';
 import { buildProps, buildStreetWealth } from './props.js';
+import { Scatter } from './scatter.js';
 
 export const SIZE = 17000;
 export const TILE = 1000;
@@ -897,6 +898,11 @@ const nearLine = (line, x, z) => {
 const WALL_TOWN = ['#8a4a36', '#9b5a40', '#7a4232', '#a2654a', '#6e3b2c', '#e9e3d6', '#ddd3c0', '#f1ede4', '#c9b79c', '#b3563e', '#8e7a68', '#d8cdb8'];
 const WALL_IND = ['#8d9399', '#a3a7aa', '#6f7b85', '#b8b1a2', '#7d8a7a', '#c0c4c6'];
 
+// a mesh that stays where it was built: no need to work out its place again every frame
+function still(m) {
+  if (!m.children.length) { m.updateMatrix(); m.updateMatrixWorld(true); m.matrixAutoUpdate = false; }
+  return m;
+}
 function mergeSimple(geos) {
   const P = [], N = [];
   for (const g0 of geos) {
@@ -975,33 +981,43 @@ export class World {
       const lite = matchMedia('(pointer: coarse)').matches;
       this.lite = lite;
       const parts = lite ? [[0, 0, 0, 1]] : [[0, 0, 0, 1], [0.45, 0.25, 0.2, 0.7], [-0.4, 0.2, -0.25, 0.72]];
-      const geos = parts.map(([x, y, z, r], i) => {
-        const g = new THREE.IcosahedronGeometry(r, 1);
-        const p = g.attributes.position;
-        for (let k = 0; k < p.count; k++) {
-          const px = p.getX(k), py = p.getY(k), pz = p.getZ(k);
-          const f = 1 + 0.16 * Math.sin(px * 7.1 + i) * Math.sin(py * 6.3 + 2 * i) * Math.sin(pz * 5.7 - i);
-          p.setXYZ(k, px * f + x, py * f + y, pz * f + z);
+      const crown = (parts, detail) => {
+        const geos = parts.map(([x, y, z, r], i) => {
+          const g = new THREE.IcosahedronGeometry(r, detail);
+          const p = g.attributes.position;
+          for (let k = 0; k < p.count; k++) {
+            const px = p.getX(k), py = p.getY(k), pz = p.getZ(k);
+            const f = 1 + 0.16 * Math.sin(px * 7.1 + i) * Math.sin(py * 6.3 + 2 * i) * Math.sin(pz * 5.7 - i);
+            p.setXYZ(k, px * f + x, py * f + y, pz * f + z);
+          }
+          g.computeVertexNormals();
+          return g.toNonIndexed();
+        });
+        const P = [], N = [], C = [];
+        for (const g of geos) {
+          P.push(...g.attributes.position.array); N.push(...g.attributes.normal.array);
+          for (let k = 0; k < g.attributes.position.count; k++) { const y = g.attributes.position.getY(k); const v = 0.55 + 0.45 * Math.min(1, Math.max(0, (y + 0.9) / 1.6)); C.push(v, v, v); }
         }
-        g.computeVertexNormals();
-        return g.toNonIndexed();
-      });
-      const P = [], N = [], C = [];
-      for (const g of geos) {
-        P.push(...g.attributes.position.array); N.push(...g.attributes.normal.array);
-        for (let k = 0; k < g.attributes.position.count; k++) { const y = g.attributes.position.getY(k); const v = 0.55 + 0.45 * Math.min(1, Math.max(0, (y + 0.9) / 1.6)); C.push(v, v, v); }
-      }
-      this.crownGeo = new THREE.BufferGeometry();
-      this.crownGeo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
-      this.crownGeo.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
-      this.crownGeo.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+        geo.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
+        geo.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+        return geo;
+      };
+      // full detail close by, one lump further on, a rough lump in the distance
+      const one = lite ? 1 : 1.12;
+      this.crownLevels = [
+        ...(lite ? [] : [{ geo: crown(parts, 1), range: 130 }]),
+        { geo: crown([[0, 0, 0, one]], 1), range: lite ? 150 : 380 },
+        { geo: crown([[0, 0, 0, one * 1.08]], 0), range: 6000 },
+      ];
     }
     const cone = new THREE.ConeGeometry(1, 2, 7, 2).toNonIndexed();
     const cp = cone.attributes.position, cc = new Float32Array(cp.count * 3);
     for (let k = 0; k < cp.count; k++) { const v = 0.55 + 0.45 * Math.min(1, Math.max(0, (cp.getY(k) + 1) / 2)); cc[k * 3] = cc[k * 3 + 1] = cc[k * 3 + 2] = v; }
     cone.setAttribute('color', new THREE.BufferAttribute(cc, 3));
-    this.treeCrownGeos = [this.crownGeo, cone, this.crownGeo.clone().scale(0.58, 1.35, 0.58), this.crownGeo.clone().scale(1.25, 0.72, 1.25)];
-    this.trunkGeo = new THREE.CylinderGeometry(0.12, 0.18, 1, 5);
+    this.coneLevels = [{ geo: cone, range: 6000 }];
+    this.trunkGeo = new THREE.CylinderGeometry(0.12, 0.18, 1, 5, 1, true);
     this.trunkGeo.translate(0, 0.5, 0);
     this.night = 0;
     this.quality = 1;
@@ -1132,7 +1148,8 @@ export class World {
   }
 
   // ---------------------------------------------------------- streaming
-  update(px, pz, altitude, budgetMs = 6) {
+  update(px, pz, altitude, budgetMs = 6, eye = null) {
+    this.eye = eye || [px, this.terrain.heightAt(px, pz) + Math.max(0, altitude), pz];
     const q = this.quality;
     const boost = 1 + Math.min(2.5, Math.max(0, altitude) / 350);
     const L = this.lite ? 0.55 : 1;
@@ -1166,6 +1183,7 @@ export class World {
       if (t.state.build && d > R.build + 400) this.drop(t, 'build');
       if (t.state.trees && d > R.trees + 300) this.drop(t, 'trees');
       if (t.state.roads && d > R.roads + 400) this.drop(t, 'roads');
+      if (t.state.clutter && d > 700) this.drop(t, 'clutter');
       if (t.data && d > Math.max(R.build, R.roads) + 1200 && !t.state.build && !t.state.roads) t.data = null;
     }
     const sorted = [...this.tiles].sort((a, b) => a.dist - b.dist);
@@ -1181,7 +1199,10 @@ export class World {
       if (w.build && !t.state.build) { this.buildBuildings(t); continue; }
       if (w.roads && !t.state.roads) { this.buildRoads(t); continue; }
       if (w.trees && !t.state.trees) { this.buildTrees(t); continue; }
+      if (t.state.roads && t.dist < 450 && !t.state.clutter) { this.buildClutter(t); continue; }
     }
+    // small things only as far as you can see them
+    for (const t of this.tiles) if (t.group.visible) for (const list of [t.trees, t.roads, t.clutter]) if (list) for (const m of list) m.userData.scatter?.update(...this.eye);
   }
 
   loading() {
@@ -1628,7 +1649,7 @@ export class World {
       meshes.push(m);
     }
     meshes.push(...extraMeshes);
-    meshes.forEach(m => t.group.add(m));
+    meshes.forEach(m => t.group.add(still(m)));
     t.build = meshes;
     t.state.build = true;
   }
@@ -1659,24 +1680,21 @@ export class World {
   buildTrees(t) {
     const tr = t.data.trees;
     const mask = this.roadMask(t), mx0 = t.i * TILE, mz0 = t.j * TILE;
-    const keep = [], buckets = [[], [], [], []];
+    const buckets = [[], [], [], []];
     for (let k = 0; k < tr.n; k++) {
       const gx = Math.floor((tr.x[k] - mx0) / 2), gz = Math.floor((tr.z[k] - mz0) / 2);
       if (gx >= 0 && gz >= 0 && gx < 500 && gz < 500 && mask[gz * 500 + gx]) continue;
       if (Math.hypot(tr.x[k] - 10026, tr.z[k] - 12923) < 82) continue;   // inside the Goffertstadion
-      keep.push(k);
       const rh = hash(tr.x[k] * 0.13 + tr.z[k] * 0.71);
       buckets[rh > 0.86 ? 1 : rh > 0.68 ? 2 : rh > 0.46 ? 3 : 0].push(k);
     }
     const meshes = [], m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), col = new THREE.Color(), e = new THREE.Euler();
-    const trunks = new THREE.InstancedMesh(this.trunkGeo, this.treeTrunkMat, Math.max(1, keep.length));
-    trunks.count = keep.length;
-    const trunkIndex = new Map(keep.map((k, i) => [k, i]));
+    // round, tall and wide crowns are the same model stretched, so they go into one mesh
+    const trunks = [], round = [[], []], cones = [[], []], shape = [[1, 1], [1, 1], [0.58, 1.35], [1.25, 0.72]];
     for (let type = 0; type < buckets.length; type++) {
       const indices = buckets[type];
       if (!indices.length) continue;
-      const crowns = new THREE.InstancedMesh(this.treeCrownGeos[type], this.treeCrownMat, indices.length);
-      crowns.userData.treeType = type;
+      const [mats, cols] = type === 1 ? cones : round;
       for (let ki = 0; ki < indices.length; ki++) {
         const k = indices[ki], x = tr.x[k], z = tr.z[k], h = Math.max(4, tr.h[k]), g = this.terrain.heightAt(x, z);
         const r = Math.min(Math.max(tr.r[k], 1.6), h * 0.45), rh = hash(x * 0.13 + z * 0.71);
@@ -1684,16 +1702,17 @@ export class World {
         const width = type === 1 ? r * 0.7 : type === 2 ? r * 0.62 : type === 3 ? r * 1.25 : r;
         const cy = type === 2 ? g + h - ch * 1.15 : g + h - ch;
         e.set(0, rh * 6.28, 0); q.setFromEuler(e);
-        p.set(x, cy, z); s.set(width, ch, width); m.compose(p, q, s); crowns.setMatrixAt(ki, m);
+        p.set(x, cy, z); s.set(width * shape[type][0], ch * shape[type][1], width * shape[type][0]); mats.push(m.compose(p, q, s).clone());
         const trunkH = Math.max(1, h - ch * (type === 2 ? 1.5 : type === 3 ? 1.1 : 1.3) + 0.5);
-        p.set(x, g - 0.2, z); s.set(1 + r * 0.08, trunkH, 1 + r * 0.08); m.compose(p, q, s); trunks.setMatrixAt(trunkIndex.get(k), m);
+        p.set(x, g - 0.2, z); s.set(1 + r * 0.08, trunkH, 1 + r * 0.08); trunks.push(m.compose(p, q, s).clone());
         col.setHSL(type === 1 ? 0.36 : type === 2 ? 0.24 + rh * 0.05 : 0.2 + rh * 0.12, type === 1 ? 0.35 : 0.38 + rh * 0.2, type === 1 ? 0.16 : 0.2 + rh * 0.1);
-        crowns.setColorAt(ki, col);
+        cols.push(col.clone());
       }
-      crowns.computeBoundingSphere(); meshes.push(crowns);
     }
-    if (keep.length) { trunks.computeBoundingSphere(); meshes.push(trunks); }
-    meshes.forEach(mesh => t.group.add(mesh));
+    if (round[0].length) meshes.push(...new Scatter(this.crownLevels, this.treeCrownMat, ...round).meshes);
+    if (cones[0].length) meshes.push(...new Scatter(this.coneLevels, this.treeCrownMat, ...cones).meshes);
+    if (trunks.length) meshes.push(...new Scatter([{ geo: this.trunkGeo, range: this.lite ? 300 : 500 }], this.treeTrunkMat, trunks).meshes);
+    meshes.forEach(mesh => t.group.add(still(mesh)));
     t.trees = meshes;
     t.state.trees = true;
   }
@@ -1969,15 +1988,13 @@ export class World {
       meshes.push(new THREE.Mesh(g, this.walkMat));
     }
     if (lampDirs.length) {
-      const im = new THREE.InstancedMesh(this.poleGeo, this.poleMat, lampDirs.length / 2);
-      const mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), one = new THREE.Vector3(1, 1, 1), pv = new THREE.Vector3();
+      const poles = [], mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), one = new THREE.Vector3(1, 1, 1), pv = new THREE.Vector3();
       for (let k = 0; k < lampDirs.length / 2; k++) {
         e.set(0, lampDirs[k * 2], 0); q.setFromEuler(e);
         pv.set(lamps[k * 3] - Math.sin(lampDirs[k * 2]) * 1.25, lampDirs[k * 2 + 1], lamps[k * 3 + 2] - Math.cos(lampDirs[k * 2]) * 1.25);
-        mtx.compose(pv, q, one); im.setMatrixAt(k, mtx);
+        poles.push(mtx.compose(pv, q, one).clone());
       }
-      im.computeBoundingSphere();
-      meshes.push(im);
+      meshes.push(...new Scatter([{ geo: this.poleGeo, range: this.lite ? 350 : 600 }], this.poleMat, poles).meshes);
     }
     if (B.pos.length) {
       const g = new THREE.BufferGeometry();
@@ -2022,11 +2039,18 @@ export class World {
       meshes.push(pts);
     }
     this.buildShops(t, meshes);
-    buildProps(this, t, meshes);
-    buildStreetWealth(this, t, meshes);
-    meshes.forEach(m => t.group.add(m));
+    meshes.forEach(m => t.group.add(still(m)));
     t.roads = meshes;
     t.state.roads = true;
+  }
+  // street furniture and what lies on the pavement: only close by, and not in the same frame as the roads
+  buildClutter(t) {
+    const meshes = [];
+    buildProps(this, t, meshes);
+    buildStreetWealth(this, t, meshes);
+    meshes.forEach(m => t.group.add(still(m)));
+    t.clutter = meshes;
+    t.state.clutter = true;
   }
 
   // rusty steel figures standing on the roof edge (De Lindenberg)

@@ -1,6 +1,7 @@
 // Open-world layer: walking, getting in and out of cars, traffic, pedestrians,
 // police with a wanted level, and courier jobs that pay.
 import * as THREE from 'three';
+import { roomAtShop } from './pedsData.js';
 import { pushOut, passable, pointInBuilding, SIZE, FAV_CAFES } from './world.js';
 import { policeHeliMesh } from './vehicles.js';
 
@@ -73,17 +74,16 @@ export function personMesh(shirt, trousers = '#2d3440', skin = '#e0b08f', hair =
     ...hairParts,
   ]), vcMat);
   g.add(torso);
-  const limb = (w, h, color, x, y) => {
+  const limb = (w, h, color, x, y, hand = null) => {
     const p = new THREE.Group(); p.position.set(x, y, 0);
-    const m = new THREE.Mesh(merge([coloredBox(w, h, w, 0, -h / 2, 0, color)]), vcMat);
+    const m = new THREE.Mesh(merge([coloredBox(w, h, w, 0, -h / 2, 0, color), ...(hand ? [coloredBox(0.14, 0.16, 0.14, 0, -0.61, 0, hand)] : [])]), vcMat);
     p.add(m); g.add(p); return p;
   };
   // [left, right]: people look towards +z, so their right side is at -x
   g.userData.legs = [limb(0.18, 0.86, trousers, 0.11, 0.87), limb(0.18, 0.86, trousers, -0.11, 0.87)];
-  g.userData.arms = [limb(0.13, 0.6, shirt, 0.31, 1.46), limb(0.13, 0.6, shirt, -0.31, 1.46)];
+  g.userData.arms = [limb(0.13, 0.6, shirt, 0.31, 1.46), limb(0.13, 0.6, shirt, -0.31, 1.46, skin)];
   const rightHand = new THREE.Group();
   rightHand.name = 'RightHand'; rightHand.position.set(0, -0.61, 0);
-  rightHand.add(new THREE.Mesh(merge([coloredBox(0.14, 0.16, 0.14, 0, 0, 0, skin)]), vcMat));
   g.userData.arms[1].add(rightHand); g.userData.rightHand = rightHand;
   g.userData.hairStyle = hairStyle;
   return g;
@@ -907,11 +907,15 @@ export class Game {
       const i = Math.floor(px / 1000) + di, j = Math.floor(pz / 1000) + dj;
       for (const s of W.shopsByTile.get(j * 17 + i) || []) if (Math.hypot(s[0] - px, s[1] - pz) < 160) list.push(s);
     }
-    if (!list.length) return null;
-    const horeca = list.filter(s => HORECA.has(s[6]));
-    const [x, z, nx, nz, , , cat] = horeca.length && Math.random() < 0.55 ? pick(horeca) : pick(list);
-    const d = rnd(1.8, 3.6), o = rnd(-2, 2);
+    // no crowds: a few people at a time, spread over the shops there are
+    const standing = this.peds.filter(p => p.idle && !p.gangMember);
+    const open = list.filter(s => roomAtShop(s, standing));
+    if (!open.length) return null;
+    const horeca = open.filter(s => HORECA.has(s[6]));
+    const [x, z, nx, nz, , , cat] = horeca.length && Math.random() < 0.55 ? pick(horeca) : pick(open);
+    const d = rnd(1.8, 3.6), o = rnd(-2.5, 2.5);
     const pos = new THREE.Vector3(x + nx * d - nz * o, 0, z + nz * d + nx * o);
+    if (standing.some(p => Math.hypot(p.pos.x - pos.x, p.pos.z - pos.z) < 1.3)) return null;
     pos.y = W.surfaceAt(pos.x, pos.z, 1e4);
     const mesh = ordinaryPerson();
     const p = { type: 'idle', idle: true, state: 'idle', mesh, pos, heading: Math.random() < 0.6 ? Math.atan2(-nx, -nz) : Math.random() * 6.3, phase: Math.random() * 6, t: 0, vel: new THREE.Vector3(), talkT: 0, speed: 0 };
@@ -932,7 +936,8 @@ export class Game {
   updatePeds(dt, player, playerMode) {
     const px = player.pos.x, pz = player.pos.z;
     while (this.peds.filter(p => p.type !== 'bike' && !p.idle && !p.gangMember).length < this.maxPeds && this.roads.length) if (!this.spawnPed(px, pz)) break;
-    if (this.peds.filter(p => p.idle && !p.gangMember).length < this.maxIdle) this.spawnIdle(px, pz);
+    this.idleT = (this.idleT || 0) - dt;
+    if (this.idleT <= 0) { this.idleT = 0.25; if (this.peds.filter(p => p.idle && !p.gangMember).length < this.maxIdle) this.spawnIdle(px, pz); }
     if (this.peds.filter(p => p.type === 'bike').length < this.maxBikes && this.roads.some(r => r.kind === 4)) this.spawnPed(px, pz, true);
     const threats = playerMode === 'car' || playerMode === 'bike' || playerMode === 'horse' ? [player, ...this.cars] : this.cars;
     for (const p of [...this.peds]) {
