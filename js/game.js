@@ -78,8 +78,9 @@ export function personMesh(shirt, trousers = '#2d3440', skin = '#e0b08f', hair =
     const m = new THREE.Mesh(merge([coloredBox(w, h, w, 0, -h / 2, 0, color)]), vcMat);
     p.add(m); g.add(p); return p;
   };
-  g.userData.legs = [limb(0.18, 0.86, trousers, -0.11, 0.87), limb(0.18, 0.86, trousers, 0.11, 0.87)];
-  g.userData.arms = [limb(0.13, 0.6, shirt, -0.31, 1.46), limb(0.13, 0.6, shirt, 0.31, 1.46)];
+  // [left, right]: people look towards +z, so their right side is at -x
+  g.userData.legs = [limb(0.18, 0.86, trousers, 0.11, 0.87), limb(0.18, 0.86, trousers, -0.11, 0.87)];
+  g.userData.arms = [limb(0.13, 0.6, shirt, 0.31, 1.46), limb(0.13, 0.6, shirt, -0.31, 1.46)];
   const rightHand = new THREE.Group();
   rightHand.name = 'RightHand'; rightHand.position.set(0, -0.61, 0);
   rightHand.add(new THREE.Mesh(merge([coloredBox(0.14, 0.16, 0.14, 0, 0, 0, skin)]), vcMat));
@@ -141,7 +142,7 @@ export function romanSoldier() {
     coloredBox(0.2, 0.08, 0.26, -0.11, 0.04, 0.03, '#5a3a1a'), coloredBox(0.2, 0.08, 0.26, 0.11, 0.04, 0.03, '#5a3a1a'),
   ]);
   const shield = new THREE.Mesh(merge([coloredBox(0.06, 1.0, 0.62, 0, 0, 0, '#a3161a'), coloredBox(0.07, 1.04, 0.05, 0, 0, 0.31, '#e0b030'), coloredBox(0.07, 1.04, 0.05, 0, 0, -0.31, '#e0b030'), coloredBox(0.09, 0.16, 0.16, -0.01, 0, 0, '#e0b030')]), vcMat);
-  shield.position.set(-0.12, -0.45, 0.18); m.userData.arms[0].add(shield);
+  shield.position.set(0.12, -0.45, 0.18); m.userData.arms[0].add(shield);
   const spear = new THREE.Mesh(merge([coloredBox(0.04, 2.0, 0.04, 0, 0.3, 0, '#6b4a2a'), coloredBox(0.05, 0.3, 0.05, 0, 1.4, 0, '#b0b6ba')]), vcMat);
   spear.position.set(0, -0.55, 0.05); m.userData.arms[1].add(spear);
   return m;
@@ -642,7 +643,7 @@ function necPerson() {
     coloredBox(0.26, 0.26, 0.26, 0, 1.66, 0, '#e0b08f'),
     coloredBox(0.28, 0.1, 0.28, 0, 1.83, -0.01, '#2a1d14'),
   ]);
-  m.userData.arms[1].children[0].geometry = merge([coloredBox(0.13, 0.6, 0.13, 0, -0.3, 0, '#1d8a3a')]);
+  m.userData.arms[0].children[0].geometry = merge([coloredBox(0.13, 0.6, 0.13, 0, -0.3, 0, '#1d8a3a')]);
   return m;
 }
 
@@ -1088,7 +1089,7 @@ export class Game {
   // ---------------------------------------------------------- police
   addHeat(h) {
     const before = this.stars;
-    this.heat = Math.min(5.99, this.heat + h);
+    this.heat = Math.min(5.99, this.heat + h * (this.api.heatFactor?.() ?? 1));   // rich neighbours phone sooner
     this.stars = Math.floor(this.heat);
     this.lostT = 0;
     if (this.stars > before) this.api.toast(this.stars === 1 ? 'De politie is gebeld!' : 'Meer politie op je hielen!');
@@ -1358,7 +1359,7 @@ export class Game {
       m.info = left > 0 ? `nog ${Math.ceil(left)} s voor fooi · € ${m.earned}` : `geen fooi meer · € ${m.earned}`;
       if (d < 150 && !m.snapped) { const r = this.world.roadNear(m.x, m.z, 150); if (r) { m.x = r.x; m.z = r.z; m.snapped = true; } }
       if (d < 12 && Math.abs(player.speed) < 3) {
-        const fare = Math.round(8 + m.dd / 60), tip = left > 0 ? Math.round(fare * 0.5) : 0;
+        const fare = Math.round(8 + m.dd / 60), tip = left > 0 ? Math.round(fare * 0.5 * (this.api.tipFactor?.(m.x, m.z) ?? 1)) : 0;
         m.fares++; m.earned += fare + tip;
         this.money += fare + tip; this.saveMoney();
         this.sound.ding(); setTimeout(() => this.sound.ding(), 180);

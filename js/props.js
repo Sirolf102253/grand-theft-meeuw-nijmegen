@@ -1,6 +1,7 @@
 // Street furniture from OpenStreetMap: benches, bins, traffic lights, bus stops, bike racks,
 // post boxes, artworks, memorials and fountains, drawn as instanced low-poly models per tile.
 import * as THREE from 'three';
+import { streetPick, spotRandom } from './welvaartData.js';
 
 function part(geo, x, y, z, color, rx = 0, ry = 0, rz = 0) {
   const g = geo.index ? geo.toNonIndexed() : geo.clone();
@@ -123,6 +124,136 @@ export function buildProps(world, t, meshes) {
       if (type === 4) { col.set(arr[k * 2 + 1]); im.setColorAt(k, col); }
     }
     im.computeBoundingSphere();
+    meshes.push(im);
+  });
+}
+
+// ---------------------------------------------------------- rich and poor streets
+// Along the streets of each tile, what the buurt can afford (welvaartData.js): litter, rubbish bags, a stray
+// shopping trolley, a tagged junction box and an old sofa out for collection in poorer buurten; hedges, flower boxes,
+// ornamental lanterns and charging points in richer ones. Every spot always gets the same thing.
+let STREET_GEO = null;
+function streetGeometries() {
+  if (STREET_GEO) return STREET_GEO;
+  const black = '#1b1c1f', green = '#3f6b34';
+  STREET_GEO = [
+    // 0 litter: a can, a crisp bag, a paper and a cup
+    merge([part(C(0.035, 0.12, 6), 0.2, 0.035, 0.1, '#c8102e', 0, 0, Math.PI / 2), part(B(0.22, 0.03, 0.16), -0.25, 0.015, -0.1, '#f2c12e', 0, 0.6),
+      part(B(0.2, 0.01, 0.28), 0.05, 0.006, -0.35, '#eeeeea', 0, -0.4), part(C(0.045, 0.1, 6), -0.05, 0.05, 0.32, '#f4f4f0'), part(B(0.12, 0.02, 0.1), 0.45, 0.01, -0.25, '#3a7bd5', 0, 1.1)]),
+    // 1 rubbish bags by the kerb
+    merge([part(new THREE.SphereGeometry(0.34, 8, 6), 0, 0.28, 0, black), part(new THREE.SphereGeometry(0.28, 8, 6), 0.48, 0.22, 0.1, '#26282c'),
+      part(new THREE.SphereGeometry(0.24, 8, 6), 0.2, 0.18, -0.38, black), part(B(0.08, 0.1, 0.08), 0, 0.62, 0, black)]),
+    // 2 a shopping trolley, a bit askew
+    merge([part(B(0.55, 0.42, 0.85), 0, 0.72, 0, '#9aa3a8'), part(B(0.5, 0.04, 0.8), 0, 0.5, 0, '#6d757a'), part(B(0.56, 0.05, 0.05), 0, 1.0, -0.48, '#c8102e'),
+      ...[[-0.24, -0.38], [0.24, -0.38], [-0.24, 0.38], [0.24, 0.38]].map(([x, z]) => part(C(0.05, 0.08, 6), x, 0.05, z, black)),
+      part(B(0.04, 0.5, 0.04), -0.24, 0.3, 0.38, '#9aa3a8'), part(B(0.04, 0.5, 0.04), 0.24, 0.3, 0.38, '#9aa3a8')]),
+    // 3 a grey junction box covered in tags
+    merge([part(B(0.9, 1.25, 0.45), 0, 0.62, 0, '#8e9490'), part(B(0.7, 0.28, 0.02), -0.05, 0.85, 0.23, '#e8336b', 0, 0, 0.12),
+      part(B(0.5, 0.2, 0.02), 0.12, 0.5, 0.23, '#2fb35a', 0, 0, -0.2), part(B(0.35, 0.12, 0.02), -0.2, 0.3, 0.23, '#111111'), part(B(0.25, 0.35, 0.02), 0.3, 1.0, 0.23, '#f2a71a')]),
+    // 4 an old sofa out for bulky-waste collection
+    merge([part(B(1.8, 0.4, 0.8), 0, 0.3, 0, '#7a5a3a'), part(B(1.8, 0.55, 0.22), 0, 0.72, -0.3, '#6b4d31', -0.12), part(B(0.22, 0.6, 0.8), -0.85, 0.45, 0, '#6b4d31'),
+      part(B(0.22, 0.6, 0.8), 0.85, 0.45, 0, '#6b4d31'), part(B(0.7, 0.12, 0.6), 0.35, 0.56, 0.05, '#8c6b48', 0, 0.2, 0.15)]),
+    // 5 a clipped hedge, along the street
+    merge([part(B(3.2, 1.05, 0.7), 0, 0.53, 0, green), part(B(3.1, 0.08, 0.6), 0, 1.08, 0, '#4d7d40')]),
+    // 6 a wooden flower box
+    merge([part(B(1.2, 0.45, 0.5), 0, 0.23, 0, '#8a6238'), part(B(1.1, 0.12, 0.4), 0, 0.5, 0, '#3e5f2e'),
+      ...[-0.4, -0.15, 0.1, 0.35].map((x, k) => part(new THREE.SphereGeometry(0.11, 6, 5), x, 0.62, (k % 2 ? 0.08 : -0.08), ['#e8336b', '#f2a71a', '#ffffff', '#8a4fd8'][k]))]),
+    // 7 an ornamental street lantern
+    merge([part(C(0.12, 0.3, 8), 0, 0.15, 0, black), part(C(0.05, 2.7, 6), 0, 1.6, 0, black), part(B(0.36, 0.42, 0.36), 0, 3.12, 0, '#f6e6b0'),
+      part(new THREE.ConeGeometry(0.3, 0.25, 4), 0, 3.46, 0, black, 0, Math.PI / 4), part(B(0.42, 0.05, 0.42), 0, 2.9, 0, black)]),
+    // 8 a charging point for an electric car
+    merge([part(B(0.32, 1.25, 0.22), 0, 0.63, 0, '#f2f2ee'), part(B(0.22, 0.08, 0.02), 0, 1.0, 0.115, '#2fb35a'), part(B(0.16, 0.16, 0.02), 0, 0.75, 0.115, '#22262b'),
+      part(B(0.05, 0.4, 0.05), 0.2, 0.55, 0.05, black, 0, 0, -0.4)]),
+  ];
+  return STREET_GEO;
+}
+// buildings near a point, from a coarse grid per tile, so a hedge does not stand in a living room
+function buildingGrid(buildings) {
+  const grid = new Map();
+  for (const b of buildings || []) {
+    for (let gx = Math.floor(b.minx / 40); gx <= Math.floor(b.maxx / 40); gx++) for (let gz = Math.floor(b.minz / 40); gz <= Math.floor(b.maxz / 40); gz++) {
+      const k = gx * 100000 + gz; if (!grid.has(k)) grid.set(k, []); grid.get(k).push(b);
+    }
+  }
+  return grid;
+}
+function inside(ring, x, z) {
+  let c = false;
+  for (let i = 0, j = ring.length / 2 - 1; i < ring.length / 2; j = i++) {
+    const ax = ring[j * 2], az = ring[j * 2 + 1], bx = ring[i * 2], bz = ring[i * 2 + 1];
+    if ((az > z) !== (bz > z) && x < (bx - ax) * (z - az) / (bz - az) + ax) c = !c;
+  }
+  return c;
+}
+function blocked(grid, x, z, r) {
+  for (const b of grid.get(Math.floor(x / 40) * 100000 + Math.floor(z / 40)) || []) {
+    if (x < b.minx - r || x > b.maxx + r || z < b.minz - r || z > b.maxz + r) continue;
+    if (b.rings?.[0] && (inside(b.rings[0], x, z) || inside(b.rings[0], x + r, z) || inside(b.rings[0], x - r, z) || inside(b.rings[0], x, z + r) || inside(b.rings[0], x, z - r))) return true;
+  }
+  return false;
+}
+// the streets themselves in a coarse grid, to keep things off side streets and crossings
+function roadGrid(roads) {
+  const grid = new Map();
+  for (const r of roads) for (let k = 0; k + 5 < r.pts.length; k += 3) {
+    const s = [r.pts[k], r.pts[k + 2], r.pts[k + 3], r.pts[k + 5], r.width / 2];
+    for (let gx = Math.floor((Math.min(s[0], s[2]) - 12) / 40); gx <= Math.floor((Math.max(s[0], s[2]) + 12) / 40); gx++) for (let gz = Math.floor((Math.min(s[1], s[3]) - 12) / 40); gz <= Math.floor((Math.max(s[1], s[3]) + 12) / 40); gz++) {
+      const key = gx * 100000 + gz; if (!grid.has(key)) grid.set(key, []); grid.get(key).push(s);
+    }
+  }
+  return grid;
+}
+function onRoad(grid, x, z, r) {
+  for (const [ax, az, bx, bz, hw] of grid.get(Math.floor(x / 40) * 100000 + Math.floor(z / 40)) || []) {
+    const dx = bx - ax, dz = bz - az, f = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+    if (Math.hypot(x - ax - dx * f, z - az - dz * f) < hw + r) return true;
+  }
+  return false;
+}
+const ROOM = [0.3, 0.6, 0.6, 0.5, 1, 1.7, 0.7, 0.3, 0.3];       // half the size of each thing, in metres
+export function buildStreetWealth(world, t, meshes) {
+  if (!world.welvaartAt || !t.data?.roads) return;
+  const G = streetGeometries(), per = G.map(() => []), grid = buildingGrid(t.data.buildings), streets = roadGrid(t.data.roads), placed = [];
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), one = new THREE.Vector3(1, 1, 1), big = new THREE.Vector3(1.7, 1.7, 1.7), p = new THREE.Vector3();
+  const step = world.lite ? 14 : 9, cache = new Map();
+  const scoreAt = (x, z) => { const k = Math.floor(x / 60) * 1000 + Math.floor(z / 60); if (!cache.has(k)) cache.set(k, world.welvaartAt(x, z)); return cache.get(k); };
+  for (const r of t.data.roads) {
+    if ((r.kind !== 2 && r.kind !== 3) || r.bridge) continue;
+    const pts = r.pts, hw = r.width / 2;
+    let carry = step / 2;
+    for (let k = 0; k + 5 < pts.length; k += 3) {
+      const ax = pts[k], az = pts[k + 2], ex = pts[k + 3] - ax, ez = pts[k + 5] - az, len = Math.hypot(ex, ez);
+      if (len < 0.01) continue;
+      const ux = ex / len, uz = ez / len;
+      for (let d = carry; d < len; d += step) {
+        const cx = ax + ux * d, cz = az + uz * d;
+        const s = scoreAt(cx, cz);
+        if (s === null || s === undefined) continue;
+        const type = streetPick(s, spotRandom(cx, cz, 1), spotRandom(cx, cz, 2));
+        if (type < 0) continue;
+        const side = spotRandom(cx, cz, 3) < 0.5 ? 1 : -1;
+        const off = hw + (type === 5 ? 3.4 : type === 7 || type === 8 ? 1.0 : 1.6);
+        const x = cx - uz * off * side, z = cz + ux * off * side;
+        const room = ROOM[type];
+        if (blocked(grid, x, z, Math.max(0.5, room)) || onRoad(streets, x, z, room)) continue;
+        if (placed.some(o => Math.abs(o[0] - x) < 5 && Math.abs(o[1] - z) < 5 && Math.hypot(o[0] - x, o[1] - z) < o[2] + room + 0.4)) continue;
+        placed.push([x, z, room]);
+        const y = world.surfaceAt(x, z, world.terrain.heightAt(x, z) + 3);
+        // face the street; hedges and sofas run along it; loose things lie at any angle
+        let h = Math.atan2(uz * side, -ux * side);
+        if (type === 0 || type === 1 || type === 2) h = spotRandom(cx, cz, 4) * 6.28;
+        e.set(0, h, 0); q.setFromEuler(e); p.set(x, y, z); m.compose(p, q, type === 0 ? big : one);
+        per[type].push(m.clone());
+      }
+      carry = ((carry - len) % step + step) % step;
+    }
+  }
+  per.forEach((arr, type) => {
+    if (!arr.length) return;
+    const im = new THREE.InstancedMesh(G[type], MAT, arr.length);
+    arr.forEach((mx, k) => im.setMatrixAt(k, mx));
+    im.computeBoundingSphere();
+    im.userData.welvaart = true;
     meshes.push(im);
   });
 }

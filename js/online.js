@@ -2,7 +2,7 @@
 // reaches over a WebSocket, your game kept online under a recovery code, and a ranking of all time.
 // Everything here is a bonus: when the server cannot be reached, the game plays on as before.
 
-export const SERVER = 'https://gtm-server.florisdc-123.workers.dev';
+export const SERVER = 'https://meeuw-server.florisdc-123.workers.dev';
 export const ONLINE_KEY = 'nijmegen3d.online';      // { on, code, t, plek, id }; stays on this device, not in a save
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
@@ -51,7 +51,7 @@ export function serverLink(room, { onMessage, onChange }) {
   let ws = null, closed = false, wait = 1000, retry = 0, ping = 0;
   const link = {
     kind: 'server', live: false,
-    send: (d) => { if (ws?.readyState === 1) { const s = JSON.stringify(d); if (s.length <= 4096) ws.send(s); } },
+    send: (d) => { if (ws?.readyState === 1) { const s = JSON.stringify(d); if (s.length <= (d.type === 'rtc' ? 16384 : 4096)) ws.send(s); } },
     close: () => { closed = true; clearTimeout(retry); clearInterval(ping); if (ws) { ws.onclose = null; try { ws.close(1000); } catch {} } link.live = false; },
   };
   const open = () => {

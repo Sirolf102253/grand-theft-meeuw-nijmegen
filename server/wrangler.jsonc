@@ -1,4 +1,7 @@
-// The game server, a Cloudflare Worker. Deploy with: npx wrangler deploy (from this folder)
+// The game server, a Cloudflare Worker that holds the rooms, the kept games and the ranking.
+// Players reach it as meeuw-server (wrangler.meeuw.jsonc): ad blockers block every address that starts with
+// "gtm-server.", which they take for Google Tag Manager. This one keeps its name because the storage hangs on it.
+// Deploy both, in this order:  npx wrangler deploy  &&  npx wrangler deploy -c wrangler.meeuw.jsonc
 {
   "name": "gtm-server",
   "main": "worker.js",

@@ -9,7 +9,9 @@ import { Game, Walker, Bicycle, Horse, horseMesh, PLAYER_SKINS, applyPlayerAcces
 import { loadModels, createPlayerModel, createCarModel } from './models.js';
 import { Weapons, weaponForHand, swingPose, WEAPONS } from './weapons.js';
 import { Loot, LOOT_ITEMS } from './loot.js';
+import { Voice } from './voice.js';
 import { itemsForShop, nearestShop, SHOP_GROUPS } from './shops.js';
+import { WELVAART_FILE, areaKey, TIERS, tier, localPrice, priceNote, heatFactor, tipFactor, describe } from './welvaartData.js';
 import { Quests } from './quests.js';
 import { Multiplayer } from './multiplayer.js';
 import { GangSystem } from './gangs.js';
@@ -24,7 +26,7 @@ import { packSave, unpackSave, applySave, readPlace, readSave, describeSave, new
 import { readOnline, writeOnline, newRecoveryCode, cleanRecoveryCode, formatCode, keepOnline, fetchOnline, removeOnline, ranking } from './online.js';
 import { CAMPUS_STORAGE_KEY, RU_STUDY, GYM_LAYOUT } from './campusData.js';
 import { TRAVEL_STORAGE_KEY, placeId, readTravelUnlocks, availableTravelPlaces, discoverTravelPlace } from './travelData.js';
-let weapons = null, quests = null, mp = null, loot = null, gangs = null, campus = null, extras = null;
+let weapons = null, quests = null, mp = null, voice = null, loot = null, gangs = null, campus = null, extras = null;
 import { Effects } from './effects.js';
 let effects;
 let windmills = null;
@@ -362,7 +364,7 @@ addEventListener('keyup', (e) => keys.delete(e.code));
 addEventListener('blur', () => keys.clear());
 
 const stick = { active: false, id: null, x: 0, y: 0 };
-const btn = { boost: false, action: false };
+const btn = { boost: false, action: false, talk: false };
 function setupTouch() {
   const s = $('stick'), knob = $('knob');
   const move = (e) => {
@@ -377,7 +379,7 @@ function setupTouch() {
   s.addEventListener('pointermove', (e) => { if (stick.active && e.pointerId === stick.id) move(e); });
   const end = () => { stick.active = false; stick.x = stick.y = 0; knob.style.transform = ''; };
   s.addEventListener('pointerup', end); s.addEventListener('pointercancel', end);
-  for (const [id, k] of [['bBoost', 'boost'], ['bAction', 'action']]) {
+  for (const [id, k] of [['bBoost', 'boost'], ['bAction', 'action'], ['bTalk', 'talk']]) {
     const b = $(id);
     b.addEventListener('pointerdown', (e) => { btn[k] = true; b.setPointerCapture(e.pointerId); b.classList.add('on'); });
     const off = () => { btn[k] = false; b.classList.remove('on'); };
@@ -610,6 +612,11 @@ function areaAt(x, z) {
   return null;
 }
 
+// rich and poor buurten: CBS figures per buurt, with a score from 0 to 1
+let welvaart = {};
+const welvaartOf = (area) => welvaart[areaKey(area)] || null;
+const scoreAt = (x, z) => welvaartOf(areaAt(x, z))?.s ?? null;
+
 let hudT = 0, mapT = 0;
 function updateHud(dt) {
   if (poopOverlayT > 0) { poopOverlayT -= dt; if (poopOverlayT <= 0) $('poopSplat').classList.remove('show'); }
@@ -638,7 +645,8 @@ function updateHud(dt) {
     const street = zone ? zone.label : (mode === 'car' || alt < 30) ? world.roadNameNear(veh.pos.x, veh.pos.z, mode === 'car' ? 16 : 30) : '';
     const water = mode === 'boat' ? waterName() : '';
     $('street').textContent = street || water || (a ? a.n : 'Buitengebied');
-    $('area').textContent = zone ? `${zone.hours}${a ? ` · ${a.n}` : ''}` : a ? (street || water ? `${a.n} · ${a.g}` : a.g) : '';
+    const buurt = tier(welvaartOf(a)?.s);
+    $('area').textContent = zone ? `${zone.hours}${a ? ` · ${a.n}` : ''}` : a ? (street || water ? `${a.n} · ${a.g}` : a.g) + (buurt ? ` · ${buurt.icon} ${buurt.name}` : '') : '';
     $('gangStatus').textContent = gangs?.statusText() || '';
     $('gangStatus').style.color = gangs?.currentGang?.color || '#8df07a';
   }
@@ -828,7 +836,7 @@ const SHOP_WORDS = { supermarket: 'supermarkt boodschappen', convenience: 'buurt
   toys: 'speelgoed', pet: 'dierenwinkel', alcohol: 'slijterij drank', wine: 'wijn slijterij', sports: 'sport', outdoor: 'outdoor camping bosbrandje rugzak', doityourself: 'bouwmarkt', hardware: 'ijzerwaren bouwmarkt',
   paint: 'verf', furniture: 'meubels', music: 'muziek', ice_cream: 'ijs', department_store: 'warenhuis', variety_store: 'winkel', knives: 'mes messen messenwinkel keukenmes broodmes zakmes vlindermes' };
 const mapView = { cx: SIZE / 2, cz: SIZE / 2, span: SIZE, mark: null };
-let mapFilter = 'all';
+let mapFilter = 'all', mapWelvaart = false;
 function shopMatchesMapFilter(shop) {
   if (mapFilter === 'all') return true;
   const items = itemsForShop(shop.shop);
@@ -857,6 +865,20 @@ function drawMap() {
     const [bi, bj] = key.split('_').map(Number);
     if ((bi + 1) * 2000 < x0 || bi * 2000 > x0 + span || (bj + 1) * 2000 < z0 || bj * 2000 > z0 + span) continue;
     mapCtx.drawImage(q.img, X(bi * 2000), Z(bj * 2000), 2000 * k, 2000 * k);
+  }
+  // rich and poor: every buurt in the colour of its step, and the figures of the one you are in
+  if (mapWelvaart) {
+    const here = areaAt(veh.pos.x, veh.pos.z), d = welvaartOf(here), t = tier(d?.s);
+    $('mapHereInfo').textContent = here ? `Jij bent in ${here.n}: ${t ? `${t.icon} ${t.name}. ${describe(d)}. Winkels: ${priceNote(d.s)}.` : 'te weinig inwoners voor cijfers.'}` : '';
+  }
+  if (mapWelvaart) for (const a of areaIndex) {
+    const t = tier(welvaartOf(a)?.s);
+    if (!t || a.maxx < x0 || a.minx > x0 + span || a.maxz < z0 || a.minz > z0 + span) continue;
+    mapCtx.beginPath();
+    for (const r of a.r) { r.forEach(([x, z], i) => (i ? mapCtx.lineTo(X(x), Z(z)) : mapCtx.moveTo(X(x), Z(z)))); mapCtx.closePath(); }
+    mapCtx.globalAlpha = span > 2500 ? 0.55 : 0.35; mapCtx.fillStyle = t.color; mapCtx.fill('evenodd');
+    mapCtx.globalAlpha = 0.8; mapCtx.strokeStyle = '#10161d'; mapCtx.lineWidth = dpr; mapCtx.stroke();
+    mapCtx.globalAlpha = 1;
   }
   const label = (text, x, y, font, fill) => { mapCtx.font = font; mapCtx.lineWidth = 3 * dpr; mapCtx.strokeStyle = 'rgba(0,0,0,.8)'; mapCtx.fillStyle = fill; mapCtx.strokeText(text, x, y); mapCtx.fillText(text, x, y); };
   mapCtx.textAlign = 'center'; mapCtx.textBaseline = 'middle';
@@ -1508,7 +1530,9 @@ function itemStatus(item) {
 }
 function renderShop() {
   if (!currentShop) return;
-  const allItems = itemsForShop(currentShop);
+  // what things cost depends on the buurt; the university asks the same everywhere
+  const area = currentShop === RU_STUDY.shop ? null : areaAt(currentShop[0], currentShop[1]), score = welvaartOf(area)?.s;
+  const allItems = itemsForShop(currentShop).map(item => ({ ...item, price: localPrice(item.price, score) }));
   const groups = [...new Set(allItems.map(item => item.group))];
   if (shopFilter !== 'all' && !groups.includes(shopFilter)) shopFilter = 'all';
   const filters = [['all', 'Alles'], ...groups.map(group => [group, SHOP_GROUPS[group]])];
@@ -1521,7 +1545,7 @@ function renderShop() {
   const query = shopQuery.trim().toLowerCase();
   const items = allItems.filter(item => (shopFilter === 'all' || item.group === shopFilter) && (!query || `${item.name} ${item.description} ${SHOP_GROUPS[item.group]}`.toLowerCase().includes(query)));
   $('shopName').textContent = currentShop[7] || 'Winkel';
-  $('shopMeta').textContent = `Je hebt € ${game.money.toLocaleString('nl-NL')} · ${allItems.length} artikelen · ${ownedCollectibles.size} verzamelitem${ownedCollectibles.size === 1 ? '' : 's'}`;
+  $('shopMeta').textContent = `Je hebt € ${game.money.toLocaleString('nl-NL')} · ${allItems.length} artikelen · ${ownedCollectibles.size} verzamelitem${ownedCollectibles.size === 1 ? '' : 's'}${tier(score) ? ` · ${tier(score).icon} ${area.n}: ${priceNote(score)}` : ''}`;
   $('shopItems').replaceChildren(...(items.length ? items.map(item => {
     const button = document.createElement('button');
     const owned = itemOwned(item), active = itemActive(item), status = itemStatus(item);
@@ -1766,6 +1790,7 @@ function resetProgress() {
 function startPlaying(message) {
   playing = true; storageRemove(PLACE_KEY);
   sound.start();
+  voice?.start();
   if (raining) setTimeout(() => sound.rain?.(1), 300);
   $('loader').classList.add('gone');
   toast(message || (isTouch ? 'Stuur met de joystick links' : 'WASD of pijltjes om te rijden · H voor hulp'));
@@ -2095,6 +2120,12 @@ function buildMenus() {
   $('minimap').onclick = toggleMap;
   $('mapIn').onclick = () => mapZoom(0.5);
   $('mapOut').onclick = () => mapZoom(2);
+  $('mapWealth').onclick = () => { mapWelvaart = !mapWelvaart; $('mapWealth').classList.toggle('on', mapWelvaart); $('mapLegend').hidden = !mapWelvaart; drawMap(); };
+  $('mapLegend').replaceChildren(...TIERS.map(t => {
+    const row = document.createElement('span'), dot = document.createElement('i');
+    dot.style.background = t.color; row.append(dot, `${t.icon} ${t.name}`);
+    return row;
+  }), Object.assign(document.createElement('small'), { id: 'mapHereInfo' }), Object.assign(document.createElement('small'), { textContent: 'WOZ-waarde, inkomen en laag inkomen per buurt ten opzichte van heel Nederland. Bron: CBS (2023/2024).' }));
   $('mapHere').onclick = () => { mapView.cx = veh.pos.x; mapView.cz = veh.pos.z; mapView.span = 800; drawMap(); };
   $('mapAll').onclick = () => { mapView.span = SIZE; mapView.mark = null; drawMap(); };
   $('mapSearch').oninput = (e) => { searchShops(e.target.value); drawMap(); };
@@ -2202,8 +2233,27 @@ function renderLeaderboard() {
   $('mpLeaderboardRows').replaceChildren(...makeRows(rows));
   $('hudLeaderboardRows').replaceChildren(...makeRows(rows.slice(0, 3)));
 }
+function updateVoice(dt) {
+  if (!voice) return;
+  voice.setTalking(keys.has('KeyP') || btn.talk);
+  voice.update(dt);
+  const hud = $('voiceHud');
+  if (!voice.on) { if (!hud.hidden) hud.hidden = true; return; }
+  const names = new Map(mp.players().map(o => [o.id, o.n]));
+  const text = [voice.live ? '🎙️ Je bent te horen' : '', ...voice.speakers().map(id => `🔊 ${names.get(id) || 'Speler'}`)].filter(Boolean).join(' · ');
+  if (hud.textContent !== text) hud.textContent = text;
+  hud.hidden = !text;
+}
+function renderVoice() {
+  if (!voice) return;
+  for (const b of document.querySelectorAll('#voiceModes button')) b.classList.toggle('on', b.dataset.voice === voice.mode);
+  $('voiceStatus').textContent = voice.status();
+  $('bTalk').hidden = voice.mode !== 'druk' || !voice.mic;
+  renderMultiplayer();
+}
 function renderMultiplayer() {
   if (!mp) return;
+  if (voice) $('voiceStatus').textContent = voice.status();
   $('mpToggle').textContent = 'Online spelen: ' + (mp.enabled ? 'aan' : 'uit');
   $('mpToggle').classList.toggle('on', mp.enabled);
   const st = $('mpStatus');
@@ -2218,13 +2268,22 @@ function renderMultiplayer() {
     const name = document.createElement('span'); name.textContent = `${o.n} · € ${Math.round(o.money).toLocaleString('nl-NL')} · ${o.dead ? '💀' : `❤️ ${Math.ceil(o.hp)}`}`;
     const go = document.createElement('button'); go.textContent = 'Ga naar';
     go.onclick = () => { closePanels(); teleport(o.x + 3, o.z + 2, 'foot'); toast('Naar ' + o.n); };
-    row.append(dotEl, name, go); list.push(row);
+    row.append(dotEl, name);
+    if (voice?.on && o.voice) {
+      const mute = document.createElement('button'), off = voice.muted.has(o.id);
+      mute.textContent = off ? '🔇 Gedempt' : '🔊 Dempen';
+      mute.onclick = () => voice.toggleMute(o.id);
+      row.append(mute);
+    }
+    row.append(go); list.push(row);
   }
   $('mpList').replaceChildren(...list);
   $('mpMapHint').textContent = mp.hasSmartphone() ? '📱 Smartphone actief: medespelers staan op de minimap en grote kaart.' : '📱 Koop een Smartphone in een elektronicazaak om medespelers op de kaart te zien. De spelerslijst blijft altijd zichtbaar.';
   renderLeaderboard();
 }
 function setupMultiplayer() {
+  for (const b of document.querySelectorAll('#voiceModes button')) b.onclick = () => voice.setMode(b.dataset.voice);
+  renderVoice();
   $('mpName').value = mp.name;
   $('mpCode').value = mp.code;
   $('mpName').onchange = (e) => { mp.setName(e.target.value); e.target.value = mp.name; };
@@ -2280,7 +2339,10 @@ async function boot(saved) {
     meta.lm = await fetch(BASE + 'landmarks.json').then(r => r.ok ? r.json() : {}).catch(() => ({}));
     const shops = await fetch(BASE + 'shops.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : []).catch(() => []);
     bar.style.width = '45%';
+    welvaart = await fetch(BASE + WELVAART_FILE).then(r => r.ok ? r.json() : {}).then(d => d.buurten || {}).catch(() => ({}));
+    buildAreaIndex();
     world = new World(scene, terrain, meta, BASE);
+    world.welvaartAt = scoreAt;
     await world.init(img, renderer);
     buildRodeDorp(scene, terrain);
     windmills = createWindmills(scene, terrain, meta.pois || []);
@@ -2292,7 +2354,6 @@ async function boot(saved) {
     shopMarkers = shops.filter(s => itemsForShop(s).length);
     world.setProps(await fetch(BASE + 'props.json').then(r => r.ok ? r.json() : []).catch(() => []));
     world.sharp = new Set(await fetch(BASE + 'hires.json').then(r => r.ok ? r.json() : []).catch(() => []));
-    buildAreaIndex();
     status.textContent = 'Modellen laden…';
     const assets = await loadModels();
     setPlayerModelFactory(assets.player ? look => createPlayerModel(assets.player, look) : null);
@@ -2314,7 +2375,7 @@ async function boot(saved) {
     setupMoorings(); setupAirfield();
     effects = new Effects(scene);
     vehicles.plane.onExplode = (p, s) => effects.explode(p, s);
-    game = new Game(scene, world, sound, { toast, touch: isTouch, areaAt, areas: () => meta.areas, startCar, startBird, startBike, startHeli, busted, mode: () => mode, blood: (p, n) => weapons?.blood(p, n), repaint: (c) => vehicles.car.mesh.userData.paint.color.set(c), helipad: () => HELIPAD, places: () => meta.places, stations: () => (meta.pois || []).filter(p => p.t === 'treinstation') });
+    game = new Game(scene, world, sound, { toast, touch: isTouch, areaAt, areas: () => meta.areas, heatFactor: () => heatFactor(scoreAt(veh.pos.x, veh.pos.z)), tipFactor: (x, z) => tipFactor(scoreAt(x, z)), startCar, startBird, startBike, startHeli, busted, mode: () => mode, blood: (p, n) => weapons?.blood(p, n), repaint: (c) => vehicles.car.mesh.userData.paint.color.set(c), helipad: () => HELIPAD, places: () => meta.places, stations: () => (meta.pois || []).filter(p => p.t === 'treinstation') });
     weapons = new Weapons(game, scene, { ...sound, tone: (...a) => sound.tone(...a), burst: (...a) => sound.burst(...a), ding: () => sound.ding(), crash: (v) => sound.crash(v), tambourine: (v) => sound.tambourine?.(v) }, { toast, touch: isTouch });
     loot = new Loot(game, scene, sound, weapons, { toast, touch: isTouch, syncWeapon }); game.loot = loot;
     quests = new Quests(game, scene, sound, { toast, touch: isTouch }); game.quests = quests;
@@ -2348,7 +2409,13 @@ async function boot(saved) {
       floatBoats: () => { for (const m of moorings) m.boat.mesh.position.y = m.boat.pos.y = terrain.waterAt(m.bx, m.bz) || m.boat.pos.y; },
       board: (kind, x, z, h) => { setMode(kind.base, x, z); const v = vehicles[kind.base]; v.setKind(kind); v.place(x, z, h); syncModeUI(); },
     });
+    voice = new Voice({
+      id: () => mp.id, me: () => ({ x: veh.pos.x, y: veh.pos.y, z: veh.pos.z, heading: veh.heading || 0 }),
+      players: () => (mp.enabled ? mp.players() : []), send: (d) => mp.sendAll(d),
+      context: () => { sound.start(); return sound.ctx; }, audible: () => sound.on, toast, onChange: renderVoice,
+    });
     mp = new Multiplayer(scene, {
+      voiceOn: () => voice.on, onSignal: (d) => voice.receive(d),
       toast,
       getMoney: () => game.money,
       setMoney: (value) => { game.money = Math.max(0, value); game.saveMoney(); },
@@ -2456,7 +2523,7 @@ async function boot(saved) {
       startPlaying();
     };
     window.claude?.hot?.snapshot?.(() => ({ mode, x: veh.pos.x, z: veh.pos.z, h: veh.heading, time: timeName }));
-    window.nijmegen = { teleport, setMode, setSkin, applyTime, get veh() { return veh; }, get vehicles() { return vehicles; }, get horses() { return horses; }, get activeHorseSpot() { return activeHorseSpot; }, get skin() { return skin; }, get customCharacter() { return customCharacter; }, cam, get game() { return game; }, get weapons() { return weapons; }, get loot() { return loot; }, get quests() { return quests; }, get gangs() { return gangs; }, get campus() { return campus; }, get extras() { return extras; }, get mp() { return mp; }, get windmills() { return windmills; }, get world() { return world; }, scene, camera, THREE, renderer };
+    window.nijmegen = { teleport, setMode, setSkin, applyTime, get veh() { return veh; }, get vehicles() { return vehicles; }, get horses() { return horses; }, get activeHorseSpot() { return activeHorseSpot; }, get skin() { return skin; }, get customCharacter() { return customCharacter; }, cam, get game() { return game; }, get weapons() { return weapons; }, get loot() { return loot; }, get quests() { return quests; }, get gangs() { return gangs; }, get campus() { return campus; }, get extras() { return extras; }, get mp() { return mp; }, get voice() { return voice; }, get windmills() { return windmills; }, get world() { return world; }, scene, camera, THREE, renderer };
     requestAnimationFrame(loop);
   } catch (e) {
     console.error(e);
@@ -2473,6 +2540,7 @@ function loop(now) {
   if (!paused && !locallyDead) { syncPlayerEffects(); veh.update(dt, input); vehicles.bird.updateEnergy(dt, mode === 'bird', input); game.update(dt, veh, mode); campus?.update(dt, veh); weapons.update(dt, veh, mode); gangs?.update(dt, veh, mode); updateTravelDiscovery(dt); loot.update(dt, veh, mode); quests.tick(dt, veh, mode); updateLandmarks(dt); updateRodeDorp(dt, veh.pos); windmills?.update(dt); effects.update(dt); }
   if (veh) extras?.update(dt, real, paused || locallyDead || !playing);
   mp?.update(real, veh, mode, !paused && !locallyDead);
+  updateVoice(real);
   if (!paused) { heliT -= dt; if (heliT < 0) { heliT = 1; updateHelipad(); } }
   if (!paused) { tickClock(dt); tickWeather(dt); }
   if (mode === 'bird' && birdFromJob && !game.mission && !paused) { birdFromJob = false; const b = veh; setMode('foot', b.pos.x, b.pos.z); toast('Terug op twee benen'); }

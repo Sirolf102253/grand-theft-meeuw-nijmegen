@@ -6,7 +6,7 @@
 //  - /ranglijst: the richest gulls of all time, from the kept games.
 // One Durable Object (Archief) holds the games and the ranking.
 import { DurableObject } from 'cloudflare:workers';
-import { MAX_PLAYERS, MAX_MESSAGE, MAX_SAVE, DROP_TTL, SERVER_ID, cleanCode, cleanRoom, cleanPlayerId, validDrop, claimAllowed, readPosition, readSave, saveKey } from './logic.js';
+import { MAX_PLAYERS, MAX_MESSAGE, MAX_RTC, MAX_SAVE, DROP_TTL, SERVER_ID, cleanCode, cleanRoom, cleanPlayerId, validDrop, claimAllowed, readPosition, readSave, saveKey } from './logic.js';
 
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, PUT, DELETE, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Max-Age': '86400' };
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
@@ -108,7 +108,7 @@ export class Kamer extends DurableObject {
 
   // ---- messages
   async webSocketMessage(ws, message) {
-    if (typeof message !== 'string' || message.length > MAX_MESSAGE || this.tooFast(ws)) return;
+    if (typeof message !== 'string' || message.length > MAX_RTC || this.tooFast(ws)) return;
     let d;
     try { d = JSON.parse(message); } catch { return; }
     if (!d || typeof d !== 'object' || Array.isArray(d)) return;
@@ -120,6 +120,12 @@ export class Kamer extends DurableObject {
       att.id = id; ws.serializeAttachment(att);
     }
     if (d.id !== att.id) return;                       // nobody speaks for somebody else
+    if (d.type === 'rtc') {                            // voice chat: only for the player it is meant for
+      const target = cleanPlayerId(d.target);
+      if (target) for (const other of this.ctx.getWebSockets()) if (other !== ws && other.deserializeAttachment()?.id === target) { try { other.send(message); } catch {} }
+      return;
+    }
+    if (message.length > MAX_MESSAGE) return;
     if (d.type === 'claim' && d.target === SERVER_ID) { this.claim(ws, att.id, d); return; }
     if (d.type === 'drop') {
       const drop = validDrop(d.drop, att.id);

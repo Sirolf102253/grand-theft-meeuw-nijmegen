@@ -5,6 +5,7 @@ export const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';     // the same lette
 export const COLORS = ['#e8336b', '#1e8ad8', '#2fb35a', '#f2a71a', '#8a4fd8', '#e0602a', '#17b3a8', '#d8d040'];
 export const MAX_PLAYERS = 12;
 export const MAX_MESSAGE = 4096;          // one message in a room, in characters
+export const MAX_RTC = 16384;             // a message that sets up voice chat between two players
 export const MAX_SAVE = 300000;           // one save, in characters
 export const MAX_MONEY = 1000000000;
 export const DROP_TTL = 120000;           // money on the street, as long as in the game

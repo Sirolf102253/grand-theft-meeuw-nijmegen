@@ -1,6 +1,17 @@
-export const GAME_VERSION = '1.12.0';
+export const GAME_VERSION = '1.13.0';
 
 export const CHANGELOG = [
+  {
+    version: '1.13.0', date: '2026-12-22', title: 'Voicechat, arme en rijke buurten',
+    changes: [
+      'Voicechat met spelers in je buurt: hoe dichterbij, hoe harder, en vanaf 45 meter hoor je elkaar niet meer. Zet hem aan in het menu onder Samen spelen: met een knop (P of 🎙️) of met een open microfoon. Zonder microfoon kun je meeluisteren, en je kunt elke speler dempen.',
+      'Arme en rijke buurten, op basis van CBS-cijfers over WOZ-waarde en inkomen: zwerfafval, vuilniszakken en beklade kastjes tegenover heggen, bloembakken en laadpalen.',
+      'Winkels zijn in arme buurten tot 20% goedkoper en in rijke tot 30% duurder. Taxiklanten naar rijke buurten geven meer fooi, en de politie is er sneller gebeld.',
+      'De knop Welvaart op de kaart kleurt elke buurt en toont de cijfers van de buurt waar je bent.',
+      'Je wapen zit nu echt in je rechterhand.',
+      'Online bewaren, de ranglijst en samen spelen via de server werken ook met een adblocker: die blokkeerde het oude serveradres.',
+    ],
+  },
   {
     version: '1.12.0', date: '2026-12-22', title: 'Echte adressen voor safe houses',
     changes: [

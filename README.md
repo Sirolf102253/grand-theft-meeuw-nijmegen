@@ -5,7 +5,7 @@ Een open-world browsergame van Nijmegen en omstreken, in de geest van GTA maar d
 - Gebied: 17 × 17 km, RD x 176000–193000 en y 422000–439000.
 - Techniek: Three.js r170 via een importmap, ES-modules zonder build-stap. De speler en auto gebruiken GLB-modellen uit Blender met een procedurele fallback. Alle geluid wordt met Web Audio gemaakt, er zijn geen geluidsbestanden.
 - Taal van het spel: Nederlands, met een vleugje Nimweegs.
-- Actuele release: **1.12.0**; zie [CHANGELOG.md](CHANGELOG.md) voor de wijzigingen.
+- Actuele release: **1.13.0**; zie [CHANGELOG.md](CHANGELOG.md) voor de wijzigingen.
 
 ## Inhoud
 
@@ -134,7 +134,7 @@ Op elke even speldag, in vaste volgorde: **Dag van Gladiolen**, **Arnhem op bezo
 
 ### Release-informatie
 
-Het openingsscherm toont **Versie 1.12.0**. De knop **Bekijk changelog** opent het releasepaneel, ook terwijl de wereld nog laadt; in het menu staat **Versie & changelog**. Dezelfde release-informatie staat in `js/release.js` en `CHANGELOG.md`.
+Het openingsscherm toont **Versie 1.13.0**. De knop **Bekijk changelog** opent het releasepaneel, ook terwijl de wereld nog laadt; in het menu staat **Versie & changelog**. Dezelfde release-informatie staat in `js/release.js` en `CHANGELOG.md`.
 
 ### RU-studie en gymnasium-geheimen
 
@@ -251,6 +251,15 @@ Met **I** of de knop **Rugzak** open je de inventory. Daar rust je gevonden wape
 - Verkoop alle losse loot tegelijk bij een winkel in de buurt via de inventory. Je wapens, upgrades en verzamelitems blijven daarbij behouden.
 - Wapens en loot worden respectievelijk in `nijmegen3d.wapens` en `nijmegen3d.loot` bewaard en overleven een herlaadbeurt. Een nieuwe game wist ook deze voortgang.
 
+### Arme en rijke buurten
+
+Van bijna elke buurt met minstens 50 inwoners is bekend hoe rijk die is, uit CBS-cijfers: gemiddelde WOZ-waarde, inkomen per inwoner en het aandeel huishoudens met een laag inkomen, vergeleken met heel Nederland. Er zijn vijf stappen: 🥫 arme buurt, 🛒 volksbuurt, 🏘️ gewone buurt, 🌷 welgestelde buurt en 💎 rijke buurt. De stap staat onder de straatnaam.
+
+- **Straatbeeld:** in arme straten liggen zwerfafval en vuilniszakken en staan beklade kastjes, winkelwagens en oude bankstellen. In rijke straten staan heggen, bloembakken, sierlantaarns en laadpalen.
+- **Prijzen:** winkels zijn tot 20% goedkoper in arme en tot 30% duurder in rijke buurten. De RU vraagt overal hetzelfde.
+- **Fooi en politie:** taxiklanten naar een rijke buurt geven meer fooi, en in rijke buurten loopt je wantedniveau sneller op.
+- **Kaart:** de knop **💎 Welvaart** kleurt alle buurten en toont de cijfers van de buurt waar je bent.
+
 ### Politie
 
 Overtredingen leveren wantedsterren op: stelen, aanrijden, slaan en schieten. De politie zet de achtervolging in en rijdt je klem; vanaf 4 sterren komt er een politieheli met zoeklicht. Als ze je pakken:
@@ -329,6 +338,7 @@ Spelers zien elkaar lopen, fietsen, rijden, varen en vliegen, met een eigen kleu
 - Met dezelfde kamercode zien vrienden elkaar, waar ze ook spelen. Zonder code zit je in de openbare lobby.
 - Een kamer heeft hooguit 12 spelers.
 - "Ga naar" zet je naast een medespeler.
+- **Voicechat** (staat standaard uit): je hoort spelers in de buurt, harder als ze dichterbij zijn en links of rechts waar ze staan. Tot 4 meter op vol volume, vanaf 45 meter stil. Kies in het menu **Indrukken om te praten** (houd **P** of 🎙️ ingedrukt) of **Open microfoon**. Zonder microfoon luister je mee. In de spelerslijst kun je iemand dempen. Na herladen komt een open microfoon terug als indrukken om te praten.
 - **Online bewaren** (staat standaard aan): je spel gaat elke minuut, en als je het spel wegklikt, naar de server, onder een **herstelcode** van twaalf tekens (zoals `ABCD-2345-EFGH`) die in het menu staat. Vul die op een ander apparaat in bij Spel overzetten; het eerste apparaat hoeft dan niet aan te staan. Daarna bewaren beide apparaten onder dezelfde code: wat het laatst bewaard is, telt. Zet je online bewaren uit, dan wist de server je spel en je plek op de ranglijst.
 - **Rijkste meeuwen aller tijden:** de 25 hoogste saldo's die ooit online bewaard zijn, met naam en kleur.
 
@@ -336,13 +346,14 @@ Hoe het werkt (`js/multiplayer.js`):
 
 - Elke speler stuurt tien keer per seconde zijn toestand naar de anderen: positie, richting, voertuig, snelheid, naam en kleur. De anderen glijden er vloeiend naartoe. Wie zes seconden niets stuurt, verdwijnt.
 - Er zijn vier verbindingen, die naast elkaar lopen. Een speler die via twee wegen binnenkomt, telt één keer.
-  0. **De eigen server** (`server/`, `js/online.js`): een Cloudflare Worker op `gtm-server.florisdc-123.workers.dev`. Elke kamer (de lobby of `kamer-<code>`) is een Durable Object waar alle spelers met een WebSocket op zitten. De server stuurt elk bericht door, en controleert daarbij dat niemand namens een ander praat. Zolang de server bereikbaar is, beslist hij wie een 💶-drop als eerste oppakt, en bewaart hij drops ook als wie ze liet vallen weggaat. Nieuwkomers krijgen de drops die nog liggen. Valt de server weg, dan lopen de andere verbindingen gewoon door en beslissen de spelers weer onderling.
+  0. **De eigen server** (`server/`, `js/online.js`): een Cloudflare Worker op `meeuw-server.florisdc-123.workers.dev`. Elke kamer (de lobby of `kamer-<code>`) is een Durable Object waar alle spelers met een WebSocket op zitten. De server stuurt elk bericht door, en controleert daarbij dat niemand namens een ander praat. Zolang de server bereikbaar is, beslist hij wie een 💶-drop als eerste oppakt, en bewaart hij drops ook als wie ze liet vallen weggaat. Nieuwkomers krijgen de drops die nog liggen. Valt de server weg, dan lopen de andere verbindingen gewoon door en beslissen de spelers weer onderling.
   1. **Internet, peer-to-peer:** [Trystero](https://github.com/dmotz/trystero) 0.27 via jsDelivr, met WebRTC.
      - Openbare Nostr-relays stellen de browsers alleen aan elkaar voor; de spelgegevens gaan rechtstreeks van browser naar browser, versleuteld.
      - De kamercode is ook het wachtwoord van die kennismaking.
      - Achter heel strenge firewalls kan een rechtstreekse verbinding mislukken; er is geen TURN-server.
   2. **De Claude-room:** als het spel als artifact draait, ook via de `room`-capability van het artifact.
   3. **Tabbladen:** in dezelfde browser via een BroadcastChannel.
+- **Voicechat** (`js/voice.js`, regels in `js/voiceData.js`): per paar spelers die allebei voicechat aan hebben een eigen WebRTC-audioverbinding, vanaf 60 meter gelegd en vanaf 80 meter verbroken, met hooguit 8 tegelijk. De server en de andere verbindingen geven alleen de kennismaking door (`rtc`-berichten voor één speler). Het geluid gaat rechtstreeks tussen de browsers, versleuteld, en wordt nergens bewaard; de browsers zien daarbij elkaars IP-adres. Er is geen TURN-server, dus op strenge netwerken kan het mislukken.
 - Wat anderen sturen, wordt gecontroleerd voordat het in beeld komt.
 - Vanaf twee spelers toont het leaderboard het actuele geldsaldo, hoog naar laag. Spelers kunnen elkaar met hun wapens raken. Het slachtoffer verwerkt de schade lokaal; bij 0 gezondheid volgt een respawn na 4 seconden en verdwijnt het volledige saldo in een gedeelde 💶-drop op de doodlocatie. Wie als eerste binnen bereik is, claimt de drop; dubbele claims leveren nooit dubbel geld op. Dit is peer-to-peer spelplezier, geen volledige anti-cheatoplossing.
 - Klussen blijven per speler. Geld en gezondheid worden wel in de multiplayer-toestand gedeeld.
@@ -358,6 +369,7 @@ Hoe het werkt (`js/multiplayer.js`):
 | Water | BRT TOP10NL waterdeel-vlakken, waterpeil uit de AHN langs de oever |
 | Ondergrond (centrum, pleinen) | BGT via de PDOK OGC API: wegdeel, ondersteunend wegdeel, begroeid en onbegroeid terreindeel |
 | Wijk- en buurtnamen | CBS Wijken en Buurten, TOP10NL plaatsen |
+| Welvaart per buurt | CBS StatLine Kerncijfers wijken en buurten 2024 (`85984NED`, WOZ en woningen) en 2023 (`85618NED`, inkomen), CC BY 4.0 |
 | Luchtfoto | PDOK Luchtfoto Actueel: 1 km-tegels, scherper in het centrum |
 | Winkels, horeca, straatmeubilair, kunstwerken | OpenStreetMap (© OpenStreetMap-bijdragers, ODbL) |
 
@@ -374,6 +386,7 @@ python3 tools/details.py /tmp/raw data   # straatmeubilair en landmark-contouren
 python3 tools/hires.py /tmp/raw data     # scherpe luchtfoto's voor het centrum
 python3 tools/squares.py data/squares.json   # BGT-voetgangersgebieden (en voetpaden in de centra)
 python3 tools/surfaces.py data           # BGT-ondergrond van de gebieden -> surf/*.json
+python3 tools/welvaart.py                # CBS-cijfers per buurt -> data/welvaart.json (na meta.json)
 ```
 
 - `process.py` zet winkelpuien op de dichtstbijzijnde gevel. Waar dat de verkeerde kant is, corrigeert `SHOP_FIX` het; Camelot staat daar al in.
@@ -439,6 +452,8 @@ Alles in `js/`, zonder bundler:
 | `shops.js` | winkelcatalogus, prijzen, itemgroepen en het vinden van een vrij toegankelijke winkel in de buurt |
 | `quests.js` | de 23 questgevers |
 | `multiplayer.js` | samen spelen: eigen server, peer-to-peer (Trystero), artifact-room en tabbladen, gevalideerde gevechten en meeuwpoep-projectielen |
+| `voice.js`, `voiceData.js` | voicechat met spelers in de buurt; de regels staan los van de browser |
+| `welvaartData.js` | stappen, prijzen, fooi en straatbeeld van arme en rijke buurten |
 | `online.js` | de eigen server: kamerverbinding met herverbinden, online bewaren onder een herstelcode, ranglijst |
 | `meeuwpoepData.js` | projectielbaan, limieten en validatie van meeuwpoep en treffers |
 | `props.js` | straatmeubilair als instanced modellen |
@@ -477,12 +492,12 @@ Een paar dingen die handig zijn om te weten:
 
 ## De server
 
-De map `server/` is de Cloudflare Worker `gtm-server` (`worker.js` met de Durable Objects `Kamer` en `Archief`, `logic.js` met de regels, `wrangler.jsonc`). Uitrollen: `npx wrangler deploy` in `server/`, of via de Cloudflare-koppeling van Claude.
+De map `server/` bevat de code van twee Cloudflare Workers: `worker.js` met de Durable Objects `Kamer` en `Archief`, en `logic.js` met de regels. `gtm-server` (`wrangler.jsonc`) beheert de opslag. Het spel gebruikt `meeuw-server` (`wrangler.meeuw.jsonc`): dezelfde code op dezelfde kamers en spellen, onder een naam die adblockers niet blokkeren. EasyPrivacy blokkeert namelijk elk adres dat met `gtm-server.` begint, omdat het op Google Tag Manager lijkt. Uitrollen: `npx wrangler deploy` en daarna `npx wrangler deploy -c wrangler.meeuw.jsonc` in `server/`, of via de Cloudflare-koppeling van Claude.
 
 | Pad | Wat |
 |---|---|
 | `GET /` | `{ ok: true }` |
-| `GET /kamer/<lobby\|kamer-code>` | WebSocket naar die kamer, hooguit 12 spelers, 60 berichten per seconde, 4 KB per bericht |
+| `GET /kamer/<lobby\|kamer-code>` | WebSocket naar die kamer, hooguit 12 spelers, 60 berichten per seconde, 4 KB per bericht (16 KB voor de kennismaking van voicechat) |
 | `PUT /spel/<herstelcode>` | bewaar een spel (de `GTM1.`-tekst van Spel overzetten, hooguit 300 KB); geeft je plek op de ranglijst |
 | `GET /spel/<herstelcode>` | haal het bewaarde spel op |
 | `DELETE /spel/<herstelcode>` | wis het spel en je plek op de ranglijst |
