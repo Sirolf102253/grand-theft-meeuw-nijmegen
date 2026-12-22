@@ -2113,18 +2113,22 @@ function buildMenus() {
 
 // ------------------------------------------------------------------ online bewaren
 // Every minute, and when you leave, the game goes to the server under your recovery code (see online.js).
-let online = null, onlineLast = '', onlineBusy = false, onlineError = '', rankingRows = null, rankingT = 0;
+let online = null, onlineLast = '', onlineBusy = false, onlineError = '', onlineRetry = 0, rankingRows = null, rankingT = 0;
 function setupOnline() {
   online = readOnline(localStorageOrNull());
   if (!online.code) { online.code = newRecoveryCode(); writeOnline(localStorageOrNull(), online); }
   $('osToggle').onclick = toggleOnline;
   $('osCopy').onclick = async () => { try { await navigator.clipboard.writeText(online.code); toast('Herstelcode gekopieerd'); } catch { getSelection()?.selectAllChildren($('osCode')); } };
   setInterval(() => keepGameOnline(), 60000);
-  addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') keepGameOnline(true); });
+  // leaving: one last try. Coming back: try again at once if the last one did not get through
+  addEventListener('visibilitychange', () => keepGameOnline(document.visibilityState === 'hidden'));
+  addEventListener('online', () => { if (onlineError) keepGameOnline(); });
   renderOnline();
 }
 async function keepGameOnline(leaving = false) {
   if (!online?.on || !playing || onlineBusy) return;
+  if (!leaving && document.visibilityState === 'hidden') return;
+  clearTimeout(onlineRetry);
   onlineBusy = true;
   try {
     const save = await currentSave();
@@ -2136,7 +2140,11 @@ async function keepGameOnline(leaving = false) {
     if (!rankingRows?.some(p => p.id === r.id)) rankingT = 0;      // show yourself in the ranking right away
   } catch (e) {
     console.warn('online bewaren:', e);
-    onlineError = e.status === 429 ? 'te vaak' : 'niet bereikbaar';
+    // a phone may cut the last save off while the game goes to the background: no alarm for that one
+    if (!leaving) {
+      onlineError = e.status === 429 ? 'te vaak' : navigator.onLine === false ? 'offline' : e.status ? 'fout' : 'niet bereikbaar';
+      onlineRetry = setTimeout(() => keepGameOnline(), e.status === 429 ? 60000 : 15000);
+    }
   } finally { onlineBusy = false; renderOnline(); }
 }
 async function toggleOnline() {
@@ -2155,14 +2163,14 @@ function renderOnline() {
   $('osCodeRow').hidden = !online.on;
   const when = online.t ? new Date(online.t).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' }) : '';
   $('osStatus').textContent = !online.on ? 'Uit: je spel staat alleen op dit apparaat, en niet online of op de ranglijst.'
-    : onlineError ? `De server is ${onlineError === 'te vaak' ? 'even druk' : 'nu niet bereikbaar'}; je spel staat wel veilig op dit apparaat. We proberen het over een minuut opnieuw.`
+    : onlineError ? ({ 'te vaak': 'De server is even druk.', offline: 'Je bent offline.', fout: 'De server wilde je spel nu niet bewaren.', 'niet bereikbaar': 'De server is vanaf dit apparaat niet te bereiken. Blokkeert een adblocker of je netwerk misschien workers.dev?' })[onlineError] + ` Je spel staat wel veilig op dit apparaat; we proberen het zo opnieuw.`
     : when ? `Je spel wordt elke minuut online bewaard. Laatst om ${when}${online.plek ? `, plek ${online.plek} op de ranglijst` : ''}.`
     : 'Je spel wordt elke minuut online bewaard, met je naam en je hoogste saldo op de ranglijst.';
 }
 async function renderRanking(force = false) {
   if (!force && Date.now() - rankingT < 30000) return;
   rankingT = Date.now();
-  try { rankingRows = await ranking(); } catch (e) { console.warn('ranglijst:', e); if (!rankingRows) { $('allTimeNote').textContent = 'De ranglijst is nu niet te bereiken.'; return; } }
+  try { rankingRows = await ranking(); } catch (e) { console.warn('ranglijst:', e); if (!rankingRows) { $('allTimeNote').textContent = navigator.onLine === false ? 'Je bent offline; de ranglijst komt terug zodra je weer online bent.' : 'De ranglijst is vanaf dit apparaat niet te bereiken. Blokkeert een adblocker of je netwerk misschien workers.dev?'; rankingT = Date.now() - 20000; return; } }
   $('allTimeNote').textContent = rankingRows.length ? 'Het hoogste saldo dat iemand ooit online bewaarde.' : 'Nog niemand. Speel met online bewaren aan en sta als eerste bovenaan!';
   $('allTimeRows').replaceChildren(...rankingRows.map((p, i) => {
     const self = online?.on && p.id === online.id;

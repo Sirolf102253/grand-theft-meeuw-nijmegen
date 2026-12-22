@@ -1,6 +1,14 @@
-export const GAME_VERSION = '1.11.0';
+export const GAME_VERSION = '1.11.1';
 
 export const CHANGELOG = [
+  {
+    version: '1.11.1', date: '2026-12-22', title: 'Online bewaren zegt wat er mis is',
+    changes: [
+      'Kan je spel even niet online bewaard worden, dan zegt het menu nu waarom: offline, een drukke server, of een server die vanaf dit apparaat niet te bereiken is (bijvoorbeeld door een adblocker).',
+      "Na zo'n fout probeert het spel het na 15 seconden opnieuw, en meteen als je terugkomt in de app of weer online bent.",
+      'Wegklikken op je telefoon geeft geen valse foutmelding meer als het laatste bewaren onderweg wordt afgebroken.',
+    ],
+  },
   {
     version: '1.11.0', date: '2026-12-21', title: 'Een eigen server',
     changes: [
