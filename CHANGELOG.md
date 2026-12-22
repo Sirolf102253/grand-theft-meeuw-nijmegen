@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.11.2 — 2026-12-22
+
+### Meer details aan gebouwen in Lent
+
+- In Lent krijgen meer huizen dakkapellen en schoorstenen en meer platte daken extra installaties en zonnepanelen.
+- Nieuwe zonnepanelen volgen de helling van geschikte schuine daken en staan tegenover de dakkapel, zodat de details elkaar niet overlappen.
+- De Lent-polygon uit de kaartdata bepaalt de zone; andere wijken behouden de bestaande detailkwaliteit.
+
 ## 1.11.1 — 2026-12-22
 
 ### Online bewaren zegt wat er mis is

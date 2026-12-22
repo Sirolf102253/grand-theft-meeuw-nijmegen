@@ -1,6 +1,14 @@
-export const GAME_VERSION = '1.11.1';
+export const GAME_VERSION = '1.11.2';
 
 export const CHANGELOG = [
+  {
+    version: '1.11.2', date: '2026-12-22', title: 'Meer details aan gebouwen in Lent',
+    changes: [
+      'In Lent krijgen meer huizen dakkapellen en schoorstenen en meer platte daken extra installaties en zonnepanelen.',
+      'Nieuwe zonnepanelen volgen de helling van geschikte schuine daken en staan tegenover de dakkapel, zodat de details elkaar niet overlappen.',
+      'De Lent-polygon uit de kaartdata bepaalt de zone; andere wijken behouden de bestaande detailkwaliteit.',
+    ],
+  },
   {
     version: '1.11.1', date: '2026-12-22', title: 'Online bewaren zegt wat er mis is',
     changes: [
