@@ -10,6 +10,7 @@ import { loadModels, createPlayerModel, createCarModel } from './models.js';
 import { Weapons, weaponForHand, swingPose, WEAPONS } from './weapons.js';
 import { Loot, LOOT_ITEMS } from './loot.js';
 import { Voice } from './voice.js';
+import { hideSpecks } from './scatter.js';
 import { itemsForShop, nearestShop, SHOP_GROUPS } from './shops.js';
 import { WELVAART_FILE, areaKey, TIERS, tier, localPrice, priceNote, heatFactor, tipFactor, describe } from './welvaartData.js';
 import { Quests } from './quests.js';
@@ -2532,6 +2533,7 @@ async function boot(saved) {
 }
 
 let last = performance.now(), streamT = 0, fpsAcc = 0, fpsN = 0;
+let specksT = 0, skipSpecks = null;
 function loop(now) {
   const real = Math.min(0.05, (now - last) / 1000), dt = real * (extras?.timeScale() ?? 1);
   last = now;
@@ -2554,10 +2556,12 @@ function loop(now) {
   }
   streamT -= dt;
   const alt = veh.pos.y - terrain.heightAt(veh.pos.x, veh.pos.z);
-  world.update(veh.pos.x + Math.sin(veh.heading) * Math.min(300, veh.speed * 4), veh.pos.z + Math.cos(veh.heading) * Math.min(300, veh.speed * 4), alt, 5);
+  world.update(veh.pos.x + Math.sin(veh.heading) * Math.min(300, veh.speed * 4), veh.pos.z + Math.cos(veh.heading) * Math.min(300, veh.speed * 4), alt, 5, camera.position.toArray());
   updateCamera(dt);
   updateReticle();
   updateHud(dt);
+  specksT -= real;
+  if (specksT <= 0) { specksT = 0.4; hideSpecks(scene, camera, innerHeight, skipSpecks ||= new Set([camera, ...world.tiles.map(t => t.group)])); }
   renderer.render(scene, camera);
   fpsAcc += real; fpsN++;
   if (fpsAcc > 3) {

@@ -17,5 +17,5 @@ test('the player model has its right arm and leg on its own right side', async (
 });
 test('the simple figures are built the same way round', async () => {
   const s = await readFile(new URL('../js/game.js', import.meta.url), 'utf8');
-  assert.match(s, /userData\.arms = \[limb\(0\.13, 0\.6, shirt, 0\.31, 1\.46\), limb\(0\.13, 0\.6, shirt, -0\.31, 1\.46\)\]/);
+  assert.match(s, /userData\.arms = \[limb\(0\.13, 0\.6, shirt, 0\.31, 1\.46\), limb\(0\.13, 0\.6, shirt, -0\.31, 1\.46, skin\)\]/);
 });

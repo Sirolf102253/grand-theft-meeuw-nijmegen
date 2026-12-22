@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.13.1 — 2026-12-22
+
+### Vlotter, en geen drommen voor winkels
+
+- Het spel loopt een stuk lichter: bomen verderop krijgen minder detail, en straatmeubilair, lantaarnpalen, zwerfafval en kleine onderdelen van verre monumenten worden alleen getekend waar je ze kunt zien.
+- Geen drommen mensen meer voor winkels: hooguit twee per winkel, met wat ruimte ertussen.
+
 ## 1.13.0 — 2026-12-22
 
 ### Voicechat, arme en rijke buurten

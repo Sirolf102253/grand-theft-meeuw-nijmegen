@@ -1,6 +1,13 @@
-export const GAME_VERSION = '1.13.0';
+export const GAME_VERSION = '1.13.1';
 
 export const CHANGELOG = [
+  {
+    version: '1.13.1', date: '2026-12-22', title: 'Vlotter, en geen drommen voor winkels',
+    changes: [
+      'Het spel loopt een stuk lichter: bomen verderop krijgen minder detail, en straatmeubilair, lantaarnpalen, zwerfafval en kleine onderdelen van verre monumenten worden alleen getekend waar je ze kunt zien.',
+      'Geen drommen mensen meer voor winkels: hooguit twee per winkel, met wat ruimte ertussen.',
+    ],
+  },
   {
     version: '1.13.0', date: '2026-12-22', title: 'Voicechat, arme en rijke buurten',
     changes: [

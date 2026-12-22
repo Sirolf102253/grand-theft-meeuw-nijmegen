@@ -1,6 +1,7 @@
 // Street furniture from OpenStreetMap: benches, bins, traffic lights, bus stops, bike racks,
 // post boxes, artworks, memorials and fountains, drawn as instanced low-poly models per tile.
 import * as THREE from 'three';
+import { Scatter } from './scatter.js';
 import { streetPick, spotRandom } from './welvaartData.js';
 
 function part(geo, x, y, z, color, rx = 0, ry = 0, rz = 0) {
@@ -117,14 +118,8 @@ export function buildProps(world, t, meshes) {
   per.forEach((arr, type) => {
     const n = arr.length / 2;
     if (!n) return;
-    const im = new THREE.InstancedMesh(G[type], MAT, n);
-    const col = new THREE.Color();
-    for (let k = 0; k < n; k++) {
-      im.setMatrixAt(k, arr[k * 2]);
-      if (type === 4) { col.set(arr[k * 2 + 1]); im.setColorAt(k, col); }
-    }
-    im.computeBoundingSphere();
-    meshes.push(im);
+    const mats = arr.filter((_, k) => !(k % 2)), cols = type === 4 ? arr.filter((_, k) => k % 2).map(c => new THREE.Color(c)) : null;
+    meshes.push(...new Scatter([{ geo: G[type], range: lite ? 220 : 350 }], MAT, mats, cols).meshes);
   });
 }
 
@@ -141,8 +136,8 @@ function streetGeometries() {
     merge([part(C(0.035, 0.12, 6), 0.2, 0.035, 0.1, '#c8102e', 0, 0, Math.PI / 2), part(B(0.22, 0.03, 0.16), -0.25, 0.015, -0.1, '#f2c12e', 0, 0.6),
       part(B(0.2, 0.01, 0.28), 0.05, 0.006, -0.35, '#eeeeea', 0, -0.4), part(C(0.045, 0.1, 6), -0.05, 0.05, 0.32, '#f4f4f0'), part(B(0.12, 0.02, 0.1), 0.45, 0.01, -0.25, '#3a7bd5', 0, 1.1)]),
     // 1 rubbish bags by the kerb
-    merge([part(new THREE.SphereGeometry(0.34, 8, 6), 0, 0.28, 0, black), part(new THREE.SphereGeometry(0.28, 8, 6), 0.48, 0.22, 0.1, '#26282c'),
-      part(new THREE.SphereGeometry(0.24, 8, 6), 0.2, 0.18, -0.38, black), part(B(0.08, 0.1, 0.08), 0, 0.62, 0, black)]),
+    merge([part(new THREE.SphereGeometry(0.34, 6, 4), 0, 0.28, 0, black), part(new THREE.SphereGeometry(0.28, 6, 4), 0.48, 0.22, 0.1, '#26282c'),
+      part(new THREE.SphereGeometry(0.24, 6, 4), 0.2, 0.18, -0.38, black), part(B(0.08, 0.1, 0.08), 0, 0.62, 0, black)]),
     // 2 a shopping trolley, a bit askew
     merge([part(B(0.55, 0.42, 0.85), 0, 0.72, 0, '#9aa3a8'), part(B(0.5, 0.04, 0.8), 0, 0.5, 0, '#6d757a'), part(B(0.56, 0.05, 0.05), 0, 1.0, -0.48, '#c8102e'),
       ...[[-0.24, -0.38], [0.24, -0.38], [-0.24, 0.38], [0.24, 0.38]].map(([x, z]) => part(C(0.05, 0.08, 6), x, 0.05, z, black)),
@@ -157,7 +152,7 @@ function streetGeometries() {
     merge([part(B(3.2, 1.05, 0.7), 0, 0.53, 0, green), part(B(3.1, 0.08, 0.6), 0, 1.08, 0, '#4d7d40')]),
     // 6 a wooden flower box
     merge([part(B(1.2, 0.45, 0.5), 0, 0.23, 0, '#8a6238'), part(B(1.1, 0.12, 0.4), 0, 0.5, 0, '#3e5f2e'),
-      ...[-0.4, -0.15, 0.1, 0.35].map((x, k) => part(new THREE.SphereGeometry(0.11, 6, 5), x, 0.62, (k % 2 ? 0.08 : -0.08), ['#e8336b', '#f2a71a', '#ffffff', '#8a4fd8'][k]))]),
+      ...[-0.4, -0.15, 0.1, 0.35].map((x, k) => part(new THREE.SphereGeometry(0.11, 5, 3), x, 0.62, (k % 2 ? 0.08 : -0.08), ['#e8336b', '#f2a71a', '#ffffff', '#8a4fd8'][k]))]),
     // 7 an ornamental street lantern
     merge([part(C(0.12, 0.3, 8), 0, 0.15, 0, black), part(C(0.05, 2.7, 6), 0, 1.6, 0, black), part(B(0.36, 0.42, 0.36), 0, 3.12, 0, '#f6e6b0'),
       part(new THREE.ConeGeometry(0.3, 0.25, 4), 0, 3.46, 0, black, 0, Math.PI / 4), part(B(0.42, 0.05, 0.42), 0, 2.9, 0, black)]),
@@ -210,6 +205,7 @@ function onRoad(grid, x, z, r) {
   }
   return false;
 }
+const SIGHT = [90, 170, 220, 220, 220, 280, 170, 280, 200];       // how far away each thing is still drawn, in metres
 const ROOM = [0.3, 0.6, 0.6, 0.5, 1, 1.7, 0.7, 0.3, 0.3];       // half the size of each thing, in metres
 export function buildStreetWealth(world, t, meshes) {
   if (!world.welvaartAt || !t.data?.roads) return;
@@ -250,9 +246,7 @@ export function buildStreetWealth(world, t, meshes) {
   }
   per.forEach((arr, type) => {
     if (!arr.length) return;
-    const im = new THREE.InstancedMesh(G[type], MAT, arr.length);
-    arr.forEach((mx, k) => im.setMatrixAt(k, mx));
-    im.computeBoundingSphere();
+    const [im] = new Scatter([{ geo: G[type], range: SIGHT[type] * (world.lite ? 0.7 : 1) }], MAT, arr).meshes;
     im.userData.welvaart = true;
     meshes.push(im);
   });

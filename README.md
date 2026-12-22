@@ -5,7 +5,7 @@ Een open-world browsergame van Nijmegen en omstreken, in de geest van GTA maar d
 - Gebied: 17 × 17 km, RD x 176000–193000 en y 422000–439000.
 - Techniek: Three.js r170 via een importmap, ES-modules zonder build-stap. De speler en auto gebruiken GLB-modellen uit Blender met een procedurele fallback. Alle geluid wordt met Web Audio gemaakt, er zijn geen geluidsbestanden.
 - Taal van het spel: Nederlands, met een vleugje Nimweegs.
-- Actuele release: **1.13.0**; zie [CHANGELOG.md](CHANGELOG.md) voor de wijzigingen.
+- Actuele release: **1.13.1**; zie [CHANGELOG.md](CHANGELOG.md) voor de wijzigingen.
 
 ## Inhoud
 
@@ -134,7 +134,7 @@ Op elke even speldag, in vaste volgorde: **Dag van Gladiolen**, **Arnhem op bezo
 
 ### Release-informatie
 
-Het openingsscherm toont **Versie 1.13.0**. De knop **Bekijk changelog** opent het releasepaneel, ook terwijl de wereld nog laadt; in het menu staat **Versie & changelog**. Dezelfde release-informatie staat in `js/release.js` en `CHANGELOG.md`.
+Het openingsscherm toont **Versie 1.13.1**. De knop **Bekijk changelog** opent het releasepaneel, ook terwijl de wereld nog laadt; in het menu staat **Versie & changelog**. Dezelfde release-informatie staat in `js/release.js` en `CHANGELOG.md`.
 
 ### RU-studie en gymnasium-geheimen
 
@@ -452,6 +452,8 @@ Alles in `js/`, zonder bundler:
 | `shops.js` | winkelcatalogus, prijzen, itemgroepen en het vinden van een vrij toegankelijke winkel in de buurt |
 | `quests.js` | de 23 questgevers |
 | `multiplayer.js` | samen spelen: eigen server, peer-to-peer (Trystero), artifact-room en tabbladen, gevalideerde gevechten en meeuwpoep-projectielen |
+| `scatter.js` | bomen, lantaarnpalen, straatmeubilair en rommel: alleen tekenen binnen zicht, verderop met minder detail; onderdelen kleiner dan 3 pixels overslaan |
+| `pedsData.js` | hoeveel mensen er voor een winkel mogen staan |
 | `voice.js`, `voiceData.js` | voicechat met spelers in de buurt; de regels staan los van de browser |
 | `welvaartData.js` | stappen, prijzen, fooi en straatbeeld van arme en rijke buurten |
 | `online.js` | de eigen server: kamerverbinding met herverbinden, online bewaren onder een herstelcode, ranglijst |
