@@ -512,8 +512,9 @@ export class Weapons {
       if (this.swing > 0) {
         this.swing -= dt;
         const pose = swingPose(this.swing, this.swingDuration), arm = player.mesh.userData.arms[1];
-        arm.rotation.x = pose.arm; arm.rotation.y = 0; arm.rotation.z = pose.side;
-        if (this.held) this.held.rotation.z = pose.weapon;
+        // the pose is made for the view from your own eyes; on the body, which looks towards +z, sideways is mirrored
+        arm.rotation.x = pose.arm; arm.rotation.y = 0; arm.rotation.z = -pose.side;
+        if (this.held) this.held.rotation.z = -pose.weapon;
       } else if (this.held) {
         const arm = player.mesh.userData.arms[1];
         arm.rotation.x = -0.4; arm.rotation.y = 0; arm.rotation.z = 0; this.held.rotation.z = 0;

@@ -113,11 +113,12 @@ def build_player():
     sphere('Nose', (0, 1.65, 0.145), (0.04, 0.045, 0.045), skin, root, 12, 6)
     for side in (-1, 1):
         sphere(f'Eye{side}', (side * 0.055, 1.70, 0.13), (0.012, 0.015, 0.012), eye, root, 8, 4)
-    for name, x in [('ArmL', -0.31), ('ArmR', 0.31)]:
+    # the player looks towards +z, so the right side is at -x
+    for name, x in [('ArmL', 0.31), ('ArmR', -0.31)]:
         pivot = empty(name, (x, 1.46, 0), root)
         box(f'{name}Sleeve', (0, -0.27, 0), (0.14, 0.54, 0.15), shirt, 0.04, pivot)
         sphere(f'{name}Hand', (0, -0.61, 0), (0.075, 0.09, 0.07), skin, pivot, 12, 6)
-    for name, x in [('LegL', -0.11), ('LegR', 0.11)]:
+    for name, x in [('LegL', 0.11), ('LegR', -0.11)]:
         pivot = empty(name, (x, 0.87, 0), root)
         box(f'{name}Trouser', (0, -0.4, 0), (0.19, 0.78, 0.2), pants, 0.035, pivot)
         box(f'{name}Shoe', (0, -0.82, 0.045), (0.2, 0.14, 0.32), shoe, 0.045, pivot)
