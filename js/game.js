@@ -1089,7 +1089,7 @@ export class Game {
   // ---------------------------------------------------------- police
   addHeat(h) {
     const before = this.stars;
-    this.heat = Math.min(5.99, this.heat + h);
+    this.heat = Math.min(5.99, this.heat + h * (this.api.heatFactor?.() ?? 1));   // rich neighbours phone sooner
     this.stars = Math.floor(this.heat);
     this.lostT = 0;
     if (this.stars > before) this.api.toast(this.stars === 1 ? 'De politie is gebeld!' : 'Meer politie op je hielen!');
@@ -1359,7 +1359,7 @@ export class Game {
       m.info = left > 0 ? `nog ${Math.ceil(left)} s voor fooi · € ${m.earned}` : `geen fooi meer · € ${m.earned}`;
       if (d < 150 && !m.snapped) { const r = this.world.roadNear(m.x, m.z, 150); if (r) { m.x = r.x; m.z = r.z; m.snapped = true; } }
       if (d < 12 && Math.abs(player.speed) < 3) {
-        const fare = Math.round(8 + m.dd / 60), tip = left > 0 ? Math.round(fare * 0.5) : 0;
+        const fare = Math.round(8 + m.dd / 60), tip = left > 0 ? Math.round(fare * 0.5 * (this.api.tipFactor?.(m.x, m.z) ?? 1)) : 0;
         m.fares++; m.earned += fare + tip;
         this.money += fare + tip; this.saveMoney();
         this.sound.ding(); setTimeout(() => this.sound.ding(), 180);

@@ -10,6 +10,7 @@ import { loadModels, createPlayerModel, createCarModel } from './models.js';
 import { Weapons, weaponForHand, swingPose, WEAPONS } from './weapons.js';
 import { Loot, LOOT_ITEMS } from './loot.js';
 import { itemsForShop, nearestShop, SHOP_GROUPS } from './shops.js';
+import { WELVAART_FILE, areaKey, TIERS, tier, localPrice, priceNote, heatFactor, tipFactor, describe } from './welvaartData.js';
 import { Quests } from './quests.js';
 import { Multiplayer } from './multiplayer.js';
 import { GangSystem } from './gangs.js';
@@ -610,6 +611,20 @@ function areaAt(x, z) {
   return null;
 }
 
+// rich and poor buurten: CBS figures per buurt, with a score from 0 to 1
+let welvaart = {};
+const welvaartOf = (area) => welvaart[areaKey(area)] || null;
+const scoreAt = (x, z) => welvaartOf(areaAt(x, z))?.s ?? null;
+let lastTier = null, lastTierT = -1e9;
+function announceTier(area) {
+  const d = welvaartOf(area), t = tier(d?.s);
+  if (!t || t === lastTier) return;
+  // not while flying over, and not again and again along a border; try later instead
+  if (mode === 'plane' || mode === 'heli' || mode === 'bird' || toastT > 0 || performance.now() - lastTierT < 20000) return;
+  lastTier = t; lastTierT = performance.now();
+  toast(`${t.icon} ${area.n}: ${t.name}. ${describe({ woz: d.woz, ink: d.ink })}. Winkels: ${priceNote(d.s)}.`);
+}
+
 let hudT = 0, mapT = 0;
 function updateHud(dt) {
   if (poopOverlayT > 0) { poopOverlayT -= dt; if (poopOverlayT <= 0) $('poopSplat').classList.remove('show'); }
@@ -638,7 +653,9 @@ function updateHud(dt) {
     const street = zone ? zone.label : (mode === 'car' || alt < 30) ? world.roadNameNear(veh.pos.x, veh.pos.z, mode === 'car' ? 16 : 30) : '';
     const water = mode === 'boat' ? waterName() : '';
     $('street').textContent = street || water || (a ? a.n : 'Buitengebied');
-    $('area').textContent = zone ? `${zone.hours}${a ? ` · ${a.n}` : ''}` : a ? (street || water ? `${a.n} · ${a.g}` : a.g) : '';
+    const buurt = tier(welvaartOf(a)?.s);
+    $('area').textContent = zone ? `${zone.hours}${a ? ` · ${a.n}` : ''}` : a ? (street || water ? `${a.n} · ${a.g}` : a.g) + (buurt ? ` · ${buurt.icon} ${buurt.name}` : '') : '';
+    announceTier(a);
     $('gangStatus').textContent = gangs?.statusText() || '';
     $('gangStatus').style.color = gangs?.currentGang?.color || '#8df07a';
   }
@@ -828,7 +845,7 @@ const SHOP_WORDS = { supermarket: 'supermarkt boodschappen', convenience: 'buurt
   toys: 'speelgoed', pet: 'dierenwinkel', alcohol: 'slijterij drank', wine: 'wijn slijterij', sports: 'sport', outdoor: 'outdoor camping bosbrandje rugzak', doityourself: 'bouwmarkt', hardware: 'ijzerwaren bouwmarkt',
   paint: 'verf', furniture: 'meubels', music: 'muziek', ice_cream: 'ijs', department_store: 'warenhuis', variety_store: 'winkel', knives: 'mes messen messenwinkel keukenmes broodmes zakmes vlindermes' };
 const mapView = { cx: SIZE / 2, cz: SIZE / 2, span: SIZE, mark: null };
-let mapFilter = 'all';
+let mapFilter = 'all', mapWelvaart = false;
 function shopMatchesMapFilter(shop) {
   if (mapFilter === 'all') return true;
   const items = itemsForShop(shop.shop);
@@ -857,6 +874,16 @@ function drawMap() {
     const [bi, bj] = key.split('_').map(Number);
     if ((bi + 1) * 2000 < x0 || bi * 2000 > x0 + span || (bj + 1) * 2000 < z0 || bj * 2000 > z0 + span) continue;
     mapCtx.drawImage(q.img, X(bi * 2000), Z(bj * 2000), 2000 * k, 2000 * k);
+  }
+  // rich and poor: every buurt in the colour of its step
+  if (mapWelvaart) for (const a of areaIndex) {
+    const t = tier(welvaartOf(a)?.s);
+    if (!t || a.maxx < x0 || a.minx > x0 + span || a.maxz < z0 || a.minz > z0 + span) continue;
+    mapCtx.beginPath();
+    for (const r of a.r) { r.forEach(([x, z], i) => (i ? mapCtx.lineTo(X(x), Z(z)) : mapCtx.moveTo(X(x), Z(z)))); mapCtx.closePath(); }
+    mapCtx.globalAlpha = span > 2500 ? 0.55 : 0.35; mapCtx.fillStyle = t.color; mapCtx.fill('evenodd');
+    mapCtx.globalAlpha = 0.8; mapCtx.strokeStyle = '#10161d'; mapCtx.lineWidth = dpr; mapCtx.stroke();
+    mapCtx.globalAlpha = 1;
   }
   const label = (text, x, y, font, fill) => { mapCtx.font = font; mapCtx.lineWidth = 3 * dpr; mapCtx.strokeStyle = 'rgba(0,0,0,.8)'; mapCtx.fillStyle = fill; mapCtx.strokeText(text, x, y); mapCtx.fillText(text, x, y); };
   mapCtx.textAlign = 'center'; mapCtx.textBaseline = 'middle';
@@ -1508,7 +1535,9 @@ function itemStatus(item) {
 }
 function renderShop() {
   if (!currentShop) return;
-  const allItems = itemsForShop(currentShop);
+  // what things cost depends on the buurt; the university asks the same everywhere
+  const area = currentShop === RU_STUDY.shop ? null : areaAt(currentShop[0], currentShop[1]), score = welvaartOf(area)?.s;
+  const allItems = itemsForShop(currentShop).map(item => ({ ...item, price: localPrice(item.price, score) }));
   const groups = [...new Set(allItems.map(item => item.group))];
   if (shopFilter !== 'all' && !groups.includes(shopFilter)) shopFilter = 'all';
   const filters = [['all', 'Alles'], ...groups.map(group => [group, SHOP_GROUPS[group]])];
@@ -1521,7 +1550,7 @@ function renderShop() {
   const query = shopQuery.trim().toLowerCase();
   const items = allItems.filter(item => (shopFilter === 'all' || item.group === shopFilter) && (!query || `${item.name} ${item.description} ${SHOP_GROUPS[item.group]}`.toLowerCase().includes(query)));
   $('shopName').textContent = currentShop[7] || 'Winkel';
-  $('shopMeta').textContent = `Je hebt € ${game.money.toLocaleString('nl-NL')} · ${allItems.length} artikelen · ${ownedCollectibles.size} verzamelitem${ownedCollectibles.size === 1 ? '' : 's'}`;
+  $('shopMeta').textContent = `Je hebt € ${game.money.toLocaleString('nl-NL')} · ${allItems.length} artikelen · ${ownedCollectibles.size} verzamelitem${ownedCollectibles.size === 1 ? '' : 's'}${tier(score) ? ` · ${tier(score).icon} ${area.n}: ${priceNote(score)}` : ''}`;
   $('shopItems').replaceChildren(...(items.length ? items.map(item => {
     const button = document.createElement('button');
     const owned = itemOwned(item), active = itemActive(item), status = itemStatus(item);
@@ -2095,6 +2124,12 @@ function buildMenus() {
   $('minimap').onclick = toggleMap;
   $('mapIn').onclick = () => mapZoom(0.5);
   $('mapOut').onclick = () => mapZoom(2);
+  $('mapWealth').onclick = () => { mapWelvaart = !mapWelvaart; $('mapWealth').classList.toggle('on', mapWelvaart); $('mapLegend').hidden = !mapWelvaart; drawMap(); };
+  $('mapLegend').replaceChildren(...TIERS.map(t => {
+    const row = document.createElement('span'), dot = document.createElement('i');
+    dot.style.background = t.color; row.append(dot, `${t.icon} ${t.name}`);
+    return row;
+  }), Object.assign(document.createElement('small'), { textContent: 'WOZ-waarde, inkomen en laag inkomen per buurt ten opzichte van heel Nederland. Bron: CBS (2023/2024).' }));
   $('mapHere').onclick = () => { mapView.cx = veh.pos.x; mapView.cz = veh.pos.z; mapView.span = 800; drawMap(); };
   $('mapAll').onclick = () => { mapView.span = SIZE; mapView.mark = null; drawMap(); };
   $('mapSearch').oninput = (e) => { searchShops(e.target.value); drawMap(); };
@@ -2280,7 +2315,10 @@ async function boot(saved) {
     meta.lm = await fetch(BASE + 'landmarks.json').then(r => r.ok ? r.json() : {}).catch(() => ({}));
     const shops = await fetch(BASE + 'shops.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : []).catch(() => []);
     bar.style.width = '45%';
+    welvaart = await fetch(BASE + WELVAART_FILE).then(r => r.ok ? r.json() : {}).then(d => d.buurten || {}).catch(() => ({}));
+    buildAreaIndex();
     world = new World(scene, terrain, meta, BASE);
+    world.welvaartAt = scoreAt;
     await world.init(img, renderer);
     buildRodeDorp(scene, terrain);
     windmills = createWindmills(scene, terrain, meta.pois || []);
@@ -2292,7 +2330,6 @@ async function boot(saved) {
     shopMarkers = shops.filter(s => itemsForShop(s).length);
     world.setProps(await fetch(BASE + 'props.json').then(r => r.ok ? r.json() : []).catch(() => []));
     world.sharp = new Set(await fetch(BASE + 'hires.json').then(r => r.ok ? r.json() : []).catch(() => []));
-    buildAreaIndex();
     status.textContent = 'Modellen laden…';
     const assets = await loadModels();
     setPlayerModelFactory(assets.player ? look => createPlayerModel(assets.player, look) : null);
@@ -2314,7 +2351,7 @@ async function boot(saved) {
     setupMoorings(); setupAirfield();
     effects = new Effects(scene);
     vehicles.plane.onExplode = (p, s) => effects.explode(p, s);
-    game = new Game(scene, world, sound, { toast, touch: isTouch, areaAt, areas: () => meta.areas, startCar, startBird, startBike, startHeli, busted, mode: () => mode, blood: (p, n) => weapons?.blood(p, n), repaint: (c) => vehicles.car.mesh.userData.paint.color.set(c), helipad: () => HELIPAD, places: () => meta.places, stations: () => (meta.pois || []).filter(p => p.t === 'treinstation') });
+    game = new Game(scene, world, sound, { toast, touch: isTouch, areaAt, areas: () => meta.areas, heatFactor: () => heatFactor(scoreAt(veh.pos.x, veh.pos.z)), tipFactor: (x, z) => tipFactor(scoreAt(x, z)), startCar, startBird, startBike, startHeli, busted, mode: () => mode, blood: (p, n) => weapons?.blood(p, n), repaint: (c) => vehicles.car.mesh.userData.paint.color.set(c), helipad: () => HELIPAD, places: () => meta.places, stations: () => (meta.pois || []).filter(p => p.t === 'treinstation') });
     weapons = new Weapons(game, scene, { ...sound, tone: (...a) => sound.tone(...a), burst: (...a) => sound.burst(...a), ding: () => sound.ding(), crash: (v) => sound.crash(v), tambourine: (v) => sound.tambourine?.(v) }, { toast, touch: isTouch });
     loot = new Loot(game, scene, sound, weapons, { toast, touch: isTouch, syncWeapon }); game.loot = loot;
     quests = new Quests(game, scene, sound, { toast, touch: isTouch }); game.quests = quests;

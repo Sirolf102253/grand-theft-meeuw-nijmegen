@@ -1,7 +1,7 @@
 // World data: terrain grid, streamed 1 km tiles (aerial, buildings, trees, roads, water).
 import * as THREE from 'three';
 import { buildLandmarks, inLandmark } from './landmarks.js';
-import { buildProps } from './props.js';
+import { buildProps, buildStreetWealth } from './props.js';
 
 export const SIZE = 17000;
 export const TILE = 1000;
@@ -2023,6 +2023,7 @@ export class World {
     }
     this.buildShops(t, meshes);
     buildProps(this, t, meshes);
+    buildStreetWealth(this, t, meshes);
     meshes.forEach(m => t.group.add(m));
     t.roads = meshes;
     t.state.roads = true;
