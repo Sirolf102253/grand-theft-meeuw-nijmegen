@@ -72,7 +72,7 @@ select{font:16px Barlow,system-ui;background:#26313f;color:#fff;border:1px solid
 #inventoryWeapons button.active{border-color:var(--acc)}
 #inventoryWeapons button.active small{color:var(--acc)}
 #inventoryLoot button:disabled{opacity:1;cursor:default}
-#stars{font-size:22px;color:#ffd400;letter-spacing:2px}
+#stars{font-size:22px;color:#ffd400;letter-spacing:2px}#chase{font-size:14px;font-weight:600}#chase:empty{display:none}#chase.held{color:#ff6b5e}
 #mission{position:fixed;left:50%;top:calc(max(10px,env(safe-area-inset-top)) + 60px);transform:translateX(-50%);z-index:4;display:none;align-items:center;gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 14px;max-width:min(440px,60vw)}
 #mission.show{display:flex}
 #mission b{display:block;font-weight:700}
@@ -277,7 +277,7 @@ body.touch .kb{display:none}
 <div id="toast"></div>
 <div id="busted"><div><b>AANGEHOUDEN</b><p id="bustedInfo"></p></div></div>
 <div id="reticle" aria-hidden="true"><i></i></div>
-<div id="wallet"><div id="money">€ 0</div><div id="gullEnergy"><div id="gullEnergyLabel"><span>🕊️ Meeuwenergie</span><span id="gullEnergyText">100%</span></div><div id="gullEnergyTrack"><i id="gullEnergyFill"></i></div></div><div id="mpHealth"><span id="mpHealthText">❤️ 100</span><div id="mpHealthBar"><i id="mpHealthFill"></i></div></div><div id="fries"></div><div id="crosses"></div><div id="energy"></div><div id="collection"></div><div id="lootSummary"></div><div id="weapon"></div><div id="stars"></div></div>
+<div id="wallet"><div id="money">€ 0</div><div id="gullEnergy"><div id="gullEnergyLabel"><span>🕊️ Meeuwenergie</span><span id="gullEnergyText">100%</span></div><div id="gullEnergyTrack"><i id="gullEnergyFill"></i></div></div><div id="mpHealth"><span id="mpHealthText">❤️ 100</span><div id="mpHealthBar"><i id="mpHealthFill"></i></div></div><div id="fries"></div><div id="crosses"></div><div id="energy"></div><div id="collection"></div><div id="lootSummary"></div><div id="weapon"></div><div id="stars"></div><div id="chase"></div></div>
 <div id="hudLeaderboard"><h3>🏆 Leaderboard · totaal geld</h3><div id="hudLeaderboardRows"></div></div>
 <div id="mpDeath"><div><b>JE BENT NEERGELEGD</b><p id="mpDeathInfo"></p></div></div>
 <div id="poopSplat" aria-hidden="true"></div>
@@ -463,7 +463,7 @@ body.touch .kb{display:none}
 
 <div class="panel" id="changelog" role="dialog" aria-modal="true" aria-labelledby="changelogTitle"><div class="card menu"><button class="close" aria-label="Sluiten">✕</button>
   <h2 id="changelogTitle">Versie & changelog</h2>
-  <p class="note">Grand Theft Meeuw Nijmegen · <strong id="changelogVersion">Versie 1.13.1</strong></p>
+  <p class="note">Grand Theft Meeuw Nijmegen · <strong id="changelogVersion">Versie 1.14.0</strong></p>
   <div id="changelogContent"></div>
 </div></div>
 <div class="panel" id="newGameConfirm" role="dialog" aria-modal="true" aria-labelledby="newGameTitle"><div class="card menu">
@@ -565,7 +565,7 @@ body.touch .kb{display:none}
       <button id="installStart" type="button">📲 Op startscherm zetten</button>
       <button id="transferStart" type="button">📱➜💻 Spel overzetten</button>
     </div>
-    <div id="releaseInfo"><span id="gameVersion">Versie 1.13.1</span><button id="changelogBtn" type="button">Bekijk changelog</button></div>
+    <div id="releaseInfo"><span id="gameVersion">Versie 1.14.0</span><button id="changelogBtn" type="button">Bekijk changelog</button></div>
     <div id="picks"></div>
     <div id="src">Bronnen: AHN, 3D BAG, BRT TOP10NL, CBS, PDOK luchtfoto, © OpenStreetMap-bijdragers</div>
   </div>

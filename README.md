@@ -5,7 +5,7 @@ Een open-world browsergame van Nijmegen en omstreken, in de geest van GTA maar d
 - Gebied: 17 × 17 km, RD x 176000–193000 en y 422000–439000.
 - Techniek: Three.js r170 via een importmap, ES-modules zonder build-stap. De speler en auto gebruiken GLB-modellen uit Blender met een procedurele fallback. Alle geluid wordt met Web Audio gemaakt, er zijn geen geluidsbestanden.
 - Taal van het spel: Nederlands, met een vleugje Nimweegs.
-- Actuele release: **1.13.1**; zie [CHANGELOG.md](CHANGELOG.md) voor de wijzigingen.
+- Actuele release: **1.14.0**; zie [CHANGELOG.md](CHANGELOG.md) voor de wijzigingen.
 
 ## Inhoud
 
@@ -134,7 +134,7 @@ Op elke even speldag, in vaste volgorde: **Dag van Gladiolen**, **Arnhem op bezo
 
 ### Release-informatie
 
-Het openingsscherm toont **Versie 1.13.1**. De knop **Bekijk changelog** opent het releasepaneel, ook terwijl de wereld nog laadt; in het menu staat **Versie & changelog**. Dezelfde release-informatie staat in `js/release.js` en `CHANGELOG.md`.
+Het openingsscherm toont **Versie 1.14.0**. De knop **Bekijk changelog** opent het releasepaneel, ook terwijl de wereld nog laadt; in het menu staat **Versie & changelog**. Dezelfde release-informatie staat in `js/release.js` en `CHANGELOG.md`.
 
 ### RU-studie en gymnasium-geheimen
 
@@ -267,7 +267,14 @@ Overtredingen leveren wantedsterren op: stelen, aanrijden, slaan en schieten. De
 - krijg je een boete en raak je je gejatte friet en je klus kwijt;
 - word je vrijgelaten bij het politiebureau aan de Stieltjesstraat.
 
-De sterren kwijtraken kan in een spuiterij: rij langzaam naar binnen (🔧 op de minimap zolang je gezocht wordt). Overspuiten kost € 100.
+**Te voet** stopt de politieauto in de buurt en stappen er agenten uit, meer naarmate je meer sterren hebt (hooguit zes, op een telefoon vier).
+
+- **Snelheid:** met één tot drie sterren ren jij net iets harder, met vier of vijf zij. Na een tijdje raken ze buiten adem.
+- **Zicht:** ze zien je tot 62 meter ver ('s nachts 42), maar niet door gebouwen. Uit het zicht volgen ze je spoor en zoeken ze rond de plek waar ze je het laatst zagen. Blijf je 12 tot 20 seconden verborgen, dan ben je ontsnapt. Onder de sterren zie je hoe je ervoor staat.
+- **Gepakt:** houdt een agent je 1,4 seconde vast, dan ben je opgepakt. Van één agent kun je je losrennen, of sla van je af (dan loopt je wantedniveau op).
+- **Duiken:** vanaf twee sterren duikt een agent soms naar je. Spring of draai weg, dan ligt hij zelf even op straat.
+
+De sterren kwijtraken kan ook in een spuiterij: rij langzaam naar binnen (🔧 op de minimap zolang je gezocht wordt). Overspuiten kost € 100.
 
 ### Verzamelen en kleine dingen
 
@@ -452,6 +459,7 @@ Alles in `js/`, zonder bundler:
 | `shops.js` | winkelcatalogus, prijzen, itemgroepen en het vinden van een vrij toegankelijke winkel in de buurt |
 | `quests.js` | de 23 questgevers |
 | `multiplayer.js` | samen spelen: eigen server, peer-to-peer (Trystero), artifact-room en tabbladen, gevalideerde gevechten en meeuwpoep-projectielen |
+| `police.js`, `policeData.js` | agenten te voet: rennen, zien, zoeken, vasthouden en duiken; de regels zonder browser |
 | `scatter.js` | bomen, lantaarnpalen, straatmeubilair en rommel: alleen tekenen binnen zicht, verderop met minder detail; onderdelen kleiner dan 3 pixels overslaan |
 | `pedsData.js` | hoeveel mensen er voor een winkel mogen staan |
 | `voice.js`, `voiceData.js` | voicechat met spelers in de buurt; de regels staan los van de browser |
