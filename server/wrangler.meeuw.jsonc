@@ -1,0 +1,14 @@
+// The address the game uses. The same code, on the rooms and games of gtm-server (see wrangler.jsonc).
+{
+  "name": "meeuw-server",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "observability": { "enabled": true },
+  "durable_objects": {
+    "bindings": [
+      { "name": "KAMER", "class_name": "Kamer", "script_name": "gtm-server" },
+      { "name": "ARCHIEF", "class_name": "Archief", "script_name": "gtm-server" }
+    ]
+  }
+}
